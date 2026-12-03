@@ -4,6 +4,22 @@
 
 ---
 
+## [0.1.15](https://github.com/M4lmostoso/melo/compare/v0.1.14...v0.1.15) (2026-12-03)
+
+
+### Features
+
+* add connection testing functionality for composer AI provider ([70929c4](https://github.com/M4lmostoso/melo/commit/70929c4932775d21af8f04222642e05c60eb4fb1))
+* replace OpenRouter with Groq and NVIDIA NIM AI providers ([4be9528](https://github.com/M4lmostoso/melo/commit/4be952859ef00f0b8706bd2933fb597e00f85ebd))
+* **ui:** add option to show thread labels in thread list ([2caf278](https://github.com/M4lmostoso/melo/commit/2caf278de46e124f62bfac165e1c1d29676ca336))
+
+
+### Bug Fixes
+
+* **composer:** forward quotes only the forwarded message, never the thread ([7ca7b35](https://github.com/M4lmostoso/melo/commit/7ca7b35ef423d00c10fb4c1e534fa713814e1ab9))
+* set empty RUSTFLAGS in release workflow to prevent ring compilation error on macOS ([550bf5c](https://github.com/M4lmostoso/melo/commit/550bf5c814f552c901995f37bf50a5d8ff66cc79))
+* update macOS application icon file ([bde0028](https://github.com/M4lmostoso/melo/commit/bde00283d604609ee32c657912e5c49904ff6c81))
+
 ## [0.1.14](https://github.com/M4lmostoso/melo/compare/v0.1.13...v0.1.14) (2026-11-12)
 
 
