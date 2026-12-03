@@ -366,3 +366,22 @@ describe("buildRawEmail — inline image dedup", () => {
     expect(decodeBase64Url(raw).match(/^Content-ID:/gim)).toHaveLength(1);
   });
 });
+
+describe("buildRawEmail — large bodies", () => {
+  // A 30 MB forward quote overflowed the stack ("Maximum call stack size
+  // exceeded") because every base64 line was spread into push() as an argument.
+  it("builds a multi-MB body without overflowing the stack", () => {
+    const htmlBody = `<p>${"Bonjour, voici le rapport. ".repeat(450_000)}</p>`; // ~12 MB
+    const build = (withImage: boolean) =>
+      buildRawEmail({
+        from: "me@example.com",
+        to: ["you@example.com"],
+        subject: "Fwd: NOYELLES",
+        htmlBody: withImage
+          ? `${htmlBody}<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==">`
+          : htmlBody,
+      });
+    expect(() => build(false)).not.toThrow();
+    expect(() => build(true)).not.toThrow();
+  }, 60_000);
+});

@@ -282,8 +282,6 @@ export function ThreadView({ thread }: ThreadViewProps) {
     const override = msgOverride && "id" in msgOverride ? msgOverride : undefined;
     const msg = override ?? selectedMessage;
     if (!msg) return;
-    const msgIndex = messages.findIndex(m => m.id === msg.id);
-    const quotedMessages = msgIndex >= 0 ? messages.slice(0, msgIndex + 1) : messages;
     const rfcMsgId = msg.message_id_header ?? null;
     const refs = rfcMsgId
       ? [msg.references_header, rfcMsgId].filter(Boolean).join(" ")
@@ -292,14 +290,14 @@ export function ThreadView({ thread }: ThreadViewProps) {
       mode: "forward",
       to: [],
       subject: `Fwd: ${msg.subject ?? thread.subject ?? ""}`,
-      quotedHtml: buildForwardQuote(quotedMessages, { restoreImages: true }),
+      quotedHtml: buildForwardQuote(msg, { restoreImages: true }),
       threadId: msg.thread_id,
       inReplyToMessageId: rfcMsgId,
       references: refs,
       accountId: thread.accountId,
       forwardSourceMessageId: msg.id,
     });
-  }, [selectedMessage, openComposer, messages, thread.accountId, thread.subject]);
+  }, [selectedMessage, openComposer, thread.accountId, thread.subject]);
 
 const handlePrint = useCallback(async () => {
     if (messages.length === 0) {

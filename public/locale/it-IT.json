@@ -867,6 +867,7 @@
     "saving": "Salvataggio...",
     "draftSaved": "Bozza salvata",
     "discard": "Elimina",
+    "sendBuildError": "Impossibile preparare il messaggio per l'invio. Non è stato inviato nulla: riprova o accorcia il testo citato.",
     "closeDialog": {
       "title": "Bozza non salvata",
       "message": "Vuoi salvare la bozza o eliminarla?",
@@ -909,8 +910,8 @@
       "date": "Data:",
       "subject": "Oggetto:",
       "to": "A:",
-      "forwardedHeader": "---------- Messaggio inoltrato ---------",
-      "previousHeader": "---------- Messaggio precedente ---------"
+      "cc": "Cc:",
+      "forwardedHeader": "---------- Messaggio inoltrato ---------"
     }
   },
   "search": {

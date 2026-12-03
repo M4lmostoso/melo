@@ -867,6 +867,7 @@
     "saving": "Saving...",
     "draftSaved": "Draft saved",
     "discard": "Discard",
+    "sendBuildError": "Could not prepare the message for sending. Nothing was sent — try again or shorten the quoted text.",
     "closeDialog": {
       "title": "Unsaved draft",
       "message": "Do you want to save this draft or delete it?",
@@ -909,8 +910,8 @@
       "date": "Date:",
       "subject": "Subject:",
       "to": "To:",
-      "forwardedHeader": "---------- Forwarded message ---------",
-      "previousHeader": "---------- Previous message ---------"
+      "cc": "Cc:",
+      "forwardedHeader": "---------- Forwarded message ---------"
     }
   },
   "search": {

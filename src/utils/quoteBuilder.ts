@@ -13,6 +13,7 @@ export interface QuotableMessage {
   date: string | number;
   subject?: string | null;
   to_addresses?: string | null;
+  cc_addresses?: string | null;
   body_html: string | null;
   body_text: string | null;
 }
@@ -51,30 +52,36 @@ export function buildReplyQuote(msg: QuotableMessage | undefined): string {
 }
 
 /**
- * Forward quote: original headers (localized labels) above each body, newest
- * message first. Remote images are restored so the forwarded copy renders.
+ * Forward quote: ONLY the message being forwarded, under its original headers
+ * (localized labels). Like the reply quote, its body already carries the earlier
+ * history. It used to append every earlier message of the thread too: a 55-message
+ * thread produced ~30 MB of quote (one sent copy alone was 15 MB), which froze the
+ * composer while it sanitized and rendered it, and overflowed the stack when the
+ * autosave and Send built the MIME message. Remote images are restored so the
+ * forwarded copy renders.
  */
-export function buildForwardQuote(msgs: QuotableMessage[], opts?: { restoreImages?: boolean }): string {
-  if (msgs.length === 0) return "";
-  // Callers pass the thread in chronological order, ending with the message
-  // being forwarded — that one must open the quote, not the oldest in the chain.
-  const parts = [...msgs].reverse().map((msg) => {
-    const date = new Date(msg.date).toLocaleString();
-    const rawHtml = msg.body_html
-      ? opts?.restoreImages
-        ? restoreRemoteImages(msg.body_html)
-        : msg.body_html
-      : null;
-    const body = rawHtml ? sanitizeHtml(rawHtml) : escapeHtml(msg.body_text ?? "");
-    const headers = [
-      `${escapeHtml(t("composer.quote.from"))} ${quoteSender(msg)}`,
-      `${escapeHtml(t("composer.quote.date"))} ${escapeHtml(date)}`,
-      `${escapeHtml(t("composer.quote.subject"))} ${escapeHtml(msg.subject ?? "")}`,
-      `${escapeHtml(t("composer.quote.to"))} ${escapeHtml(msg.to_addresses ?? "")}`,
-    ].join("<br>");
-    return `${headers}<br><br>${body}`;
-  });
+export function buildForwardQuote(
+  msg: QuotableMessage | undefined,
+  opts?: { restoreImages?: boolean },
+): string {
+  if (!msg) return "";
+  const date = new Date(msg.date).toLocaleString();
+  const rawHtml = msg.body_html
+    ? opts?.restoreImages
+      ? restoreRemoteImages(msg.body_html)
+      : msg.body_html
+    : null;
+  const body = rawHtml ? sanitizeHtml(rawHtml) : escapeHtml(msg.body_text ?? "");
+  const headers = [
+    `${escapeHtml(t("composer.quote.from"))} ${quoteSender(msg)}`,
+    `${escapeHtml(t("composer.quote.date"))} ${escapeHtml(date)}`,
+    `${escapeHtml(t("composer.quote.subject"))} ${escapeHtml(msg.subject ?? "")}`,
+    `${escapeHtml(t("composer.quote.to"))} ${escapeHtml(msg.to_addresses ?? "")}`,
+  ];
+  // Like Outlook: the Cc line only when the original had Cc recipients.
+  if (msg.cc_addresses?.trim()) {
+    headers.push(`${escapeHtml(t("composer.quote.cc"))} ${escapeHtml(msg.cc_addresses)}`);
+  }
   const fwd = escapeHtml(t("composer.quote.forwardedHeader"));
-  const prev = escapeHtml(t("composer.quote.previousHeader"));
-  return `<br><br>${fwd}<br><br>${parts.join(`<br><br>${prev}<br><br>`)}`;
+  return `<br><br>${fwd}<br><br>${headers.join("<br>")}<br><br>${body}`;
 }

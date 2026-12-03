@@ -359,7 +359,7 @@ case "action.reply": {
         const lastMessage = messages[messages.length - 1];
         if (lastMessage) {
           const threadSubject = useThreadStore.getState().threads.find(t => t.id === selectedId)?.subject ?? null;
-          useComposerStore.getState().openComposer({ mode: "forward", to: [], subject: `Fwd: ${lastMessage.subject ?? threadSubject ?? ""}`, quotedHtml: buildForwardQuote(messages), threadId: lastMessage.thread_id, inReplyToMessageId: lastMessage.id, forwardSourceMessageId: lastMessage.id, accountId: activeAccountId });
+          useComposerStore.getState().openComposer({ mode: "forward", to: [], subject: `Fwd: ${lastMessage.subject ?? threadSubject ?? ""}`, quotedHtml: buildForwardQuote(lastMessage), threadId: lastMessage.thread_id, inReplyToMessageId: lastMessage.id, forwardSourceMessageId: lastMessage.id, accountId: activeAccountId });
         }
       }
       break;

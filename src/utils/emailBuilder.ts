@@ -54,6 +54,17 @@ function chunkBase64(b64: string): string[] {
   return lines;
 }
 
+/**
+ * Append every item of `items` to `target`. Never `target.push(...items)`: a
+ * spread passes each line as a call argument, and a body of a few MB is ~100k
+ * 76-char lines, past WebKit's argument limit — "Maximum call stack size
+ * exceeded" from the autosave and from Send (which then left the composer stuck
+ * on "sending").
+ */
+function pushAll(target: string[], items: string[]): void {
+  for (const item of items) target.push(item);
+}
+
 const isAscii = (s: string) => !/[^\x20-\x7e]/.test(s);
 
 /**
@@ -178,14 +189,14 @@ function buildAlternativePart(boundary: string, htmlBody: string): string[] {
   lines.push("Content-Type: text/plain; charset=UTF-8");
   lines.push("Content-Transfer-Encoding: base64");
   lines.push("");
-  lines.push(...chunkBase64(base64Encode(textContent.replace(/\r?\n/g, "\r\n"))));
+  pushAll(lines, chunkBase64(base64Encode(textContent.replace(/\r?\n/g, "\r\n"))));
   lines.push("");
 
   lines.push(`--${boundary}`);
   lines.push("Content-Type: text/html; charset=UTF-8");
   lines.push("Content-Transfer-Encoding: base64");
   lines.push("");
-  lines.push(...chunkBase64(base64Encode(htmlBody.replace(/\r?\n/g, "\r\n"))));
+  pushAll(lines, chunkBase64(base64Encode(htmlBody.replace(/\r?\n/g, "\r\n"))));
   lines.push("");
 
   lines.push(`--${boundary}--`);
@@ -307,7 +318,7 @@ export function buildRawEmail(draft: EmailDraft): string {
       lines.push(`--${relatedBoundary}`);
       lines.push(`Content-Type: multipart/alternative; boundary="${altBoundary}"`);
       lines.push("");
-      lines.push(...buildAlternativePart(altBoundary, processedHtml));
+      pushAll(lines, buildAlternativePart(altBoundary, processedHtml));
       lines.push("");
 
       // Inline image parts
@@ -328,7 +339,7 @@ export function buildRawEmail(draft: EmailDraft): string {
       // No inline images, just alternative
       lines.push(`Content-Type: multipart/alternative; boundary="${altBoundary}"`);
       lines.push("");
-      lines.push(...buildAlternativePart(altBoundary, processedHtml));
+      pushAll(lines, buildAlternativePart(altBoundary, processedHtml));
     }
 
     if (hasAttachments) {
@@ -354,7 +365,7 @@ export function buildRawEmail(draft: EmailDraft): string {
     const altBoundary = `----=_Part_${Date.now()}_${Math.random().toString(36).slice(2)}`;
     lines.push(`Content-Type: multipart/alternative; boundary="${altBoundary}"`);
     lines.push("");
-    lines.push(...buildAlternativePart(altBoundary, processedHtml));
+    pushAll(lines, buildAlternativePart(altBoundary, processedHtml));
   }
 
   return base64UrlEncode(lines.join("\r\n"));

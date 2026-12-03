@@ -44,29 +44,41 @@ describe("buildReplyQuote", () => {
 
 describe("buildForwardQuote", () => {
   it("emits localized headers with a quoted sender name", () => {
-    const html = buildForwardQuote([msg()]);
+    const html = buildForwardQuote(msg());
     expect(html).toContain("---------- Forwarded message ---------");
     expect(html).toContain('From: &quot;Melki, Benjamin&quot; &lt;benjamin.melki@suez.com&gt;');
     expect(html).toContain("Subject: RE: réunion TME/Suez");
     expect(html).toContain("To: Mirko Landenna &lt;m.landenna@termomeccanica.com&gt;");
   });
 
-  it("separates multiple forwarded messages", () => {
-    const html = buildForwardQuote([msg(), msg({ body_html: "<p>second</p>" })]);
-    expect(html).toContain("---------- Previous message ---------");
+  it("quotes only the forwarded message, once", () => {
+    // Quoting the whole thread made a 55-message forward ~30 MB.
+    const html = buildForwardQuote(msg({ body_html: "<p>the forwarded mail</p>" }));
+    expect(html).toContain("the forwarded mail");
+    expect(html.match(/Forwarded message/g)).toHaveLength(1);
+    expect(html.match(/From:/g)).toHaveLength(1);
+    expect(html).not.toContain("Previous message");
   });
 
-  it("puts the forwarded (last) message first, earlier ones after", () => {
-    const theirs = msg({ body_html: "<p>their earlier mail</p>", from_address: "jf@x.fr" });
-    const mine = msg({ body_html: "<p>my reply</p>", from_address: "me@x.it" });
-    const html = buildForwardQuote([theirs, mine]);
-    const fwdHeader = html.indexOf("---------- Forwarded message ---------");
-    expect(html.indexOf("my reply")).toBeGreaterThan(fwdHeader);
-    expect(html.indexOf("my reply")).toBeLessThan(html.indexOf("---------- Previous message ---------"));
-    expect(html.indexOf("their earlier mail")).toBeGreaterThan(html.indexOf("---------- Previous message ---------"));
+  it("lists the original Cc recipients after To", () => {
+    const html = buildForwardQuote(
+      msg({ cc_addresses: "Catherine VIARD-OBERLE <c.viard@naldeo.com>, jf@x.fr" }),
+    );
+    expect(html).toContain("Cc: Catherine VIARD-OBERLE &lt;c.viard@naldeo.com&gt;, jf@x.fr");
+    expect(html.indexOf("Cc:")).toBeGreaterThan(html.indexOf("To:"));
   });
 
-  it("returns '' for no messages", () => {
-    expect(buildForwardQuote([])).toBe("");
+  it("omits the Cc line when the original had no Cc", () => {
+    expect(buildForwardQuote(msg({ cc_addresses: null }))).not.toContain("Cc:");
+    expect(buildForwardQuote(msg({ cc_addresses: "  " }))).not.toContain("Cc:");
+  });
+
+  it("falls back to the escaped text body", () => {
+    const html = buildForwardQuote(msg({ body_html: null, body_text: "a < b" }));
+    expect(html).toContain("a &lt; b");
+  });
+
+  it("returns '' for no message", () => {
+    expect(buildForwardQuote(undefined)).toBe("");
   });
 });

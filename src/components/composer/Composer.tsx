@@ -201,7 +201,8 @@ export function Composer() {
   const [unusualAccountWarning, setUnusualAccountWarning] = useState<UnusualAccountWarning | null>(null);
   const pendingSendRef = useRef<(() => void) | null>(null);
   const [pendingScheduledAt, setPendingScheduledAt] = useState<number | null>(null);
-  const [scheduleError, setScheduleError] = useState<string | null>(null);
+  // Shown next to the Send button: a failed schedule or a message that could not be built.
+  const [sendError, setSendError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [aliases, setAliases] = useState<SendAsAlias[]>([]);
   const [aiThreadMessages, setAiThreadMessages] = useState<string[]>([]);
@@ -549,44 +550,58 @@ const getFullHtml = useCallback(() => {
     if (state.to.length === 0) return;
     sendingRef.current = true;
     state.setIsSending(true);
-    // Names the user stored for these contacts win over the ones the addresses
-    // carried in the replied-to message's headers.
-    const [to, cc, bcc] = await Promise.all([
-      applyContactNames(state.to),
-      applyContactNames(state.cc),
-      applyContactNames(state.bcc),
-    ]);
-    const html = getFullHtml();
-    const senderEmail = state.fromEmail ?? activeAccount.email;
-    // fromEmail only stores the alias's bare address (composerStore has no
-    // fromName field) — recover the display name from the matching alias, or
-    // fall back to the account's own name for the primary address. Without
-    // this the outgoing From: header is a bare address even when sending via
-    // a named alias, so recipients see no display name at all.
-    const senderName =
-      aliases.find((a) => a.email === senderEmail)?.displayName ??
-      (senderEmail === activeAccount.email ? activeAccount.displayName : null) ??
-      null;
-    const from = senderName ? `${senderName} <${senderEmail}>` : senderEmail;
-    const raw = buildRawEmail({
-      from,
-      to,
-      cc: cc.length > 0 ? cc : undefined,
-      bcc: bcc.length > 0 ? bcc : undefined,
-      subject: state.subject,
-      htmlBody: html,
-      inReplyTo: state.inReplyToMessageId ?? undefined,
-      references: state.references ?? undefined,
-      threadId: state.threadId ?? undefined,
-      attachments:
-        state.attachments.length > 0
-          ? state.attachments.map((a) => ({
-              filename: a.filename,
-              mimeType: a.mimeType,
-              content: a.content,
-            }))
-          : undefined,
-    });
+    setSendError(null);
+    // Building the message can fail (it once overflowed the stack on a 30 MB
+    // forward quote). Nothing has been persisted or tombstoned yet, so release
+    // the composer and say so — an uncaught throw here left sendingRef set and
+    // the Send button dead, with the window stuck on "sending" for good.
+    let to: string[], cc: string[], bcc: string[], html: string, raw: string;
+    try {
+      // Names the user stored for these contacts win over the ones the addresses
+      // carried in the replied-to message's headers.
+      [to, cc, bcc] = await Promise.all([
+        applyContactNames(state.to),
+        applyContactNames(state.cc),
+        applyContactNames(state.bcc),
+      ]);
+      html = getFullHtml();
+      const senderEmail = state.fromEmail ?? activeAccount.email;
+      // fromEmail only stores the alias's bare address (composerStore has no
+      // fromName field) — recover the display name from the matching alias, or
+      // fall back to the account's own name for the primary address. Without
+      // this the outgoing From: header is a bare address even when sending via
+      // a named alias, so recipients see no display name at all.
+      const senderName =
+        aliases.find((a) => a.email === senderEmail)?.displayName ??
+        (senderEmail === activeAccount.email ? activeAccount.displayName : null) ??
+        null;
+      const from = senderName ? `${senderName} <${senderEmail}>` : senderEmail;
+      raw = buildRawEmail({
+        from,
+        to,
+        cc: cc.length > 0 ? cc : undefined,
+        bcc: bcc.length > 0 ? bcc : undefined,
+        subject: state.subject,
+        htmlBody: html,
+        inReplyTo: state.inReplyToMessageId ?? undefined,
+        references: state.references ?? undefined,
+        threadId: state.threadId ?? undefined,
+        attachments:
+          state.attachments.length > 0
+            ? state.attachments.map((a) => ({
+                filename: a.filename,
+                mimeType: a.mimeType,
+                content: a.content,
+              }))
+            : undefined,
+      });
+    } catch (err) {
+      console.error("[Composer] Failed to build the outgoing message:", err);
+      sendingRef.current = false;
+      useComposerStore.getState().setIsSending(false);
+      setSendError(t("composer.sendBuildError"));
+      return;
+    }
     const delaySetting = await getSetting("undo_send_delay_seconds");
     const delay = parseInt(delaySetting ?? "5", 10) * 1000;
 
@@ -852,7 +867,7 @@ const getFullHtml = useCallback(() => {
     // button stayed idle — the window just sat there with no sign anything happened.
     sendingRef.current = true;
     state.setIsSending(true);
-    setScheduleError(null);
+    setSendError(null);
     try {
       const [to, cc, bcc] = await Promise.all([
         applyContactNames(state.to),
@@ -935,7 +950,7 @@ const getFullHtml = useCallback(() => {
       console.error("Failed to schedule email:", err);
       sendingRef.current = false;
       useComposerStore.getState().setIsSending(false);
-      setScheduleError(t("composer.scheduleSend.error"));
+      setSendError(t("composer.scheduleSend.error"));
       return;
     }
     notifyDraftChanged();
@@ -1308,8 +1323,8 @@ const getFullHtml = useCallback(() => {
             {t("composer.discard")}
           </Button>
           <div className="flex flex-col items-end gap-1">
-            {scheduleError && (
-              <span className="text-xs text-red-500">{scheduleError}</span>
+            {sendError && (
+              <span className="text-xs text-red-500">{sendError}</span>
             )}
             <div className="flex items-center">
               <button
