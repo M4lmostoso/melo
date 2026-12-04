@@ -4,6 +4,13 @@
 
 ---
 
+## [0.1.16](https://github.com/M4lmostoso/melo/compare/v0.1.15...v0.1.16) (2026-12-04)
+
+
+### Features
+
+* add AI failure monitor and notification banner ([5ffb8e0](https://github.com/M4lmostoso/melo/commit/5ffb8e0caed3da9abb149fc444e64f8b09aee0de))
+
 ## [0.1.15](https://github.com/M4lmostoso/melo/compare/v0.1.14...v0.1.15) (2026-12-03)
 
 
