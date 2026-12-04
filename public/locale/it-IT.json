@@ -989,6 +989,12 @@
       "defaultMessage": "Si è verificato un errore imprevisto",
       "tryAgain": "Riprova"
     },
+    "aiFailureBanner": {
+      "auth": "{provider} rifiuta la chiave API — urgenza, etichette e riassunti sono fermi",
+      "unreachable": "{provider} ha fallito {count} volte di fila — le funzioni AI non stanno funzionando",
+      "openSettings": "Apri impostazioni AI",
+      "dismiss": "Chiudi"
+    },
     "offlineBanner": {
       "message": "Sei offline — le modifiche si sincronizzeranno alla riconnessione"
     },

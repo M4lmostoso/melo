@@ -989,6 +989,12 @@
       "defaultMessage": "An unexpected error occurred",
       "tryAgain": "Try again"
     },
+    "aiFailureBanner": {
+      "auth": "{provider} is refusing the API key — urgency, labels and summaries are stopped",
+      "unreachable": "{provider} has failed {count} times in a row — AI features aren't working",
+      "openSettings": "Open AI settings",
+      "dismiss": "Dismiss"
+    },
     "offlineBanner": {
       "message": "You're offline — changes will sync when you reconnect"
     },

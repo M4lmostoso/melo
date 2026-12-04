@@ -99,6 +99,7 @@ import { ContextMenuPortal } from "./components/ui/ContextMenuPortal";
 import { LocalFilePreview } from "./components/ui/LocalFilePreview";
 import { MoveToFolderDialog } from "./components/email/MoveToFolderDialog";
 import { OfflineBanner } from "./components/ui/OfflineBanner";
+import { AiFailureBanner } from "./components/ui/AiFailureBanner";
 import { AccountReauthBanner } from "./components/accounts/AccountReauthBanner";
 import { MigrationErrorScreen } from "./components/MigrationErrorScreen";
 import { ToastHost } from "./components/ui/ToastHost";
@@ -1529,6 +1530,7 @@ export default function App() {
   return (
     <div className="flex flex-col h-screen overflow-hidden text-text-primary">
       <OfflineBanner />
+      <AiFailureBanner />
       <AccountReauthBanner />
       <ToastHost />
       <div className="animated-bg" aria-hidden="true" />

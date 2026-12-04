@@ -3,6 +3,7 @@ import { setSetting } from "@/services/db/settings";
 import { DEFAULT_COLOR_THEME, type ColorThemeId } from "@/constants/themes";
 import type { FontFamilyId } from "@/constants/fonts";
 import type { DbScheduledEmail } from "@/services/db/scheduledEmails";
+import type { AiFailureState } from "@/services/ai/failureMonitor";
 
 type Theme = "light" | "dark" | "system";
 type ReadingPanePosition = "right" | "bottom" | "hidden";
@@ -83,6 +84,8 @@ interface UIState {
   sidebarNavConfig: SidebarNavItem[] | null;
   backgroundMode: BackgroundMode;
   isOnline: boolean;
+  /** Set by ai/failureMonitor after repeated AI failures while online (banner). */
+  aiFailure: AiFailureState | null;
   pendingOpsCount: number;
   isSyncingFolder: string | null;
   accountSyncStatuses: Record<string, AccountSyncState>;
@@ -116,6 +119,7 @@ interface UIState {
   restoreSidebarNavConfig: (config: SidebarNavItem[]) => void;
   setBackgroundMode: (mode: BackgroundMode) => void;
   setOnline: (online: boolean) => void;
+  setAiFailure: (failure: AiFailureState | null) => void;
   setPendingOpsCount: (count: number) => void;
   setSyncingFolder: (folder: string | null) => void;
   setAccountSyncPhase: (accountId: string, phase: AccountSyncPhase, error?: string) => void;
@@ -148,6 +152,7 @@ export const useUIStore = create<UIState>((set) => ({
   sidebarNavConfig: null,
   backgroundMode: "flat",
   isOnline: true,
+  aiFailure: null,
   pendingOpsCount: 0,
   isSyncingFolder: null,
   accountSyncStatuses: {},
@@ -255,6 +260,7 @@ export const useUIStore = create<UIState>((set) => ({
     set({ backgroundMode });
   },
   setOnline: (isOnline) => set({ isOnline }),
+  setAiFailure: (aiFailure) => set({ aiFailure }),
   setPendingOpsCount: (pendingOpsCount) => set({ pendingOpsCount }),
   setSyncingFolder: (isSyncingFolder) => set({ isSyncingFolder }),
   setSelectedScheduledEmail: (selectedScheduledEmail) => set({ selectedScheduledEmail }),

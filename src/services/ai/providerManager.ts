@@ -12,6 +12,7 @@ import { createGroqProvider, clearGroqProvider } from "./providers/groqProvider"
 import { createNvidiaProvider, clearNvidiaProvider } from "./providers/nvidiaProvider";
 import { acquire, report429, reportSuccess, setRateLimitOwner, setRequestCap, type CapSlot } from "./rateLimiter";
 import { isRateLimitError } from "./errors";
+import { recordAiFailure, recordAiSuccess } from "./failureMonitor";
 
 
 const cachedClients = new Map<string, AiProviderClient>();
@@ -70,9 +71,11 @@ function withRateLimit(name: AiProvider, ownerKey: string, client: AiProviderCli
           },
         });
         reportSuccess();
+        recordAiSuccess(name);
         return out;
       } catch (err) {
         if (isRateLimitError(err)) report429(err, name);
+        recordAiFailure(name, err);
         throw err;
       }
     },
@@ -170,7 +173,7 @@ export async function getActiveProvider(purpose: AiPurpose = "default"): Promise
         const slot = `composer|${name}|${credsKey(creds)}|${model}`;
         let client = cachedClients.get(slot);
         if (!client) {
-          client = outsideLimiter(createClient(name, creds, model));
+          client = outsideLimiter(name, createClient(name, creds, model));
           cachedClients.set(slot, client);
         }
         return client;
@@ -200,9 +203,18 @@ async function mainClient(name: AiProvider, modelOverride?: string): Promise<AiP
  * A client outside the shared limiter (composer on another provider): no lane,
  * no pause, no cap — the user clicked and gets the provider's answer or error.
  */
-function outsideLimiter(client: AiProviderClient): AiProviderClient {
+function outsideLimiter(name: AiProvider, client: AiProviderClient): AiProviderClient {
   return {
-    complete: (req) => client.complete(req),
+    async complete(req) {
+      try {
+        const out = await client.complete(req);
+        recordAiSuccess(name);
+        return out;
+      } catch (err) {
+        recordAiFailure(name, err);
+        throw err;
+      }
+    },
     testConnection: () => client.testConnection(),
   };
 }
