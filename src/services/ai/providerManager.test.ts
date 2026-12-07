@@ -53,6 +53,11 @@ vi.mock("./providers/nvidiaProvider", () => ({
   clearNvidiaProvider: vi.fn(),
 }));
 
+vi.mock("./providers/openrouterProvider", () => ({
+  createOpenRouterProvider: vi.fn(() => createMockAiProvider("openrouter response")),
+  clearOpenRouterProvider: vi.fn(),
+}));
+
 import { getSetting } from "@/services/db/settings";
 import { createClaudeProvider, clearClaudeProvider } from "./providers/claudeProvider";
 import { createOpenAIProvider } from "./providers/openaiProvider";
@@ -62,6 +67,7 @@ import { createCopilotProvider } from "./providers/copilotProvider";
 import { createKiloProvider } from "./providers/kiloProvider";
 import { createNvidiaProvider } from "./providers/nvidiaProvider";
 import { createGroqProvider } from "./providers/groqProvider";
+import { createOpenRouterProvider } from "./providers/openrouterProvider";
 import { __resetForTests as resetLimiter, isLaneOpen, acquire } from "./rateLimiter";
 import {
   getActiveProvider,
@@ -322,9 +328,21 @@ describe("providerManager", () => {
       expect(await getConfiguredProviders()).toEqual(["ollama", "groq", "nvidia"]);
     });
 
-    it("a stored 'openrouter' (provider removed) falls back to the default", async () => {
-      mockGetSetting.mockResolvedValue("openrouter");
+    it("an unknown stored provider falls back to the default", async () => {
+      mockGetSetting.mockResolvedValue("not-a-provider");
       expect(await getActiveProviderName()).toBe("claude");
+    });
+
+    it("creates the openrouter provider with its key and model", async () => {
+      const settings: Record<string, string> = {
+        ai_provider: "openrouter",
+        openrouter_api_key: "sk-or-x",
+        openrouter_model: "google/gemma-4-31b-it:free",
+      };
+      mockGetSetting.mockImplementation(async (key: string) => settings[key] ?? null);
+      expect(await getActiveProviderName()).toBe("openrouter");
+      await getActiveProvider();
+      expect(createOpenRouterProvider).toHaveBeenCalledWith("sk-or-x", "google/gemma-4-31b-it:free");
     });
 
     it("creates ollama provider with server url and model", async () => {

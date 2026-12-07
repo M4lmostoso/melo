@@ -4,7 +4,7 @@ import type { AiProviderClient, AiCompletionRequest } from "../types";
 import { createProviderFactory } from "../providerFactory";
 
 /**
- * Shared client for OpenAI-compatible routers (Kilo, Groq, NVIDIA NIM): same chat
+ * Shared client for OpenAI-compatible routers (Kilo, Groq, NVIDIA NIM, OpenRouter): same chat
  * completions API, different base URL.
  *
  * Requests go through the Tauri HTTP plugin, not the webview fetch: Kilo answers

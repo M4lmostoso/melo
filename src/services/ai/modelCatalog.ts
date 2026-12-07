@@ -45,6 +45,7 @@ export const CATALOG_TTL_MS = 24 * 60 * 60 * 1000;
 export const KILO_BASE_URL = "https://api.kilo.ai/api/gateway";
 export const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
 export const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
+export const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 
 const cacheKey = (p: AiProvider) => `ai_model_catalog_${p}`;
 
@@ -152,7 +153,7 @@ function isGatewayFree(m: GatewayEntry): boolean {
 }
 
 /**
- * OpenRouter-style `/models` (Kilo) — public, works without a key.
+ * OpenRouter-style `/models` (Kilo, OpenRouter) — public, works without a key.
  * Text-output models only (OpenRouter lists zero-priced music models like Lyria
  * that would pass as "free"). Free models first.
  */
@@ -227,6 +228,8 @@ export async function fetchProviderModels(provider: AiProvider, creds: Credentia
       return fetchGroqModels(creds);
     case "nvidia":
       return fetchNvidiaModels();
+    case "openrouter":
+      return fetchGatewayModels(OPENROUTER_BASE_URL);
     case "ollama":
       return fetchOllama(creds);
   }
@@ -245,7 +248,7 @@ function builtInCatalog(provider: AiProvider): ModelCatalog {
   const models =
     provider === "ollama"
       ? [{ id: DEFAULT_MODELS.ollama, label: DEFAULT_MODELS.ollama }]
-      : PROVIDER_MODELS[provider].map((m) => ({ ...m, free: provider === "kilo" || provider === "groq" || provider === "nvidia" }));
+      : PROVIDER_MODELS[provider].map((m) => ({ ...m, free: provider === "kilo" || provider === "groq" || provider === "nvidia" || provider === "openrouter" }));
   return { provider, models, fetchedAt: 0, fallback: true };
 }
 
@@ -300,6 +303,7 @@ const PREFERENCES: Record<AiProvider, RegExp[]> = {
   kilo: [/^kilo-auto\/free$/, /:free$/],
   groq: [/qwen/, /gpt-oss-120b/, /gpt-oss/],
   nvidia: [/nemotron-3\.5/, /nemotron/, /gemma-4/],
+  openrouter: [/^openrouter\/free$/, /:free$/],
   ollama: [],
 };
 

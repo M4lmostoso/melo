@@ -218,6 +218,7 @@ export function ModelPicker({ provider, value, onChange, onCommit, apiKey, serve
             : t("settings.ai.models.live", { count: catalog.models.length, age: formatAge(catalog.fetchedAt) }))}
         {!hint && provider === "kilo" && ` ${t("settings.ai.kiloModelHint")}`}
         {!hint && provider === "groq" && ` ${t("settings.ai.groqModelHint")}`}
+        {!hint && provider === "openrouter" && ` ${t("settings.ai.openrouterModelHint")}`}
         {!hint && provider === "nvidia" && ` ${t("settings.ai.nvidiaModelHint")}`}
       </p>
       {unknown && (

@@ -1,4 +1,4 @@
-export type AiProvider = "claude" | "openai" | "gemini" | "ollama" | "copilot" | "kilo" | "groq" | "nvidia";
+export type AiProvider = "claude" | "openai" | "gemini" | "ollama" | "copilot" | "kilo" | "groq" | "nvidia" | "openrouter";
 
 export interface ConversationMessage {
   role: "user" | "assistant";
@@ -40,6 +40,7 @@ export const DEFAULT_MODELS: Record<AiProvider, string> = {
   kilo: "kilo-auto/free",
   groq: "qwen/qwen3.8-27b",
   nvidia: "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  openrouter: "openrouter/free",
 };
 
 export interface ModelOption {
@@ -105,6 +106,16 @@ export const PROVIDER_MODELS: Record<Exclude<AiProvider, "ollama">, ModelOption[
     { id: "nvidia/nemotron-3.5-lightning-30b-a3b", label: "Nemotron 3.5 Lightning" },
     { id: "google/gemma-4-31b-it", label: "Gemma 4 31B" },
   ],
+  // OpenRouter (openrouter.ai). Free models end in `:free`; `openrouter/free`
+  // routes to whichever is up. Without bought credits the free tier allows only
+  // ~50 requests/day (the reason it was dropped on 2026-11-13); with credits,
+  // any paid model in the catalog works too.
+  openrouter: [
+    { id: "openrouter/free", label: "Free Models Router" },
+    { id: "google/gemma-4-31b-it:free", label: "Gemma 4 31B (Free)" },
+    { id: "nvidia/nemotron-3.5-super-vl:free", label: "Nemotron 3.5 Super (Free)" },
+    { id: "nvidia/nemotron-3.5-lightning:free", label: "Nemotron 3.5 Lightning (Free)" },
+  ],
 };
 
 /**
@@ -137,6 +148,7 @@ export const API_KEY_SETTINGS: Record<Exclude<AiProvider, "ollama">, string> = {
   kilo: "kilo_api_key",
   groq: "groq_api_key",
   nvidia: "nvidia_api_key",
+  openrouter: "openrouter_api_key",
 };
 
 export const MODEL_SETTINGS: Record<Exclude<AiProvider, "ollama">, string> = {
@@ -147,4 +159,5 @@ export const MODEL_SETTINGS: Record<Exclude<AiProvider, "ollama">, string> = {
   kilo: "kilo_model",
   groq: "groq_model",
   nvidia: "nvidia_model",
+  openrouter: "openrouter_model",
 };

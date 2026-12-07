@@ -10,6 +10,7 @@ import { createCopilotProvider, clearCopilotProvider } from "./providers/copilot
 import { createKiloProvider, clearKiloProvider } from "./providers/kiloProvider";
 import { createGroqProvider, clearGroqProvider } from "./providers/groqProvider";
 import { createNvidiaProvider, clearNvidiaProvider } from "./providers/nvidiaProvider";
+import { createOpenRouterProvider, clearOpenRouterProvider } from "./providers/openrouterProvider";
 import { acquire, report429, reportSuccess, setRateLimitOwner, setRequestCap, type CapSlot } from "./rateLimiter";
 import { isRateLimitError } from "./errors";
 import { recordAiFailure, recordAiSuccess } from "./failureMonitor";
@@ -18,7 +19,7 @@ import { recordAiFailure, recordAiSuccess } from "./failureMonitor";
 const cachedClients = new Map<string, AiProviderClient>();
 
 const PROVIDERS: ReadonlySet<string> = new Set<AiProvider>([
-  "claude", "openai", "gemini", "ollama", "copilot", "kilo", "groq", "nvidia",
+  "claude", "openai", "gemini", "ollama", "copilot", "kilo", "groq", "nvidia", "openrouter",
 ]);
 
 /**
@@ -143,6 +144,8 @@ function createClient(name: AiProvider, creds: { apiKey: string } | { serverUrl:
       return createGroqProvider(apiKey, model);
     case "nvidia":
       return createNvidiaProvider(apiKey, model);
+    case "openrouter":
+      return createOpenRouterProvider(apiKey, model);
   }
 }
 
@@ -271,4 +274,5 @@ export function clearProviderClients(): void {
   clearKiloProvider();
   clearGroqProvider();
   clearNvidiaProvider();
+  clearOpenRouterProvider();
 }
