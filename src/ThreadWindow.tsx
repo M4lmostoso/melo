@@ -8,6 +8,7 @@ import { useAccountStore } from "./stores/accountStore";
 import { useUIStore } from "./stores/uiStore";
 import { runMigrations } from "./services/db/migrations";
 import { getAllAccounts } from "./services/db/accounts";
+import { loadSoul, startSoulWatcher } from "./services/ai/soulService";
 import { getSetting } from "./services/db/settings";
 import { initializeClients } from "./services/gmail/tokenManager";
 import { getThreadById, getThreadLabelIds } from "./services/db/threads";
@@ -47,6 +48,9 @@ export default function ThreadWindow() {
         // Schema only: index maintenance belongs to the main window, and
         // several windows rebuilding the search index at once wedges startup.
         await runMigrations({ indexMaintenance: false });
+        // soul.md lives in this window's own module instance: without this the AI
+        // here ran on the default soul, not the user's (only App.tsx loaded it).
+        void loadSoul().then(() => startSoulWatcher()).catch(console.error);
 
         // Restore theme
         const savedTheme = await getSetting("theme");

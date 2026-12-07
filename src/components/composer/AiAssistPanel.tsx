@@ -30,32 +30,6 @@ interface AiAssistPanelProps {
   senderPastReplies?: string[];
 }
 
-// Keywords indicating "write new from scratch" when body is empty
-const WRITE_KEYWORDS = [
-  "write",
-  "compose",
-  "draft",
-  "create email",
-  "scrivi",
-  "crea mail",
-  "bozza",
-  "fammi una",
-];
-
-// Keywords that should show as "chat suggestion" (not write to body) — only when body is empty
-const CHAT_ONLY_KEYWORDS = [
-  "translate",
-  "traduci",
-  "traduzione",
-  "come",
-  "suggerisci",
-  "come potrei",
-  "suggest",
-  "suggestion",
-  "help",
-  "aiutami",
-];
-
 // Keywords meaning "clear everything and start fresh" — used when body is NOT empty
 const CLEAR_KEYWORDS = [
   "delete all",
@@ -172,12 +146,6 @@ export function AiAssistPanel({ editor, isReplyMode, threadMessages, senderPastR
     return CLEAR_KEYWORDS.some((kw) => lower.includes(kw));
   };
 
-  const shouldWriteToBodyWhenEmpty = (text: string): boolean => {
-    const lower = text.toLowerCase();
-    if (CHAT_ONLY_KEYWORDS.some((kw) => lower.includes(kw))) return false;
-    return WRITE_KEYWORDS.some((kw) => lower.includes(kw));
-  };
-
   const wantsDifferentLanguage = (text: string): boolean => {
     const lower = text.toLowerCase();
     return LANGUAGE_KEYWORDS.some((kw) => lower.includes(kw));
@@ -215,15 +183,18 @@ export function AiAssistPanel({ editor, isReplyMode, threadMessages, senderPastR
         applyToEditor(result);
         addAiFeedback(result, userPrompt ? `Reply generated with instructions: "${userPrompt}"` : "Reply generated from thread context");
       } else if (bodyEmpty) {
-        result = await composeFromPrompt(userPrompt, { skipLanguage, conversationHistory: history, ...sigOpts });
-        if (shouldWriteToBodyWhenEmpty(userPrompt)) {
+        // The model decides whether this is text for the email or an answer for the chat.
+        const composed = await composeFromPrompt(userPrompt, { skipLanguage, conversationHistory: history, ...sigOpts });
+        result = composed.content;
+        if (composed.target === "email") {
           applyToEditor(result);
           addAiFeedback(result, `New draft composed from instructions: "${userPrompt}"`);
         } else {
           addAiMessage(result, true);
         }
       } else {
-        result = await composeFromPrompt(userPrompt, { skipLanguage, conversationHistory: history, ...sigOpts });
+        // Explicit "start over": always rewrite the body.
+        result = (await composeFromPrompt(userPrompt, { skipLanguage, conversationHistory: history, ...sigOpts })).content;
         applyToEditor(result);
         addAiFeedback(result, `Draft rewritten from scratch: "${userPrompt}"`);
       }

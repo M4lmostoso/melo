@@ -20,6 +20,8 @@ vi.mock("@/services/db/aiCache", () => ({
 vi.mock("@/services/db/settings", () => ({ getSetting: vi.fn(async () => null) }));
 
 import {
+  parseComposeResult,
+  composeFromPrompt,
   classifyThreadsBySmartLabels,
   judgePhishingRisk,
   judgeUrgencyResolved,
@@ -250,5 +252,36 @@ describe("composer calls", () => {
     mockComplete.mockResolvedValue("t1: Primary");
     await categorize([{ id: "t1", subject: "s", snippet: "x", fromAddress: "a@b.c" }]);
     expect(getActiveProvider).toHaveBeenLastCalledWith(undefined);
+  });
+});
+
+describe("composeFromPrompt routing", () => {
+  beforeEach(() => mockComplete.mockReset());
+
+  it("routes [[EMAIL]] answers to the body and strips the marker", () => {
+    expect(parseComposeResult("[[EMAIL]]\n<p>Ciao Mario</p>")).toEqual({ target: "email", content: "<p>Ciao Mario</p>" });
+  });
+
+  it("routes [[CHAT]] answers to the chat", () => {
+    expect(parseComposeResult("  [[chat]] Potresti iniziare con un saluto.")).toEqual({
+      target: "chat",
+      content: "Potresti iniziare con un saluto.",
+    });
+  });
+
+  it("reads a marker inside a markdown fence", () => {
+    expect(parseComposeResult("```html\n[[EMAIL]]\n<p>Hi</p>\n```")).toEqual({ target: "email", content: "<p>Hi</p>" });
+  });
+
+  it("defaults to the email body when the model omits the marker", () => {
+    expect(parseComposeResult("<p>Hi</p>")).toEqual({ target: "email", content: "<p>Hi</p>" });
+  });
+
+  it("puts the soul before the routing instructions so it can override them", async () => {
+    mockComplete.mockResolvedValueOnce("[[CHAT]] ok");
+    const res = await composeFromPrompt("come inizio?");
+    expect(res).toEqual({ target: "chat", content: "ok" });
+    const { systemPrompt } = mockComplete.mock.calls[0]![0] as { systemPrompt: string };
+    expect(systemPrompt.indexOf("Melo AI Soul")).toBeLessThan(systemPrompt.indexOf("[[EMAIL]]"));
   });
 });

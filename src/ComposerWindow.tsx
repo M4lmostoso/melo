@@ -7,6 +7,7 @@ import { useComposerStore } from "./stores/composerStore";
 import { useUIStore } from "./stores/uiStore";
 // import { runMigrations } from "./services/db/migrations";
 import { getAllAccounts } from "./services/db/accounts";
+import { loadSoul, startSoulWatcher } from "./services/ai/soulService";
 import { getSetting, deleteSetting } from "./services/db/settings";
 import { initializeClients } from "./services/gmail/tokenManager";
 import { getThemeById, COLOR_THEMES } from "./constants/themes";
@@ -26,6 +27,9 @@ export default function ComposerWindow() {
     const params = new URLSearchParams(window.location.search);
 
     async function init() {
+      // soul.md lives in this window's own module instance: without this the AI
+      // here ran on the default soul, not the user's (only App.tsx loaded it).
+      void loadSoul().then(() => startSoulWatcher()).catch(console.error);
       try {
         // Restore theme
         const savedTheme = await getSetting("theme");

@@ -149,11 +149,33 @@ export async function summarizeThread(
   return summary;
 }
 
+/** Where the composer puts a `composeFromPrompt` answer: the email body or the AI chat. */
+export type ComposeTarget = "email" | "chat";
+
+export interface ComposeResult {
+  target: ComposeTarget;
+  content: string;
+}
+
+/**
+ * Splits the `[[EMAIL]]` / `[[CHAT]]` marker COMPOSE_PROMPT asks the model to lead with.
+ * The model decides, so soul.md preferences apply; a missing marker means EMAIL.
+ */
+export function parseComposeResult(raw: string): ComposeResult {
+  const match = /^\s*(?:```[a-z]*\s*)?\[\[\s*(EMAIL|CHAT)\s*\]\]\s*/i.exec(raw);
+  if (!match) return { target: "email", content: raw.trim() };
+  const fenced = /```/.test(match[0]);
+  let content = raw.slice(match[0].length);
+  if (fenced) content = content.replace(/\s*```\s*$/, "");
+  return { target: match[1]!.toUpperCase() === "CHAT" ? "chat" : "email", content: content.trim() };
+}
+
 export async function composeFromPrompt(
   instructions: string,
   options?: { skipLanguage?: boolean; conversationHistory?: ConversationMessage[] } & ComposerAiOptions,
-): Promise<string> {
-  return callAi(COMPOSE_PROMPT, instructions, { ...options, purpose: "composer" });
+): Promise<ComposeResult> {
+  const raw = await callAi(COMPOSE_PROMPT, instructions, { ...options, purpose: "composer" });
+  return parseComposeResult(raw);
 }
 
 export async function generateComposerFeedback(

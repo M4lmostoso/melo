@@ -9,8 +9,11 @@ Rules:
 - If the content is unclear or too short to summarize meaningfully, say so briefly.
 - Do not use bullet points. Do not include greetings or sign-offs in the summary.`;
 
-export const COMPOSE_PROMPT = `Write an email based on the following instructions. Output ONLY the email body HTML.
-Rules:
+export const COMPOSE_PROMPT = `The user is in the email composer, whose body is still empty, and gives you instructions. First decide where your answer belongs:
+- EMAIL: the user wants text for the email (a draft, a message to someone, a translation to send…). Start your answer with the line [[EMAIL]], then output ONLY the email body HTML.
+- CHAT: the user is asking you something about the email rather than for the email itself (advice, a question, options to choose from). Start your answer with the line [[CHAT]], then answer in plain text, no HTML.
+If the instructions before this section say where text must go, follow them. When in doubt, choose EMAIL.
+Rules for EMAIL:
 - Do NOT include any markdown fences (\`\`\`html or \`\`\`)
 - Do NOT include translations or bilingual content
 - Do not include subject line
