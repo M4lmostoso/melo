@@ -45,6 +45,7 @@ export const CATALOG_TTL_MS = 24 * 60 * 60 * 1000;
 export const KILO_BASE_URL = "https://api.kilo.ai/api/gateway";
 export const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
 export const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
+export const REQUESTY_BASE_URL = "https://router.requesty.ai/v1";
 
 const cacheKey = (p: AiProvider) => `ai_model_catalog_${p}`;
 
@@ -204,6 +205,34 @@ async function fetchGroqModels(creds: Credentials): Promise<CatalogModel[]> {
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
+/**
+ * Requesty `/models` — public; with a key it lists only the models approved for
+ * the user's organization, so the key is sent when there is one. Prices are USD
+ * per token (`input_price`/`output_price`): both zero = a free-tier model. `api`
+ * names the modality; content-safety classifiers are chat-shaped but useless
+ * here and dropped by id. Free models first.
+ */
+interface RequestyEntry {
+  id?: unknown;
+  api?: string;
+  input_price?: number;
+  output_price?: number;
+}
+
+const REQUESTY_NON_CHAT = /safety|guard|embed|rerank/i;
+
+async function fetchRequestyModels(creds: Credentials): Promise<CatalogModel[]> {
+  const headers: Record<string, string> = creds.apiKey ? { Authorization: `Bearer ${creds.apiKey}` } : {};
+  const body = (await getJson(`${REQUESTY_BASE_URL}/models`, headers)) as { data?: RequestyEntry[] };
+  const seen = new Set<string>();
+  return (body.data ?? [])
+    .filter((m): m is RequestyEntry & { id: string } => typeof m?.id === "string" && m.id.length > 0)
+    .filter((m) => (!m.api || m.api === "chat") && !REQUESTY_NON_CHAT.test(m.id))
+    .filter((m) => !seen.has(m.id) && !!seen.add(m.id))
+    .map((m) => ({ id: m.id, label: m.id, free: m.input_price === 0 && m.output_price === 0 }))
+    .sort((a, b) => Number(b.free) - Number(a.free) || a.id.localeCompare(b.id));
+}
+
 async function fetchOllama(creds: Credentials): Promise<CatalogModel[]> {
   const base = (creds.serverUrl ?? "http://localhost:11434").replace(/\/+$/, "");
   const body = (await getJson(`${base}/api/tags`)) as { models?: { name: string }[] } | { name: string }[];
@@ -227,6 +256,8 @@ export async function fetchProviderModels(provider: AiProvider, creds: Credentia
       return fetchGroqModels(creds);
     case "nvidia":
       return fetchNvidiaModels();
+    case "requesty":
+      return fetchRequestyModels(creds);
     case "ollama":
       return fetchOllama(creds);
   }
@@ -245,7 +276,7 @@ function builtInCatalog(provider: AiProvider): ModelCatalog {
   const models =
     provider === "ollama"
       ? [{ id: DEFAULT_MODELS.ollama, label: DEFAULT_MODELS.ollama }]
-      : PROVIDER_MODELS[provider].map((m) => ({ ...m, free: provider === "kilo" || provider === "groq" || provider === "nvidia" }));
+      : PROVIDER_MODELS[provider].map((m) => ({ ...m, free: provider === "kilo" || provider === "groq" || provider === "nvidia" || provider === "requesty" }));
   return { provider, models, fetchedAt: 0, fallback: true };
 }
 
@@ -300,6 +331,7 @@ const PREFERENCES: Record<AiProvider, RegExp[]> = {
   kilo: [/^kilo-auto\/free$/, /:free$/],
   groq: [/qwen/, /gpt-oss-120b/, /gpt-oss/],
   nvidia: [/nemotron-3\.5/, /nemotron/, /gemma-4/],
+  requesty: [/nemotron-3\.5-lightning/, /nemotron/, /gemma-4/],
   ollama: [],
 };
 

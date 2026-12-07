@@ -1715,6 +1715,7 @@
       "providerKilo": "Kilo Gateway",
       "providerGroq": "Groq",
       "providerNvidia": "NVIDIA NIM",
+      "providerRequesty": "Requesty",
       "ollamaNoKey": "Connect to a local Ollama or LMStudio server. No API key required.",
       "serverUrl": "Server URL",
       "apiKeyClaude": "Anthropic API Key",
@@ -1723,6 +1724,7 @@
       "apiKeyKilo": "Kilo API Key",
       "apiKeyGroq": "Groq API Key",
       "apiKeyNvidia": "NVIDIA API Key",
+      "apiKeyRequesty": "Requesty API Key",
       "apiKeyGemini": "Google AI Studio API Key",
       "model": "Model",
       "composerDesc": "Drafts, replies, rewrites and the composer assistant can run on a different provider and model than the background work (urgency, categories, labels, summaries).",
@@ -1787,6 +1789,7 @@
       "kiloDesc": "Uses {model} via the Kilo AI Gateway. Get a key at app.kilo.ai; free models are rate-limited.",
       "groqDesc": "Uses {model} via Groq. Get a free key at console.groq.com; the free plan allows about 30 requests per minute and 1,000 per day per model, and Melo stays below it.",
       "nvidiaDesc": "Uses {model} via NVIDIA NIM. Get a free key at build.nvidia.com; the free tier allows about 40 requests per minute, and Melo stays below it.",
+      "requestyDesc": "Uses {model} via the Requesty router. Get a key at app.requesty.ai; the free tier needs no card and allows 200 requests per day and 20 per minute across all free models combined. Melo stays below the per-minute limit, but the daily one can run out.",
       "geminiDesc": "Uses {model}. Get a key at aistudio.google.com — the same key covers Gemini and Gemma models.",
       "rateLimited": "The provider is limiting requests (429). New mail resumes at {live}; older mail (backlog) waits until {backlog}. What you ask for directly still goes through.",
       "models": {
@@ -1803,6 +1806,7 @@
       "kiloModelHint": "Type any model id from the Kilo catalog or pick a suggestion. Free models end in :free; kilo-auto/free picks one automatically.",
       "groqModelHint": "Type any model id from your Groq catalog or pick a suggestion. All chat models are usable on the free plan, each with its own limits.",
       "nvidiaModelHint": "Type any model id from the NVIDIA catalog (e.g. google/gemma-4-31b-it) or pick a suggestion. All hosted models are free on the developer tier, but some are queued and never answer: if Test connection fails after 30 seconds, try a Nemotron model.",
+      "requestyModelHint": "Type any model id from the Requesty catalog (provider/model) or pick a suggestion. Free models are marked; paid ones need a prepaid balance.",
       "days": {
         "sun": "Sun",
         "mon": "Mon",

@@ -53,6 +53,11 @@ vi.mock("./providers/nvidiaProvider", () => ({
   clearNvidiaProvider: vi.fn(),
 }));
 
+vi.mock("./providers/requestyProvider", () => ({
+  createRequestyProvider: vi.fn(() => createMockAiProvider("requesty response")),
+  clearRequestyProvider: vi.fn(),
+}));
+
 import { getSetting } from "@/services/db/settings";
 import { createClaudeProvider, clearClaudeProvider } from "./providers/claudeProvider";
 import { createOpenAIProvider } from "./providers/openaiProvider";
@@ -62,6 +67,7 @@ import { createCopilotProvider } from "./providers/copilotProvider";
 import { createKiloProvider } from "./providers/kiloProvider";
 import { createNvidiaProvider } from "./providers/nvidiaProvider";
 import { createGroqProvider } from "./providers/groqProvider";
+import { createRequestyProvider } from "./providers/requestyProvider";
 import { __resetForTests as resetLimiter, isLaneOpen, acquire } from "./rateLimiter";
 import {
   getActiveProvider,
@@ -320,6 +326,18 @@ describe("providerManager", () => {
       const settings: Record<string, string> = { groq_api_key: "g", nvidia_api_key: "n", ollama_server_url: "http://localhost:11434" };
       mockGetSetting.mockImplementation(async (key: string) => settings[key] ?? null);
       expect(await getConfiguredProviders()).toEqual(["ollama", "groq", "nvidia"]);
+    });
+
+    it("creates the requesty provider with its key and model", async () => {
+      const settings: Record<string, string> = {
+        ai_provider: "requesty",
+        requesty_api_key: "rq",
+        requesty_model: "google/gemma-4-31b-it",
+      };
+      mockGetSetting.mockImplementation(async (key: string) => settings[key] ?? null);
+      expect(await getActiveProviderName()).toBe("requesty");
+      await getActiveProvider();
+      expect(createRequestyProvider).toHaveBeenCalledWith("rq", "google/gemma-4-31b-it");
     });
 
     it("a stored 'openrouter' (provider removed) falls back to the default", async () => {

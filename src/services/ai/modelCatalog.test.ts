@@ -118,6 +118,30 @@ describe("modelCatalog", () => {
     ]);
   });
 
+  it("lists Requesty chat models, free (zero-priced) first, key sent when stored", async () => {
+    h.store.set("requesty_api_key", "rq_test");
+    h.fetch.mockResolvedValue(
+      ok({
+        object: "list",
+        data: [
+          { api: "chat", id: "openai/gpt-5-mini", input_price: 2.5e-7, output_price: 2e-6 },
+          { api: "chat", id: "nvidia/nemotron-3.5-lightning-30b-a3b", input_price: 0, output_price: 0 },
+          { api: "chat", id: "google/gemma-4-31b-it", input_price: 0, output_price: 0 },
+          { api: "chat", id: "nvidia/nemotron-3.5-content-safety", input_price: 0, output_price: 0 },
+          { api: "embedding", id: "openai/text-embedding-3-small", input_price: 2e-8, output_price: 0 },
+        ],
+      }),
+    );
+    const c = await getModelCatalog("requesty");
+    expect(h.fetch.mock.calls[0]![0]).toBe("https://router.requesty.ai/v1/models");
+    expect(h.fetch.mock.calls[0]![1]).toMatchObject({ headers: { Authorization: "Bearer rq_test" } });
+    expect(c.models.map((m) => [m.id, m.free])).toEqual([
+      ["google/gemma-4-31b-it", true],
+      ["nvidia/nemotron-3.5-lightning-30b-a3b", true],
+      ["openai/gpt-5-mini", false],
+    ]);
+  });
+
   it("lists NVIDIA NIM without a key, chat models only, all free", async () => {
     h.fetch.mockResolvedValue(
       ok({
