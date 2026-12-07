@@ -45,7 +45,6 @@ export const CATALOG_TTL_MS = 24 * 60 * 60 * 1000;
 export const KILO_BASE_URL = "https://api.kilo.ai/api/gateway";
 export const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
 export const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
-export const MISTRAL_BASE_URL = "https://api.mistral.ai/v1";
 
 const cacheKey = (p: AiProvider) => `ai_model_catalog_${p}`;
 
@@ -205,34 +204,6 @@ async function fetchGroqModels(creds: Credentials): Promise<CatalogModel[]> {
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
-/**
- * Mistral `/models` — needs the key. Each entry says what it can do: embedders,
- * moderation and OCR models have `completion_chat: false`. Dated ids and their
- * `-latest` aliases are listed side by side; deprecated ones are dropped once
- * their retirement date has passed.
- */
-interface MistralEntry {
-  id?: unknown;
-  name?: string;
-  capabilities?: { completion_chat?: boolean };
-  deprecation?: string | null;
-}
-
-async function fetchMistralModels(creds: Credentials): Promise<CatalogModel[]> {
-  const body = (await getJson(`${MISTRAL_BASE_URL}/models`, {
-    Authorization: `Bearer ${requireKey(creds, "mistral")}`,
-  })) as { data?: MistralEntry[] };
-  const now = Date.now();
-  const seen = new Set<string>();
-  return (body.data ?? [])
-    .filter((m): m is MistralEntry & { id: string } => typeof m?.id === "string" && m.id.length > 0)
-    .filter((m) => m.capabilities?.completion_chat !== false)
-    .filter((m) => !m.deprecation || Date.parse(m.deprecation) > now)
-    .filter((m) => !seen.has(m.id) && !!seen.add(m.id))
-    .map((m) => ({ id: m.id, label: m.id, free: true }))
-    .sort((a, b) => a.id.localeCompare(b.id));
-}
-
 async function fetchOllama(creds: Credentials): Promise<CatalogModel[]> {
   const base = (creds.serverUrl ?? "http://localhost:11434").replace(/\/+$/, "");
   const body = (await getJson(`${base}/api/tags`)) as { models?: { name: string }[] } | { name: string }[];
@@ -256,8 +227,6 @@ export async function fetchProviderModels(provider: AiProvider, creds: Credentia
       return fetchGroqModels(creds);
     case "nvidia":
       return fetchNvidiaModels();
-    case "mistral":
-      return fetchMistralModels(creds);
     case "ollama":
       return fetchOllama(creds);
   }
@@ -276,7 +245,7 @@ function builtInCatalog(provider: AiProvider): ModelCatalog {
   const models =
     provider === "ollama"
       ? [{ id: DEFAULT_MODELS.ollama, label: DEFAULT_MODELS.ollama }]
-      : PROVIDER_MODELS[provider].map((m) => ({ ...m, free: provider === "kilo" || provider === "groq" || provider === "nvidia" || provider === "mistral" }));
+      : PROVIDER_MODELS[provider].map((m) => ({ ...m, free: provider === "kilo" || provider === "groq" || provider === "nvidia" }));
   return { provider, models, fetchedAt: 0, fallback: true };
 }
 
@@ -331,7 +300,6 @@ const PREFERENCES: Record<AiProvider, RegExp[]> = {
   kilo: [/^kilo-auto\/free$/, /:free$/],
   groq: [/qwen/, /gpt-oss-120b/, /gpt-oss/],
   nvidia: [/nemotron-3\.5/, /nemotron/, /gemma-4/],
-  mistral: [/^mistral-small-latest$/, /^mistral-small/, /^mistral-medium/, /-latest$/],
   ollama: [],
 };
 

@@ -118,27 +118,6 @@ describe("modelCatalog", () => {
     ]);
   });
 
-  it("lists Mistral with the stored key: chat models only, retired ones dropped", async () => {
-    h.store.set("mistral_api_key", "mk_test");
-    h.fetch.mockResolvedValue(
-      ok({
-        data: [
-          { id: "mistral-small-latest", capabilities: { completion_chat: true }, deprecation: null },
-          { id: "mistral-small-latest", capabilities: { completion_chat: true }, deprecation: null },
-          { id: "mistral-large-latest", capabilities: { completion_chat: true } },
-          { id: "mistral-embed", capabilities: { completion_chat: false } },
-          { id: "mistral-moderation-latest", capabilities: { completion_chat: false } },
-          { id: "open-mistral-7b", capabilities: { completion_chat: true }, deprecation: "2020-01-01T00:00:00Z" },
-          { id: "codestral-2508", capabilities: { completion_chat: true }, deprecation: "2999-01-01T00:00:00Z" },
-        ],
-      }),
-    );
-    const c = await getModelCatalog("mistral");
-    expect(h.fetch.mock.calls[0]![0]).toBe("https://api.mistral.ai/v1/models");
-    expect(h.fetch.mock.calls[0]![1]).toMatchObject({ headers: { Authorization: "Bearer mk_test" } });
-    expect(c.models.map((m) => m.id)).toEqual(["codestral-2508", "mistral-large-latest", "mistral-small-latest"]);
-  });
-
   it("lists NVIDIA NIM without a key, chat models only, all free", async () => {
     h.fetch.mockResolvedValue(
       ok({

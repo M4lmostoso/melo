@@ -13,7 +13,6 @@ const PROVIDER_LABEL_KEYS: Record<string, string> = {
   kilo: "settings.ai.providerKilo",
   groq: "settings.ai.providerGroq",
   nvidia: "settings.ai.providerNvidia",
-  mistral: "settings.ai.providerMistral",
 };
 
 /** Repeated AI failures while online (see ai/failureMonitor). Hidden while offline: OfflineBanner owns that slot. */

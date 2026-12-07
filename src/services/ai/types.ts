@@ -1,4 +1,4 @@
-export type AiProvider = "claude" | "openai" | "gemini" | "ollama" | "copilot" | "kilo" | "groq" | "nvidia" | "mistral";
+export type AiProvider = "claude" | "openai" | "gemini" | "ollama" | "copilot" | "kilo" | "groq" | "nvidia";
 
 export interface ConversationMessage {
   role: "user" | "assistant";
@@ -40,7 +40,6 @@ export const DEFAULT_MODELS: Record<AiProvider, string> = {
   kilo: "kilo-auto/free",
   groq: "qwen/qwen3.8-27b",
   nvidia: "nvidia/nemotron-3.5-super-vl-120b-a12b",
-  mistral: "mistral-small-latest",
 };
 
 export interface ModelOption {
@@ -106,15 +105,6 @@ export const PROVIDER_MODELS: Record<Exclude<AiProvider, "ollama">, ModelOption[
     { id: "nvidia/nemotron-3.5-lightning-30b-a3b", label: "Nemotron 3.5 Lightning" },
     { id: "google/gemma-4-31b-it", label: "Gemma 4 31B" },
   ],
-  // Mistral La Plateforme (console.mistral.ai). The `-latest` aliases follow each
-  // family's newest release, so they do not go stale like dated ids. The free
-  // Experiment plan serves every model at ~1 request/second per model.
-  mistral: [
-    { id: "mistral-small-latest", label: "Mistral Small" },
-    { id: "mistral-medium-latest", label: "Mistral Medium" },
-    { id: "mistral-large-latest", label: "Mistral Large" },
-    { id: "ministral-8b-latest", label: "Ministral 8B" },
-  ],
 };
 
 /**
@@ -147,7 +137,6 @@ export const API_KEY_SETTINGS: Record<Exclude<AiProvider, "ollama">, string> = {
   kilo: "kilo_api_key",
   groq: "groq_api_key",
   nvidia: "nvidia_api_key",
-  mistral: "mistral_api_key",
 };
 
 export const MODEL_SETTINGS: Record<Exclude<AiProvider, "ollama">, string> = {
@@ -158,5 +147,4 @@ export const MODEL_SETTINGS: Record<Exclude<AiProvider, "ollama">, string> = {
   kilo: "kilo_model",
   groq: "groq_model",
   nvidia: "nvidia_model",
-  mistral: "mistral_model",
 };

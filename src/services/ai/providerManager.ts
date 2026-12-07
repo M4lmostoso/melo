@@ -10,7 +10,6 @@ import { createCopilotProvider, clearCopilotProvider } from "./providers/copilot
 import { createKiloProvider, clearKiloProvider } from "./providers/kiloProvider";
 import { createGroqProvider, clearGroqProvider } from "./providers/groqProvider";
 import { createNvidiaProvider, clearNvidiaProvider } from "./providers/nvidiaProvider";
-import { createMistralProvider, clearMistralProvider } from "./providers/mistralProvider";
 import { acquire, report429, reportSuccess, setRateLimitOwner, setRequestCap, type CapSlot } from "./rateLimiter";
 import { isRateLimitError } from "./errors";
 import { recordAiFailure, recordAiSuccess } from "./failureMonitor";
@@ -19,16 +18,15 @@ import { recordAiFailure, recordAiSuccess } from "./failureMonitor";
 const cachedClients = new Map<string, AiProviderClient>();
 
 const PROVIDERS: ReadonlySet<string> = new Set<AiProvider>([
-  "claude", "openai", "gemini", "ollama", "copilot", "kilo", "groq", "nvidia", "mistral",
+  "claude", "openai", "gemini", "ollama", "copilot", "kilo", "groq", "nvidia",
 ]);
 
 /**
  * Providers with a published per-minute quota: calls are capped BELOW it so the
  * background lanes never earn a 429 and clicks keep some headroom. NVIDIA NIM's
- * developer tier allows 40/min per key, Groq's free plan 30/min per model,
- * Mistral's free Experiment plan about 1/second per model.
+ * developer tier allows 40/min per key, Groq's free plan 30/min per model.
  */
-export const RPM_CAPS: Partial<Record<AiProvider, number>> = { nvidia: 30, groq: 24, mistral: 50 };
+export const RPM_CAPS: Partial<Record<AiProvider, number>> = { nvidia: 30, groq: 24 };
 
 /**
  * Token-per-minute caps, below the provider's quota. Groq's free plan allows 8K
@@ -145,8 +143,6 @@ function createClient(name: AiProvider, creds: { apiKey: string } | { serverUrl:
       return createGroqProvider(apiKey, model);
     case "nvidia":
       return createNvidiaProvider(apiKey, model);
-    case "mistral":
-      return createMistralProvider(apiKey, model);
   }
 }
 
@@ -275,5 +271,4 @@ export function clearProviderClients(): void {
   clearKiloProvider();
   clearGroqProvider();
   clearNvidiaProvider();
-  clearMistralProvider();
 }
