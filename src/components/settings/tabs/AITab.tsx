@@ -148,7 +148,7 @@ export function AITab() {
   const [kiloApiKey, setKiloApiKey] = useState("");
   const [groqApiKey, setGroqApiKey] = useState("");
   const [nvidiaApiKey, setNvidiaApiKey] = useState("");
-  const [openrouterApiKey, setOpenrouterApiKey] = useState("");
+  const [mistralApiKey, setMistralApiKey] = useState("");
   const [ollamaServerUrl, setOllamaServerUrl] = useState("http://localhost:11434");
   const [ollamaModel, setOllamaModel] = useState("llama3.3");
   const [claudeModel, setClaudeModel] = useState("claude-haiku-4-5-20251001");
@@ -158,7 +158,7 @@ export function AITab() {
   const [kiloModel, setKiloModel] = useState("kilo-auto/free");
   const [groqModel, setGroqModel] = useState(DEFAULT_MODELS.groq);
   const [nvidiaModel, setNvidiaModel] = useState(DEFAULT_MODELS.nvidia);
-  const [openrouterModel, setOpenrouterModel] = useState(DEFAULT_MODELS.openrouter);
+  const [mistralModel, setMistralModel] = useState(DEFAULT_MODELS.mistral);
   /** Composer provider ("" = same as the main one) and model ("" = that provider's main model). */
   const [composerProvider, setComposerProvider] = useState<AiProvider | "">("");
   const [composerModel, setComposerModel] = useState("");
@@ -190,7 +190,7 @@ export function AITab() {
   useEffect(() => {
     async function load() {
       const provider = await getSetting("ai_provider");
-      if (provider === "openai" || provider === "gemini" || provider === "ollama" || provider === "copilot" || provider === "kilo" || provider === "groq" || provider === "nvidia" || provider === "openrouter")
+      if (provider === "openai" || provider === "gemini" || provider === "ollama" || provider === "copilot" || provider === "kilo" || provider === "groq" || provider === "nvidia" || provider === "mistral")
         setAiProvider(provider);
       const ollamaUrl = await getSetting("ollama_server_url");
       if (ollamaUrl) setOllamaServerUrl(ollamaUrl);
@@ -210,8 +210,8 @@ export function AITab() {
       if (groqModelVal) setGroqModel(groqModelVal);
       const nvidiaModelVal = await getSetting("nvidia_model");
       if (nvidiaModelVal) setNvidiaModel(nvidiaModelVal);
-      const openrouterModelVal = await getSetting("openrouter_model");
-      if (openrouterModelVal) setOpenrouterModel(openrouterModelVal);
+      const mistralModelVal = await getSetting("mistral_model");
+      if (mistralModelVal) setMistralModel(mistralModelVal);
       const aiKey = await getSecureSetting("claude_api_key");
       setClaudeApiKey(aiKey ?? "");
       const oaiKey = await getSecureSetting("openai_api_key");
@@ -226,8 +226,8 @@ export function AITab() {
       setGroqApiKey(groqKey ?? "");
       const nvidiaKey = await getSecureSetting("nvidia_api_key");
       setNvidiaApiKey(nvidiaKey ?? "");
-      const openrouterKey = await getSecureSetting("openrouter_api_key");
-      setOpenrouterApiKey(openrouterKey ?? "");
+      const mistralKey = await getSecureSetting("mistral_api_key");
+      setMistralApiKey(mistralKey ?? "");
       const aiEn = await getSetting("ai_enabled");
       setAiEnabled(aiEn !== "false");
       const aiCat = await getSetting("ai_auto_categorize");
@@ -272,7 +272,7 @@ export function AITab() {
     kilo: kiloModel,
     groq: groqModel,
     nvidia: nvidiaModel,
-    openrouter: openrouterModel,
+    mistral: mistralModel,
     ollama: ollamaModel,
   }[aiProvider];
 
@@ -284,7 +284,7 @@ export function AITab() {
     else if (aiProvider === "kilo") setKiloModel(val);
     else if (aiProvider === "groq") setGroqModel(val);
     else if (aiProvider === "nvidia") setNvidiaModel(val);
-    else if (aiProvider === "openrouter") setOpenrouterModel(val);
+    else if (aiProvider === "mistral") setMistralModel(val);
     else setOllamaModel(val);
   };
 
@@ -353,7 +353,7 @@ export function AITab() {
       kilo: t("settings.ai.providerKilo"),
       groq: t("settings.ai.providerGroq"),
       nvidia: t("settings.ai.providerNvidia"),
-      openrouter: t("settings.ai.providerOpenRouter"),
+      mistral: t("settings.ai.providerMistral"),
     })[p];
 
   const effectiveComposerProvider: AiProvider = composerProvider || aiProvider;
@@ -398,8 +398,8 @@ export function AITab() {
               ? groqApiKey
               : aiProvider === "nvidia"
                 ? nvidiaApiKey
-                : aiProvider === "openrouter"
-                  ? openrouterApiKey
+                : aiProvider === "mistral"
+                  ? mistralApiKey
                   : geminiApiKey;
 
   const handleTestConnection = async () => {
@@ -438,9 +438,9 @@ export function AITab() {
             <option value="gemini">{t("settings.ai.providerGemini")}</option>
             <option value="groq">{t("settings.ai.providerGroq")}</option>
             <option value="kilo">{t("settings.ai.providerKilo")}</option>
+            <option value="mistral">{t("settings.ai.providerMistral")}</option>
             <option value="nvidia">{t("settings.ai.providerNvidia")}</option>
             <option value="openai">{t("settings.ai.providerOpenAI")}</option>
-            <option value="openrouter">{t("settings.ai.providerOpenRouter")}</option>
             <option value="ollama">{t("settings.ai.providerOllama")}</option>
           </select>
         </SettingRow>
@@ -466,9 +466,9 @@ export function AITab() {
             t("settings.ai.nvidiaDesc", {
               model: PROVIDER_MODELS.nvidia.find((m) => m.id === nvidiaModel)?.label ?? nvidiaModel,
             })}
-          {aiProvider === "openrouter" &&
-            t("settings.ai.openrouterDesc", {
-              model: PROVIDER_MODELS.openrouter.find((m) => m.id === openrouterModel)?.label ?? openrouterModel,
+          {aiProvider === "mistral" &&
+            t("settings.ai.mistralDesc", {
+              model: PROVIDER_MODELS.mistral.find((m) => m.id === mistralModel)?.label ?? mistralModel,
             })}
         </p>
         {rateLimit && (
@@ -550,8 +550,8 @@ export function AITab() {
                           ? t("settings.ai.apiKeyGroq")
                           : aiProvider === "nvidia"
                             ? t("settings.ai.apiKeyNvidia")
-                            : aiProvider === "openrouter"
-                              ? t("settings.ai.apiKeyOpenRouter")
+                            : aiProvider === "mistral"
+                              ? t("settings.ai.apiKeyMistral")
                               : t("settings.ai.apiKeyGemini")
               }
               size="md"
@@ -564,7 +564,7 @@ export function AITab() {
                 else if (aiProvider === "kilo") setKiloApiKey(e.target.value);
                 else if (aiProvider === "groq") setGroqApiKey(e.target.value);
                 else if (aiProvider === "nvidia") setNvidiaApiKey(e.target.value);
-                else if (aiProvider === "openrouter") setOpenrouterApiKey(e.target.value);
+                else if (aiProvider === "mistral") setMistralApiKey(e.target.value);
                 else setGeminiApiKey(e.target.value);
               }}
               placeholder={
@@ -580,8 +580,8 @@ export function AITab() {
                           ? "gsk_..."
                           : aiProvider === "nvidia"
                             ? "nvapi-..."
-                            : aiProvider === "openrouter"
-                              ? "sk-or-..."
+                            : aiProvider === "mistral"
+                              ? "..."
                               : "AI..."
               }
             />

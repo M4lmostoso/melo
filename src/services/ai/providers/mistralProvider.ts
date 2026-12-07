@@ -1,24 +1,22 @@
 import type { AiProviderClient } from "../types";
-import { OPENROUTER_BASE_URL } from "../modelCatalog";
+import { MISTRAL_BASE_URL } from "../modelCatalog";
 import { createGatewayProviderFactory } from "./openAiGateway";
 
 /**
- * OpenRouter — OpenAI-compatible router (https://openrouter.ai/docs).
- * Free models end in `:free`; `openrouter/free` routes to whichever is up.
+ * Mistral La Plateforme (https://console.mistral.ai) — OpenAI-compatible chat
+ * completions. The free Experiment plan (phone verification, data used for
+ * training) allows about 1 request/second per model: RPM_CAPS in the provider
+ * manager keeps Melo below it and a 429 still pauses the background lanes.
+ * Requests go through the Tauri HTTP fetch like every gateway in `openAiGateway`.
  */
-export { OPENROUTER_BASE_URL };
+export { MISTRAL_BASE_URL };
 
-const gateway = createGatewayProviderFactory({
-  name: "OpenRouter",
-  baseURL: OPENROUTER_BASE_URL,
-  // Optional app attribution (shown in the user's OpenRouter activity page).
-  defaultHeaders: { "HTTP-Referer": "https://github.com/M4lmostoso/melo", "X-Title": "Melo" },
-});
+const gateway = createGatewayProviderFactory({ name: "Mistral", baseURL: MISTRAL_BASE_URL });
 
-export function createOpenRouterProvider(apiKey: string, model: string): AiProviderClient {
+export function createMistralProvider(apiKey: string, model: string): AiProviderClient {
   return gateway.create(apiKey, model);
 }
 
-export function clearOpenRouterProvider(): void {
+export function clearMistralProvider(): void {
   gateway.clear();
 }
