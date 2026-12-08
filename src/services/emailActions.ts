@@ -1013,6 +1013,8 @@ export async function purgeDraftFromDb(
       [accountId, id],
     );
   }
+  const { deleteDraftAttachments } = await import("@/services/db/draftAttachments");
+  await deleteDraftAttachments(candidateIds).catch(() => {});
 
   if (!tid) return;
 

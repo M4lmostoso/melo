@@ -1234,9 +1234,12 @@ export default function App() {
         console.error("[App] mojibake repair failed:", err),
       );
       import("./services/db/messages").then(({ purgeGhostDrafts }) =>
-        purgeGhostDrafts().catch((err) =>
-          console.error("[App] purgeGhostDrafts failed:", err),
-        ),
+        purgeGhostDrafts()
+          .catch((err) => console.error("[App] purgeGhostDrafts failed:", err))
+          // After the ghost purge, so the attachments of the drafts it removed go too.
+          .then(() => import("./services/db/draftAttachments"))
+          .then(({ purgeOrphanDraftAttachments }) => purgeOrphanDraftAttachments())
+          .catch((err) => console.error("[App] purgeOrphanDraftAttachments failed:", err)),
       );
       // Recover List-Unsubscribe headers on IMAP mail synced before the Rust
       // parser persisted them (header-only fetch, once per account).

@@ -4,6 +4,7 @@ import { t } from "@/i18n";
 import { useComposerStore } from "@/stores/composerStore";
 import { useOutgoingStore } from "@/stores/outgoingStore";
 import { cancelUndoOperation } from "@/services/db/pendingOperations";
+import { saveLocalAfterUndo } from "@/services/composer/draftAutoSave";
 
 const TOO_LATE_DISMISS_MS = 3000;
 
@@ -58,6 +59,11 @@ export function UndoSendToast() {
         return;
       }
     }
+    // The mail goes back to Drafts: make sure the local draft row carries what
+    // was about to be sent — attachments included — before the composer closes.
+    await saveLocalAfterUndo().catch((err) =>
+      console.error("[UndoSendToast] Failed to save the draft after undo:", err),
+    );
     finishUndo();
   };
 

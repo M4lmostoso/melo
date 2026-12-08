@@ -180,6 +180,14 @@ export function EmailList({ width, listRef }: { width?: number; listRef?: React.
 
       // splitAddressList, not split(","): a stored "Melki, Benjamin <b@x>" would
       // otherwise reopen as a mailbox-less "Melki" chip plus "Benjamin <b@x>".
+      // The draft row holds the body only; its attachments are kept aside
+      // (local_drafts) by the composer's local autosave.
+      const { getDraftAttachments } = await import("@/services/db/draftAttachments");
+      const attachments = await getDraftAttachments(draftAccountId, draftMsgId).catch((err) => {
+        console.warn("[EmailList] Failed to load draft attachments:", err);
+        return [];
+      });
+
       const to = splitAddressList(draftMsg.to_addresses);
       const cc = splitAddressList(draftMsg.cc_addresses);
       const bcc = splitAddressList(draftMsg.bcc_addresses);
@@ -196,6 +204,7 @@ export function EmailList({ width, listRef }: { width?: number; listRef?: React.
         threadId: parentThreadId,
         draftId,
         accountId: draftAccountId,
+        attachments,
       });
     } catch (err) {
       console.error("Failed to open draft:", err);

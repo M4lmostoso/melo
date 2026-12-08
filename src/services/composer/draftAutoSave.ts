@@ -1,4 +1,4 @@
-import { useComposerStore } from "@/stores/composerStore";
+import { useComposerStore, type ComposerAttachment } from "@/stores/composerStore";
 import { tombstoneImapDraft } from "@/services/emailActions";
 import { buildRawEmail } from "@/utils/emailBuilder";
 import { useAccountStore } from "@/stores/accountStore";
@@ -42,6 +42,11 @@ let preTombstonedDraftId: string | null = null;
 // a phantom draft. killInFlightServerAppend() records it in the kill-list while
 // this window is still alive so the sync sweep removes it when it resurfaces.
 let inFlightAppendMsgId: string | null = null;
+
+// The attachments array last written to local_drafts for this session's draft
+// row. saveLocal only rewrites the cache when the store's array changes (the
+// content can be MBs). Null = nothing written yet this session.
+let lastSavedAttachments: ComposerAttachment[] | null = null;
 
 const LOCAL_DEBOUNCE_MS = 3000;
 const SERVER_DEBOUNCE_MS = 18000; // 18 seconds
@@ -169,6 +174,16 @@ async function saveLocal(): Promise<void> {
       imapUid: currentServerUid ?? undefined,
       imapFolder: currentServerFolder ?? undefined,
     });
+
+    // The row above holds the body only; keep the attachments next to it so a
+    // draft reopened from Drafts gets them back (the server copy may not exist
+    // yet, or may predate them). Skipped while the array is unchanged.
+    if (state.attachments !== lastSavedAttachments) {
+      const attachments = state.attachments;
+      const { saveDraftAttachments } = await import("@/services/db/draftAttachments");
+      await saveDraftAttachments(accountId, localId, attachments);
+      lastSavedAttachments = attachments;
+    }
 
     // If a server-side draft existed before this session (opening existing draft),
     // the old UID-based row must be removed so the user sees no duplicates.
@@ -526,6 +541,22 @@ export function startDiscard(): void {
 }
 
 /**
+ * The user undid a send: the composer is about to close and the draft stays in
+ * Drafts. Send called startDiscard(), so the last edits — attachments included —
+ * may never have reached the local draft row. Lift the discard and write the
+ * local tier once more (IMAP; a Gmail draft is saved whole by its own autosave).
+ * The server tier is left alone: this window closes right after, and the draft
+ * is APPENDed again the next time it is opened and edited.
+ */
+export async function saveLocalAfterUndo(): Promise<void> {
+  if (!isImap || !currentAccountId) return;
+  isDiscarding = false;
+  openTime = 0; // the open cooldown must not swallow this save
+  if (isSaveLocalInFlight) return;
+  await saveLocal();
+}
+
+/**
  * Wait for any in-flight server save to finish.
  * Call after startDiscard() so the save sees isDiscarding=true and
  * pre-tombstones any newly appended IMAP UID before returning.
@@ -582,6 +613,8 @@ export async function deleteLocalImapDraft(
       "DELETE FROM messages WHERE account_id=$1 AND id=$2",
       [accountId, localDraftId],
     );
+    const { deleteDraftAttachments } = await import("@/services/db/draftAttachments");
+    await deleteDraftAttachments([localDraftId]).catch(() => {});
 
     const remaining = await db.select<{ id: string }[]>(
       "SELECT id FROM messages WHERE account_id=$1 AND thread_id=$2 LIMIT 1",
@@ -676,6 +709,7 @@ export async function discardCurrentAccountDraft(): Promise<void> {
  */
 export function startAutoSave(accountId: string): void {
   isDiscarding = false;
+  lastSavedAttachments = null;
   isSaveLocalInFlight = false;
   isSaveServerInFlight = false;
   preTombstonedDraftId = null;
