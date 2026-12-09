@@ -4,6 +4,19 @@
 
 ---
 
+## [0.1.16](https://github.com/M4lmostoso/melo/compare/v0.1.15...v0.1.16) (2026-12-09)
+
+
+### Features
+
+* add AI failure monitor and notification banner ([5ffb8e0](https://github.com/M4lmostoso/melo/commit/5ffb8e0caed3da9abb149fc444e64f8b09aee0de))
+* add calendar invite forwarding from event detail modal ([c199a9d](https://github.com/M4lmostoso/melo/commit/c199a9d1a983b77f49f840744a442fe6e2ea9dbd))
+* add Mistral AI provider integration ([a2a41f7](https://github.com/M4lmostoso/melo/commit/a2a41f70bdbd3b83c3794122e55b2b09bb7ef686))
+* add Mistral AI provider support ([a8b88e9](https://github.com/M4lmostoso/melo/commit/a8b88e9f7286491d06890cec45c30683c8b63298))
+* add OpenRouter AI provider support ([b35d83f](https://github.com/M4lmostoso/melo/commit/b35d83f4aad353dc56a95caf19ea86302d0cdf4a))
+* add Requesty AI provider integration and support ([f82a63f](https://github.com/M4lmostoso/melo/commit/f82a63fd80a88a31df92ca1f268475b2ec3cd4bd))
+* persist and restore local draft attachments during autosave and undo send ([9bfcc93](https://github.com/M4lmostoso/melo/commit/9bfcc93d6d633086a2d4f3d05f233312d7604789))
+
 ## [0.1.15](https://github.com/M4lmostoso/melo/compare/v0.1.14...v0.1.15) (2026-12-03)
 
 
