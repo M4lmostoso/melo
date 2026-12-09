@@ -3,7 +3,6 @@
  */
 import { isInternalPlaceholderId } from "@/services/imap/syntheticMessageId";
 import { parseAddressList } from "@/utils/emailUtils";
-import { isCalendarInvite } from "@/utils/fileTypeHelpers";
 
 export interface EmailAttachment {
   filename: string;
@@ -179,31 +178,7 @@ function htmlToPlainText(html: string): string {
     .trim();
 }
 
-/**
- * The attachment that makes this mail a meeting invite: the first calendar file
- * whose METHOD is REQUEST. Mail clients only offer Accept/Decline when that
- * iCalendar also travels as a `text/calendar; method=REQUEST` part of the
- * multipart/alternative — as a plain attachment a forwarded invite arrives
- * "dead". REPLY/CANCEL files are left alone.
- */
-export function findRequestInvite(attachments?: EmailAttachment[]): EmailAttachment | null {
-  for (const att of attachments ?? []) {
-    if (!isCalendarInvite(att.mimeType, att.filename)) continue;
-    let text: string;
-    try {
-      const binary = atob(att.content.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/"));
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      text = new TextDecoder("utf-8").decode(bytes);
-    } catch {
-      continue;
-    }
-    if (/^METHOD:REQUEST\s*$/im.test(text)) return att;
-  }
-  return null;
-}
-
-function buildAlternativePart(boundary: string, htmlBody: string, invite?: EmailAttachment | null): string[] {
+function buildAlternativePart(boundary: string, htmlBody: string): string[] {
   const textContent = htmlToPlainText(htmlBody);
   const lines: string[] = [];
 
@@ -223,16 +198,6 @@ function buildAlternativePart(boundary: string, htmlBody: string, invite?: Email
   lines.push("");
   pushAll(lines, chunkBase64(base64Encode(htmlBody.replace(/\r?\n/g, "\r\n"))));
   lines.push("");
-
-  if (invite) {
-    // Same bytes as the attached .ics — the organiser's iCalendar is never rewritten.
-    lines.push(`--${boundary}`);
-    lines.push("Content-Type: text/calendar; charset=UTF-8; method=REQUEST");
-    lines.push("Content-Transfer-Encoding: base64");
-    lines.push("");
-    pushAll(lines, chunkBase64(invite.content.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/")));
-    lines.push("");
-  }
 
   lines.push(`--${boundary}--`);
   return lines;
@@ -332,7 +297,6 @@ export function buildRawEmail(draft: EmailDraft): string {
 
   const { html: processedHtml, images: inlineImages } = extractInlineImages(draft.htmlBody);
   const hasAttachments = draft.attachments && draft.attachments.length > 0;
-  const invite = findRequestInvite(draft.attachments);
   const hasInlineImages = inlineImages.length > 0;
 
   if (hasAttachments || hasInlineImages) {
@@ -354,7 +318,7 @@ export function buildRawEmail(draft: EmailDraft): string {
       lines.push(`--${relatedBoundary}`);
       lines.push(`Content-Type: multipart/alternative; boundary="${altBoundary}"`);
       lines.push("");
-      pushAll(lines, buildAlternativePart(altBoundary, processedHtml, invite));
+      pushAll(lines, buildAlternativePart(altBoundary, processedHtml));
       lines.push("");
 
       // Inline image parts
@@ -375,7 +339,7 @@ export function buildRawEmail(draft: EmailDraft): string {
       // No inline images, just alternative
       lines.push(`Content-Type: multipart/alternative; boundary="${altBoundary}"`);
       lines.push("");
-      pushAll(lines, buildAlternativePart(altBoundary, processedHtml, invite));
+      pushAll(lines, buildAlternativePart(altBoundary, processedHtml));
     }
 
     if (hasAttachments) {
@@ -383,8 +347,7 @@ export function buildRawEmail(draft: EmailDraft): string {
       // Attachment parts
       for (const att of draft.attachments!) {
         lines.push(`--${mixedBoundary}`);
-        const contentType = att === invite ? "text/calendar; method=REQUEST" : att.mimeType;
-        lines.push(`Content-Type: ${contentType}; ${encodeFilenameParams("name", att.filename)}`);
+        lines.push(`Content-Type: ${att.mimeType}; ${encodeFilenameParams("name", att.filename)}`);
         lines.push("Content-Transfer-Encoding: base64");
         lines.push(
           `Content-Disposition: attachment; ${encodeFilenameParams("filename", att.filename)}`,
@@ -402,7 +365,7 @@ export function buildRawEmail(draft: EmailDraft): string {
     const altBoundary = `----=_Part_${Date.now()}_${Math.random().toString(36).slice(2)}`;
     lines.push(`Content-Type: multipart/alternative; boundary="${altBoundary}"`);
     lines.push("");
-    pushAll(lines, buildAlternativePart(altBoundary, processedHtml, invite));
+    pushAll(lines, buildAlternativePart(altBoundary, processedHtml));
   }
 
   return base64UrlEncode(lines.join("\r\n"));
