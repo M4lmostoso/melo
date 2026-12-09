@@ -2,6 +2,7 @@ import { getAttachmentsForMessage } from "../db/attachments";
 import { getEmailProvider } from "./providerFactory";
 import type { ComposerAttachment } from "@/stores/composerStore";
 import type { DbAttachment } from "../db/attachments";
+import { isCalendarInvite } from "@/utils/fileTypeHelpers";
 
 const LOG = "[forwardAttachments]";
 
@@ -14,8 +15,16 @@ export async function fetchForwardAttachments(
   messageId: string,
 ): Promise<ComposerAttachment[]> {
   const dbAttachments = await getAttachmentsForMessage(accountId, messageId);
+  const fetchable = (a: DbAttachment) => !!(a.gmail_attachment_id || a.imap_part_id);
+  const isCal = (a: DbAttachment) => isCalendarInvite(a.mime_type, a.filename);
+  // Some invites carry their .ics only as the inline text/calendar alternative:
+  // forwarding without it sends a meeting invite with no meeting in it. When a
+  // named .ics is attached too, the inline part is the same file — skip it.
+  const hasNamedCalendar = dbAttachments.some((a) => fetchable(a) && !a.is_inline && a.filename && isCal(a));
   const nonInline = dbAttachments.filter(
-    (a) => !a.is_inline && (a.gmail_attachment_id || a.imap_part_id) && a.filename,
+    (a) =>
+      fetchable(a) &&
+      (isCal(a) ? !a.is_inline || !hasNamedCalendar : !a.is_inline && !!a.filename),
   );
   if (nonInline.length === 0) return [];
 
@@ -31,7 +40,7 @@ export async function fetchForwardAttachments(
         const base64 = normalizeBase64(data);
         results.push({
           id: crypto.randomUUID(),
-          filename: att.filename ?? "attachment",
+          filename: att.filename ?? (isCalendarInvite(att.mime_type, att.filename) ? "invite.ics" : "attachment"),
           mimeType: att.mime_type ?? "application/octet-stream",
           size: att.size ?? 0,
           content: base64,

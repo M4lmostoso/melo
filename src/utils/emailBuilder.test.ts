@@ -385,3 +385,64 @@ describe("buildRawEmail — large bodies", () => {
     expect(() => build(true)).not.toThrow();
   }, 60_000);
 });
+
+describe("emailBuilder — calendar invites", () => {
+  const ics = (method: string) =>
+    ["BEGIN:VCALENDAR", `METHOD:${method}`, "BEGIN:VEVENT", "UID:abc-123", "SUMMARY:Riunione è", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+  const build = (attachments: { filename: string; mimeType: string; content: string }[]) =>
+    decodeBase64Url(
+      buildRawEmail({ from: "a@example.com", to: ["b@example.com"], subject: "Fwd: x", htmlBody: "<p>hi</p>", attachments }),
+    );
+  const partsOf = (raw: string) => raw.split(/\r\n--/);
+
+  it("promotes an ics REQUEST attachment to a text/calendar method=REQUEST alternative part", () => {
+    const raw = build([{ filename: "invite.ics", mimeType: "text/calendar", content: b64(ics("REQUEST")) }]);
+    const htmlIdx = raw.indexOf("Content-Type: text/html");
+    const calIdx = raw.indexOf("Content-Type: text/calendar; charset=UTF-8; method=REQUEST");
+    expect(htmlIdx).toBeGreaterThan(-1);
+    expect(calIdx).toBeGreaterThan(htmlIdx);
+    // The calendar part sits inside the alternative, before the alternative closes.
+    const altBoundary = raw.match(/multipart\/alternative; boundary="([^"]+)"/)![1];
+    expect(raw.indexOf(`--${altBoundary}--`)).toBeGreaterThan(calIdx);
+    const attachment = partsOf(raw).find((p) => p.includes("Content-Disposition: attachment"))!;
+    expect(attachment).toContain("Content-Type: text/calendar; method=REQUEST; name=");
+  });
+
+  it("keeps the ics bytes unchanged", () => {
+    const content = b64(ics("REQUEST"));
+    const raw = build([{ filename: "invite.ics", mimeType: "text/calendar", content }]);
+    const calParts = partsOf(raw).filter((p) => p.includes("text/calendar"));
+    expect(calParts).toHaveLength(2);
+    for (const p of calParts) {
+      const body = p.split("\r\n\r\n")[1].replace(/\r\n/g, "").replace(/-+$/, "");
+      expect(body.startsWith(content)).toBe(true);
+    }
+  });
+
+  it("does not promote METHOD:REPLY or METHOD:CANCEL", () => {
+    for (const m of ["REPLY", "CANCEL"]) {
+      const raw = build([{ filename: "invite.ics", mimeType: "text/calendar", content: b64(ics(m)) }]);
+      expect(raw).not.toContain("method=");
+    }
+  });
+
+  it("detects application/ics with an .ics filename", () => {
+    const raw = build([{ filename: "meeting.ics", mimeType: "application/ics", content: b64(ics("REQUEST")) }]);
+    expect(raw).toContain("Content-Type: text/calendar; charset=UTF-8; method=REQUEST");
+  });
+
+  it("leaves non-calendar attachments unchanged", () => {
+    const raw = build([{ filename: "a.pdf", mimeType: "application/pdf", content: b64("%PDF METHOD:REQUEST") }]);
+    expect(raw).not.toContain("text/calendar");
+    expect(raw).toContain('Content-Type: application/pdf; name="a.pdf"');
+  });
+
+  it("normalises url-safe base64 in the calendar part", () => {
+    const urlSafe = b64(ics("REQUEST") + "\r\nX-PAD:???>>>").replace(/\+/g, "-").replace(/\//g, "_");
+    expect(urlSafe).toMatch(/[-_]/);
+    const raw = build([{ filename: "invite.ics", mimeType: "text/calendar", content: urlSafe }]);
+    const calPart = partsOf(raw).find((p) => p.includes("charset=UTF-8; method=REQUEST"))!;
+    expect(calPart.split("\r\n\r\n")[1]).not.toMatch(/[-_]/);
+  });
+});

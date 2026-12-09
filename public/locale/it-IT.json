@@ -289,6 +289,7 @@
     "smtpServerLabel": "Server SMTP"
   },
   "calendar": {
+    "forwardInvite": "Inoltra",
     "connectAccountPrompt": "Connetti un account per usare il Calendario",
     "notConfigured": "Il calendario non è configurato per questo account.",
     "notConfiguredHint": "Per gli account IMAP, configura CalDAV nelle Impostazioni.",

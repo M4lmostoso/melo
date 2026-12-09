@@ -625,3 +625,16 @@ export async function getRecentSentMessages(
     [accountId, accountEmail, limit],
   );
 }
+
+/** Thread coordinates of one message, or null when it is not stored locally. */
+export async function getMessageRef(
+  accountId: string,
+  messageId: string,
+): Promise<{ id: string; account_id: string; thread_id: string; is_trashed: number } | null> {
+  const db = await getDb();
+  const rows = await db.select<{ id: string; account_id: string; thread_id: string; is_trashed: number }[]>(
+    "SELECT id, account_id, thread_id, is_trashed FROM messages WHERE account_id = $1 AND id = $2 LIMIT 1",
+    [accountId, messageId],
+  );
+  return rows[0] ?? null;
+}

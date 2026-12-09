@@ -329,3 +329,28 @@ export async function getAttachmentById(id: string): Promise<DbAttachment | null
   );
   return rows[0] ?? null;
 }
+
+/**
+ * Calendar files attached to mail whose subject contains `summary`
+ * (case-insensitive), across every account. An exact subject match (how Outlook
+ * titles an invite) ranks first, so "Accepted: …" replies don't use up the
+ * shortlist; then non-trashed, then newest.
+ * Trash is included on purpose: Exchange moves an invite to Deleted Items once
+ * it is accepted. Only a shortlist: the caller proves the match by the UID
+ * inside the .ics. Reads `is_trashed` (stored after the body) for the few
+ * hundred calendar mails only — ~10 ms CPU on the field DB.
+ */
+export async function getCalendarAttachmentCandidates(
+  summary: string,
+  limit: number,
+): Promise<(DbAttachment & { thread_id: string })[]> {
+  const db = await getDb();
+  return db.select<(DbAttachment & { thread_id: string })[]>(
+    `SELECT a.*, m.thread_id FROM attachments a CROSS JOIN messages m
+     WHERE (a.mime_type LIKE '%calendar%' OR a.mime_type LIKE '%ics%' OR a.filename LIKE '%.ics')
+       AND m.account_id = a.account_id AND m.id = a.message_id
+       AND instr(lower(m.subject), lower($1)) > 0
+     ORDER BY (lower(trim(m.subject)) = lower($1)) DESC, m.is_trashed ASC, m.date DESC LIMIT $2`,
+    [summary, limit],
+  );
+}

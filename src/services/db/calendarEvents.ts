@@ -419,3 +419,19 @@ export async function markCalendarEventNotifiedByIdentity(
     [notifiedAt, event.account_id, event.start_time, event.end_time, event.is_all_day, event.summary],
   );
 }
+
+/**
+ * The email-invite row for a meeting UID, in any account: the calendar that
+ * shows the meeting (Google/CalDAV, maybe a calendar-only account) is often not
+ * the mail account the invite arrived in. Newest first.
+ */
+export async function getInviteRowByUid(
+  uid: string,
+): Promise<{ account_id: string; source_message_id: string } | null> {
+  return selectFirstBy<{ account_id: string; source_message_id: string }>(
+    `SELECT account_id, source_message_id FROM calendar_events
+     WHERE uid = $1 AND source_message_id IS NOT NULL
+     ORDER BY updated_at DESC LIMIT 1`,
+    [uid],
+  );
+}

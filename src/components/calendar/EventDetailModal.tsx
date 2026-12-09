@@ -1,5 +1,5 @@
-import { useState, useCallback, useMemo } from "react";
-import { MapPin, Clock, User, Pencil, Trash2, Check, X, HelpCircle, Video } from "lucide-react";
+import { useState, useCallback, useMemo, useEffect } from "react";
+import { MapPin, Clock, User, Pencil, Trash2, Check, X, HelpCircle, Video, Forward } from "lucide-react";
 import { t, getLocale } from "@/i18n";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Button } from "@/components/ui/Button";
@@ -10,6 +10,8 @@ import type { DbCalendar } from "@/services/db/calendars";
 import { getCalendarProvider } from "@/services/calendar/providerFactory";
 import { deleteCalendarEvent as deleteCalendarEventDb, deleteEventsByUid } from "@/services/db/calendarEvents";
 import { getMeetingUrl, isMeetingActive } from "@/utils/meetingUrl";
+import { findInviteSource, type InviteSource } from "@/services/calendar/inviteSource";
+import { openForwardComposer } from "@/utils/openForward";
 
 interface EventDetailModalProps {
   event: DbCalendarEvent;
@@ -40,6 +42,28 @@ export function EventDetailModal({ event, calendars, accountId, onClose, onUpdat
     if (!event.ical_data && /_\d{8}(T\d{6}Z?)?$/.test(event.google_event_id)) return true;
     return false;
   }, [event.uid, event.google_event_id, event.ical_data]);
+
+  // Forwarding needs the original invite mail (with its .ics): the button only
+  // shows once the lookup finds it — meetings with no invite in the mailbox get none.
+  const [inviteSource, setInviteSource] = useState<InviteSource | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setInviteSource(null);
+    findInviteSource(event)
+      .then((src) => { if (!cancelled) setInviteSource(src); })
+      .catch((err) => console.warn("[calendar] invite lookup failed:", err));
+    return () => { cancelled = true; };
+  }, [event]);
+
+  const handleForward = useCallback(async () => {
+    if (!inviteSource) return;
+    try {
+      const opened = await openForwardComposer(inviteSource.accountId, inviteSource.threadId, inviteSource.messageId);
+      if (opened) onClose();
+    } catch (err) {
+      console.error("Failed to forward invite:", err);
+    }
+  }, [inviteSource, onClose]);
 
   const meetingUrl = useMemo(() => getMeetingUrl(event), [event]);
   const nowTs = Math.floor(Date.now() / 1000);
@@ -307,14 +331,26 @@ export function EventDetailModal({ event, calendars, accountId, onClose, onUpdat
               {t("common.delete")}
             </Button>
           )}
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<Pencil size={14} />}
-            onClick={() => setEditing(true)}
-          >
-            {t("common.edit")}
-          </Button>
+          <div className="flex items-center gap-2">
+            {inviteSource && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Forward size={14} />}
+                onClick={handleForward}
+              >
+                {t("calendar.forwardInvite")}
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Pencil size={14} />}
+              onClick={() => setEditing(true)}
+            >
+              {t("common.edit")}
+            </Button>
+          </div>
         </div>
       </div>
     </Modal>
