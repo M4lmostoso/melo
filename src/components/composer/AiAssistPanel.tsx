@@ -135,8 +135,9 @@ export function AiAssistPanel({ editor, isReplyMode, threadMessages, senderPastR
     ]);
   };
 
-  const addAiFeedback = (draft: string, operation?: string) => {
-    generateComposerFeedback(draft, { operation })
+  /** After the AI wrote the body, tell the user what it changed — not a critique of its own version. */
+  const addAiFeedback = (draft: string, request: string, previousDraftHtml?: string, fromToolbar = false) => {
+    generateComposerFeedback(draft, { request, previousDraftHtml, fromToolbar })
       .then((msg) => addAiMessage(msg, false))
       .catch(() => {/* silently skip feedback if AI call fails */});
   };
@@ -172,31 +173,41 @@ export function AiAssistPanel({ editor, isReplyMode, threadMessages, senderPastR
     if (textareaRef.current) textareaRef.current.style.height = "auto";
 
     try {
-      let result: string;
-
+      // Each path lets the model decide: an explicit request to write/change goes to the
+      // body, an opinion or a question stays in the chat (and may propose an edit).
       if (!bodyEmpty && !isClearRequest(userPrompt)) {
-        result = await modifyEmailContent(editor!.getHTML(), userPrompt, history, sigOpts);
-        applyToEditor(result);
-        addAiFeedback(result, `Modified draft per instructions: "${userPrompt}"`);
-      } else if (isReplyMode && threadMessages?.length) {
-        result = await generateReply(threadMessages, userPrompt, senderPastReplies, history, sigOpts);
-        applyToEditor(result);
-        addAiFeedback(result, userPrompt ? `Reply generated with instructions: "${userPrompt}"` : "Reply generated from thread context");
-      } else if (bodyEmpty) {
-        // The model decides whether this is text for the email or an answer for the chat.
-        const composed = await composeFromPrompt(userPrompt, { skipLanguage, conversationHistory: history, ...sigOpts });
-        result = composed.content;
-        if (composed.target === "email") {
-          applyToEditor(result);
-          addAiFeedback(result, `New draft composed from instructions: "${userPrompt}"`);
+        const previousHtml = editor!.getHTML();
+        const res = await modifyEmailContent(previousHtml, userPrompt, history, sigOpts);
+        if (res.target === "email") {
+          applyToEditor(res.content);
+          addAiFeedback(res.content, userPrompt, previousHtml);
         } else {
-          addAiMessage(result, true);
+          // Never insertable: "Insert" replaces the whole body with this opinion.
+          addAiMessage(res.content, false);
+        }
+      } else if (isReplyMode && threadMessages?.length) {
+        const previousHtml = bodyEmpty ? undefined : editor?.getHTML();
+        const res = await generateReply(threadMessages, userPrompt, senderPastReplies, history, sigOpts);
+        if (res.target === "email") {
+          applyToEditor(res.content);
+          addAiFeedback(res.content, userPrompt, previousHtml);
+        } else {
+          addAiMessage(res.content, false);
+        }
+      } else if (bodyEmpty) {
+        const composed = await composeFromPrompt(userPrompt, { skipLanguage, conversationHistory: history, ...sigOpts });
+        if (composed.target === "email") {
+          applyToEditor(composed.content);
+          addAiFeedback(composed.content, userPrompt);
+        } else {
+          addAiMessage(composed.content, true);
         }
       } else {
         // Explicit "start over": always rewrite the body.
-        result = (await composeFromPrompt(userPrompt, { skipLanguage, conversationHistory: history, ...sigOpts })).content;
+        const previousHtml = editor!.getHTML();
+        const result = (await composeFromPrompt(userPrompt, { skipLanguage, conversationHistory: history, ...sigOpts })).content;
         applyToEditor(result);
-        addAiFeedback(result, `Draft rewritten from scratch: "${userPrompt}"`);
+        addAiFeedback(result, userPrompt, previousHtml);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "AI generation failed");
@@ -219,9 +230,10 @@ export function AiAssistPanel({ editor, isReplyMode, threadMessages, senderPastR
     setError(null);
 
     try {
-      const result = await transformText(editor.getHTML(), type, sigOpts);
+      const previousHtml = editor.getHTML();
+      const result = await transformText(previousHtml, type, sigOpts);
       applyToEditor(result);
-      addAiFeedback(result, TRANSFORM_DESCRIPTIONS[type]);
+      addAiFeedback(result, TRANSFORM_DESCRIPTIONS[type], previousHtml, true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "AI transform failed");
     } finally {

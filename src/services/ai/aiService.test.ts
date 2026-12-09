@@ -22,6 +22,7 @@ vi.mock("@/services/db/settings", () => ({ getSetting: vi.fn(async () => null) }
 import {
   parseComposeResult,
   composeFromPrompt,
+  generateComposerFeedback,
   classifyThreadsBySmartLabels,
   judgePhishingRisk,
   judgeUrgencyResolved,
@@ -273,8 +274,12 @@ describe("composeFromPrompt routing", () => {
     expect(parseComposeResult("```html\n[[EMAIL]]\n<p>Hi</p>\n```")).toEqual({ target: "email", content: "<p>Hi</p>" });
   });
 
-  it("defaults to the email body when the model omits the marker", () => {
+  it("defaults to the email body when the model omits the marker but answers in HTML", () => {
     expect(parseComposeResult("<p>Hi</p>")).toEqual({ target: "email", content: "<p>Hi</p>" });
+  });
+
+  it("keeps plain prose without a marker in the chat, so an opinion never overwrites the draft", () => {
+    expect(parseComposeResult("Secondo me è un po' lunga.")).toEqual({ target: "chat", content: "Secondo me è un po' lunga." });
   });
 
   it("puts the soul before the routing instructions so it can override them", async () => {
@@ -283,5 +288,45 @@ describe("composeFromPrompt routing", () => {
     expect(res).toEqual({ target: "chat", content: "ok" });
     const { systemPrompt } = mockComplete.mock.calls[0]![0] as { systemPrompt: string };
     expect(systemPrompt.indexOf("Melo AI Soul")).toBeLessThan(systemPrompt.indexOf("[[EMAIL]]"));
+  });
+
+  it("an opinion asked on an existing draft stays in the chat instead of editing it", async () => {
+    mockComplete.mockResolvedValueOnce("[[CHAT]] È chiara, ma accorcerei il secondo paragrafo. Vuoi che lo faccia?");
+    const res = await modifyEmailContent("<p>bozza</p>", "secondo te va bene?");
+    expect(res.target).toBe("chat");
+    const { systemPrompt } = mockComplete.mock.calls[0]![0] as { systemPrompt: string };
+    expect(systemPrompt).toContain("[[CHAT]]");
+  });
+
+  it("an explicit edit request on an existing draft goes to the body", async () => {
+    mockComplete.mockResolvedValueOnce("[[EMAIL]]\n<p>bozza corta</p>");
+    expect(await modifyEmailContent("<p>bozza</p>", "accorciala")).toEqual({ target: "email", content: "<p>bozza corta</p>" });
+  });
+
+  it("a reply-mode question stays in the chat", async () => {
+    mockComplete.mockResolvedValueOnce("[[CHAT]] Potresti confermare la data.");
+    expect((await generateReply(["mail"], "cosa rispondo?")).target).toBe("chat");
+  });
+});
+
+describe("generateComposerFeedback", () => {
+  beforeEach(() => mockComplete.mockReset());
+
+  it("sends the previous and the new draft so the model describes its changes", async () => {
+    mockComplete.mockResolvedValueOnce("Ho accorciato il secondo paragrafo.");
+    await generateComposerFeedback("<p>nuova</p>", { request: "accorcia", previousDraftHtml: "<p>vecchia</p>" });
+    const { userContent, systemPrompt } = mockComplete.mock.calls[0]![0] as { userContent: string; systemPrompt: string };
+    expect(userContent).toContain("<user_request>accorcia</user_request>");
+    expect(userContent).toContain("<previous_draft>\nvecchia\n</previous_draft>");
+    expect(userContent).toContain("<new_draft>\nnuova\n</new_draft>");
+    expect(systemPrompt).toContain("Do NOT critique");
+  });
+
+  it("marks toolbar actions so their English description does not set the language", async () => {
+    mockComplete.mockResolvedValueOnce("ok");
+    await generateComposerFeedback("<p>x</p>", { request: "Made it shorter", fromToolbar: true });
+    const { userContent } = mockComplete.mock.calls[0]![0] as { userContent: string };
+    expect(userContent).toContain("<toolbar_action>Made it shorter</toolbar_action>");
+    expect(userContent).not.toContain("<previous_draft>");
   });
 });

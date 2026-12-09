@@ -158,12 +158,17 @@ export interface ComposeResult {
 }
 
 /**
- * Splits the `[[EMAIL]]` / `[[CHAT]]` marker COMPOSE_PROMPT asks the model to lead with.
- * The model decides, so soul.md preferences apply; a missing marker means EMAIL.
+ * Splits the `[[EMAIL]]` / `[[CHAT]]` marker the composer prompts (compose, reply,
+ * modify) ask the model to lead with. The model decides, so soul.md preferences apply.
+ * A missing marker means EMAIL only when the answer is HTML: plain prose without a
+ * marker is an opinion, and writing it into the body would wipe the user's draft.
  */
 export function parseComposeResult(raw: string): ComposeResult {
   const match = /^\s*(?:```[a-z]*\s*)?\[\[\s*(EMAIL|CHAT)\s*\]\]\s*/i.exec(raw);
-  if (!match) return { target: "email", content: raw.trim() };
+  if (!match) {
+    const content = raw.trim();
+    return { target: /<(p|div|br|ul|ol|table|span|strong|em|h[1-6])\b/i.test(content) ? "email" : "chat", content };
+  }
   const fenced = /```/.test(match[0]);
   let content = raw.slice(match[0].length);
   if (fenced) content = content.replace(/\s*```\s*$/, "");
@@ -178,17 +183,24 @@ export async function composeFromPrompt(
   return parseComposeResult(raw);
 }
 
+const draftToText = (html: string): string =>
+  html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 1500);
+
+/**
+ * The chat message after the AI wrote or edited the body: it tells the user what it
+ * changed (before vs after), never critiques its own fresh version.
+ */
 export async function generateComposerFeedback(
-  draftHtml: string,
-  context?: { operation?: string },
+  newDraftHtml: string,
+  context: { request: string; previousDraftHtml?: string; fromToolbar?: boolean },
 ): Promise<string> {
-  const draftText = draftHtml.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 800);
-  // Draft is in <email_draft> tags so the AI can detect its language unambiguously.
-  // Operation context is outside those tags and must NOT influence the response language.
-  const operationBlock = context?.operation
-    ? `\n\n<operation_context>${context.operation}</operation_context>`
-    : "";
-  const userContent = `<email_draft>\n${draftText}\n</email_draft>${operationBlock}`;
+  const previous = context.previousDraftHtml ? draftToText(context.previousDraftHtml) : "";
+  // A toolbar button's description is English: the user did not write it, so it must not set the language.
+  const requestTag = context.fromToolbar ? "toolbar_action" : "user_request";
+  const userContent =
+    `<${requestTag}>${context.request}</${requestTag}>\n\n` +
+    (previous ? `<previous_draft>\n${previous}\n</previous_draft>\n\n` : "") +
+    `<new_draft>\n${draftToText(newDraftHtml)}\n</new_draft>`;
   return callAi(COMPOSER_FEEDBACK_PROMPT, userContent, { purpose: "composer" });
 }
 
@@ -197,10 +209,11 @@ export async function modifyEmailContent(
   instructions: string,
   conversationHistory?: ConversationMessage[],
   options?: ComposerAiOptions,
-): Promise<string> {
-  const userContent = `<current_body>${currentBody}</current_body>\n\nUser instructions: ${instructions}`;
+): Promise<ComposeResult> {
+  const userContent = `<current_body>${currentBody}</current_body>\n\nUser message: ${instructions}`;
   // skipLanguage: true because MODIFY_PROMPT itself handles language continuity
-  return callAi(MODIFY_PROMPT, userContent, { skipLanguage: true, conversationHistory, purpose: "composer", ...options });
+  const raw = await callAi(MODIFY_PROMPT, userContent, { skipLanguage: true, conversationHistory, purpose: "composer", ...options });
+  return parseComposeResult(raw);
 }
 
 export async function generateReply(
@@ -209,7 +222,7 @@ export async function generateReply(
   senderPastReplies?: string[],
   conversationHistory?: ConversationMessage[],
   options?: ComposerAiOptions,
-): Promise<string> {
+): Promise<ComposeResult> {
   const combined = messagesText.join("\n---\n").slice(0, 4000);
   let userContent = `<email_content>${combined}</email_content>`;
 
@@ -225,7 +238,8 @@ export async function generateReply(
   }
 
   // skipLanguage: true — REPLY_PROMPT detects email language and responds in kind
-  return callAi(REPLY_PROMPT, userContent, { skipLanguage: true, conversationHistory, purpose: "composer", ...options });
+  const raw = await callAi(REPLY_PROMPT, userContent, { skipLanguage: true, conversationHistory, purpose: "composer", ...options });
+  return parseComposeResult(raw);
 }
 
 export type TransformType = "improve" | "shorten" | "formalize";
