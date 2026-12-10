@@ -40,7 +40,7 @@ export async function fetchForwardAttachments(
         const base64 = normalizeBase64(data);
         results.push({
           id: crypto.randomUUID(),
-          filename: att.filename ?? (isCalendarInvite(att.mime_type, att.filename) ? "invite.ics" : "attachment"),
+          filename: forwardFilename(att),
           // A calendar file goes out as a plain attachment, never text/calendar:
           // Exchange (via DavMail) turns an outgoing iCalendar REQUEST into a real
           // meeting request sent in the ORGANIZER's name — on 2026-12-09 three
@@ -60,6 +60,20 @@ export async function fetchForwardAttachments(
   );
 
   return results;
+}
+
+/**
+ * A calendar file must leave with an .ics name: it goes out as
+ * application/octet-stream (see below), so the name is the recipient's only
+ * clue to what it is. Outlook invites carry the iCalendar as an UNNAMED part,
+ * which the Rust sync stores as "attachment" — forwarded as-is, the recipient
+ * got an extensionless binary that Outlook would neither open nor save.
+ */
+function forwardFilename(att: DbAttachment): string {
+  const name = att.filename?.trim();
+  if (!isCalendarInvite(att.mime_type, att.filename)) return name || "attachment";
+  if (!name || name.toLowerCase() === "attachment") return "invite.ics";
+  return /\.(ics|ical)$/i.test(name) ? name : `${name}.ics`;
 }
 
 function normalizeBase64(data: string): string {

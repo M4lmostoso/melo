@@ -55,6 +55,27 @@ describe("fetchForwardAttachments", () => {
     expect(out.map((a) => a.filename)).toEqual(["invite.ics"]);
   });
 
+  it("gives a calendar file an .ics name when the sync stored the 'attachment' placeholder", async () => {
+    // Outlook invites carry the iCalendar as an UNNAMED text/calendar part; the
+    // Rust sync stores it as "attachment". Sent as application/octet-stream with
+    // that name, the recipient got a file with no extension and no type: Outlook
+    // could neither open nor save it (2026-12-10).
+    getAttachmentsForMessage.mockResolvedValue([
+      att({ mime_type: "text/calendar", is_inline: 0, filename: "attachment" }),
+    ]);
+    const out = await fetchForwardAttachments("acc", "m1");
+    expect(out.map((a) => a.filename)).toEqual(["invite.ics"]);
+  });
+
+  it("adds .ics to a calendar file named without the extension, keeps a real .ics name", async () => {
+    getAttachmentsForMessage.mockResolvedValue([
+      att({ mime_type: "text/calendar", is_inline: 0, filename: "Riunione", imap_part_id: "2" }),
+      att({ mime_type: "application/ics", is_inline: 0, filename: "Pièce jointe.ics", imap_part_id: "3" }),
+    ]);
+    const out = await fetchForwardAttachments("acc", "m1");
+    expect(out.map((a) => a.filename).sort()).toEqual(["Pièce jointe.ics", "Riunione.ics"]);
+  });
+
   it("forwards calendar files as a generic attachment, never as text/calendar", async () => {
     // Exchange (via DavMail) turns any outgoing text/calendar REQUEST into a real
     // meeting request in the ORGANIZER's name: it reached the forwarder's own
