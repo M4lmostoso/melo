@@ -4,6 +4,13 @@
 
 ---
 
+## [0.1.17](https://github.com/M4lmostoso/melo/compare/v0.1.16...v0.1.17) (2026-12-10)
+
+
+### Bug Fixes
+
+* ensure calendar attachments have proper .ics extension when forwarding ([a6c98a5](https://github.com/M4lmostoso/melo/commit/a6c98a536dd85e50e91fc01f40ef629eff60ddda))
+
 ## [0.1.16](https://github.com/M4lmostoso/melo/compare/v0.1.15...v0.1.16) (2026-12-09)
 
 
