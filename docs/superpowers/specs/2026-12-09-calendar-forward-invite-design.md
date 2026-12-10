@@ -3,9 +3,9 @@
 ## Intento
 
 Dal dettaglio di una riunione nel Calendario, poter inoltrare l'invito a terzi.
-L'inoltro è la mail d'invito originale con il suo `.ics`, e deve arrivare come
-**invito vero**: il client del destinatario mostra Accetta/Rifiuta e lo può
-mettere in calendario.
+L'inoltro è la mail d'invito originale con il suo `.ics`, che il destinatario
+può aggiungere al calendario. Niente Accetta/Rifiuta: vedi §4, Exchange
+tratterebbe l'inoltro come un messaggio dell'organizzatore.
 
 ## Obiettivi / non-obiettivi
 
@@ -72,20 +72,20 @@ estratto in un helper condiviso invece di essere copiato.
 parte calendario inline: nel DB ci sono 2 casi su 329. Se non ha un nome file,
 le si dà `invite.ics`.
 
-### 4. Builder MIME (`emailBuilder.ts`)
+### 4. Tipo dell'allegato `.ics` (rivisto il 2026-12-09)
 
-Se tra gli allegati c'è un `.ics` (`text/calendar`, `application/ics` o
-nome `.ics`) il cui testo contiene `METHOD:REQUEST`, il messaggio viene
-costruito come lo mandano Gmail e Outlook:
+La prima versione promuoveva un `.ics` `METHOD:REQUEST` a parte
+`text/calendar; method=REQUEST`. **Ritirata**: Exchange (via DavMail) trasforma
+qualsiasi iCalendar REQUEST in uscita in una vera richiesta di riunione *a nome
+dell'ORGANIZER*. Tre inoltri sono tornati nella Posta in arrivo del mittente
+"da" l'organizzatrice e hanno rinominato la riunione "Fwd: …" nel calendario.
+Non si sa se Exchange l'abbia consegnata anche agli altri invitati.
 
-- dentro la `multipart/alternative`, dopo text/plain e text/html, una parte
-  `text/calendar; charset=UTF-8; method=REQUEST` con lo stesso contenuto;
-- l'`.ics` resta anche come allegato, con `Content-Type: text/calendar;
-  method=REQUEST; name="invite.ics"`.
-
-L'`.ics` va inviato senza modifiche. Con più `.ics` si usa il primo `REQUEST`.
-Gli altri METHOD (REPLY, CANCEL…) e gli allegati non calendario non cambiano.
-L'RSVP (`respondToInvite`) continua a funzionare come oggi.
+Ora `fetchForwardAttachments` allega ogni file calendario come
+`application/octet-stream` (nome `.ics` invariato). Il destinatario riceve il
+file e lo può aggiungere al calendario, ma senza Accetta/Rifiuta. Il vero
+"inoltro riunione" di Outlook è una funzione del server che DavMail non espone.
+Le risposte RSVP (`method=REPLY`, inviate da chi risponde) restano invariate.
 
 ### 5. Testi
 

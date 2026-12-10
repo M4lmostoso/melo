@@ -41,7 +41,15 @@ export async function fetchForwardAttachments(
         results.push({
           id: crypto.randomUUID(),
           filename: att.filename ?? (isCalendarInvite(att.mime_type, att.filename) ? "invite.ics" : "attachment"),
-          mimeType: att.mime_type ?? "application/octet-stream",
+          // A calendar file goes out as a plain attachment, never text/calendar:
+          // Exchange (via DavMail) turns an outgoing iCalendar REQUEST into a real
+          // meeting request sent in the ORGANIZER's name — on 2026-12-09 three
+          // forwards came back to the sender's Inbox "from" the organiser and
+          // renamed the meeting "Fwd: …" in the calendar. The recipient still gets
+          // the .ics and can add it to their calendar.
+          mimeType: isCalendarInvite(att.mime_type, att.filename)
+            ? "application/octet-stream"
+            : (att.mime_type ?? "application/octet-stream"),
           size: att.size ?? 0,
           content: base64,
         });

@@ -27,7 +27,7 @@ describe("fetchForwardAttachments", () => {
     const out = await fetchForwardAttachments("acc", "m1");
     expect(out).toHaveLength(1);
     expect(out[0].filename).toBe("invite.ics");
-    expect(out[0].mimeType).toBe("text/calendar");
+    expect(out[0].mimeType).toBe("application/octet-stream");
   });
 
   it("still excludes other inline parts", async () => {
@@ -46,12 +46,30 @@ describe("fetchForwardAttachments", () => {
     ]);
     const out = await fetchForwardAttachments("acc", "m1");
     expect(out).toHaveLength(1);
-    expect(out[0].mimeType).toBe("application/ics");
+    expect(out[0].filename).toBe("invite.ics");
   });
 
   it("keeps a non-inline calendar part that has no filename", async () => {
     getAttachmentsForMessage.mockResolvedValue([att({ mime_type: "text/calendar", is_inline: 0, filename: null })]);
     const out = await fetchForwardAttachments("acc", "m1");
     expect(out.map((a) => a.filename)).toEqual(["invite.ics"]);
+  });
+
+  it("forwards calendar files as a generic attachment, never as text/calendar", async () => {
+    // Exchange (via DavMail) turns any outgoing text/calendar REQUEST into a real
+    // meeting request in the ORGANIZER's name: it reached the forwarder's own
+    // Inbox "from" the organiser and renamed the meeting "Fwd: …" in the calendar.
+    getAttachmentsForMessage.mockResolvedValue([
+      att({ mime_type: "text/calendar", is_inline: 0, filename: "invite.ics" }),
+      att({ mime_type: "application/ics", is_inline: 0, filename: "other.ics", imap_part_id: "3" }),
+      att({ mime_type: "application/pdf", is_inline: 0, filename: "a.pdf", imap_part_id: "4" }),
+    ]);
+    const out = await fetchForwardAttachments("acc", "m1");
+    const byName = Object.fromEntries(out.map((a) => [a.filename, a.mimeType]));
+    expect(byName).toEqual({
+      "invite.ics": "application/octet-stream",
+      "other.ics": "application/octet-stream",
+      "a.pdf": "application/pdf",
+    });
   });
 });
