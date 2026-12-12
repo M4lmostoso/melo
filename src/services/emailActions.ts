@@ -318,16 +318,32 @@ async function untrashThreadMessages(
  * the snooze first: the user decided where it goes, and while is_snoozed = 1 the
  * snooze-hold trigger would turn a restore-to-INBOX into SNOOZED (and a trashed
  * or archived thread would pop back into the inbox at the snooze time).
+ *
+ * A user label counts as a move only when it is mapped to an IMAP folder
+ * (imap_folder_label_mappings): imapSmtpProvider.addLabel then moves the mail
+ * into that folder on the server. Left snoozed, the thread came back into the
+ * local Inbox at the snooze time while the server had it in the folder. An
+ * unmapped label (and every Gmail label) is a plain tag and keeps the snooze.
  */
-function endsSnooze(action: EmailAction): boolean {
+async function endsSnooze(
+  db: Awaited<ReturnType<typeof getDb>>,
+  accountId: string,
+  action: EmailAction,
+): Promise<boolean> {
   switch (action.type) {
     case "archive":
     case "trash":
     case "spam":
     case "moveToFolder":
       return true;
-    case "addLabel":
-      return action.labelId === "INBOX";
+    case "addLabel": {
+      if (action.labelId === "INBOX") return true;
+      const mapped = await db.select<{ found: number }[]>(
+        "SELECT 1 AS found FROM imap_folder_label_mappings WHERE account_id = $1 AND label_id = $2 LIMIT 1",
+        [accountId, action.labelId],
+      );
+      return mapped.length > 0;
+    }
     default:
       return false;
   }
@@ -338,7 +354,7 @@ async function applyLocalDbUpdate(
   action: EmailAction,
 ): Promise<void> {
   const db = await getDb();
-  if (endsSnooze(action) && "threadId" in action && action.threadId) {
+  if ("threadId" in action && action.threadId && (await endsSnooze(db, accountId, action))) {
     await db.execute(
       `UPDATE threads SET is_snoozed = 0, snooze_until = NULL, snooze_since = NULL, snooze_until_reply = 0
        WHERE account_id = $1 AND id = $2 AND is_snoozed = 1`,

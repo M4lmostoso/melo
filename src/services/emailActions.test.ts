@@ -114,10 +114,21 @@ describe("emailActions", () => {
       if (firstLabelInsert !== -1) expect(endIdx).toBeLessThan(firstLabelInsert);
     });
 
-    it("star and tagging with a user label leave the snooze alone", async () => {
+    it("star and tagging with an unmapped label leave the snooze alone", async () => {
       await starThread("acct-1", "t1", [], true);
       await executeEmailAction("acct-1", { type: "addLabel", threadId: "t1", labelId: "label-uuid" });
       expect(endsSnoozeCall()).toBeUndefined();
+    });
+
+    it("a label mapped to an IMAP folder is a move: it ends the snooze", async () => {
+      mockDb.select.mockImplementation((async (sql: string, params?: unknown[]) =>
+        sql.includes("imap_folder_label_mappings") &&
+        params?.[0] === "acct-1" &&
+        params?.[1] === "label-clients"
+          ? [{ found: 1 }]
+          : []) as never);
+      await executeEmailAction("acct-1", { type: "addLabel", threadId: "t1", labelId: "label-clients" });
+      expect(endsSnoozeCall()?.[1]).toEqual(["acct-1", "t1"]);
     });
   });
 

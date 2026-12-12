@@ -30,7 +30,7 @@ Lo snooze è solo locale e il sync (sink Rust + vari percorsi JS) rimette INBOX 
 - [x] Migrazione 75: `threads.snooze_until_reply` + trigger `trg_thread_labels_snooze_hold` (INBOX inserito su un thread con `is_snoozed = 1` → SNOOZED). Chiude gli snooze che un sync aveva già riportato in Inbox.
 - [x] `snoozeManager.ts`: modo normale = nascosto fino alla data, risposte comprese; `snooze_until_reply` = finisce alla prima risposta di altri (alias esclusi) e torna in Inbox. Ogni fine snooze azzera `is_snoozed` PRIMA di rimettere INBOX. Al risveglio si toglie SNOOZED; il controllo rimette SNOOZED se un rebuild l'ha perso. Esecuzioni sovrapposte condividono un solo giro.
 - [x] Sync IMAP e Gmail: notifiche soppresse per gli snooze normali (`[notify] suppressed (snoozed thread)`); controllo snooze subito dopo il salvataggio, così un until-reply torna insieme alla notifica.
-- [x] `emailActions.ts`: archivia / cestina / spam / sposta in cartella / sposta in Inbox chiudono lo snooze prima di toccare le etichette.
+- [x] `emailActions.ts`: archivia / cestina / spam / sposta in cartella / sposta in Inbox chiudono lo snooze prima di toccare le etichette. Anche un'etichetta associata a una cartella IMAP (`imap_folder_label_mappings`), perché sposta davvero i messaggi; i tag senza cartella e le etichette Gmail no.
 - [x] `SnoozeDialog`: casella "Torna prima se qualcuno risponde" (ricordata in `snooze_until_reply`).
 - [x] Controllo condiviso `db/threadReplies.ts`, usato anche da `followupManager.ts` (corregge il problema degli alias).
 - [x] Pulsante "Annulla posticipo" (ActionBar + menu contestuale).
