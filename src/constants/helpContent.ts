@@ -556,7 +556,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         title: "Filters & rules",
         summary: "Auto-sort incoming email by sender, subject, or content.",
         description:
-          "Create filter rules that automatically process incoming email. Set criteria (match by sender address, subject line, or message content) and assign actions (apply a label, archive, move to trash, star, or mark as read). Criteria use case-insensitive substring matching with AND logic — all criteria must match. When multiple filters match the same message, their actions are merged together. Filters run automatically on every new message during sync.",
+          "Create filter rules that automatically process incoming email. Set criteria (match by sender address, subject line, or message content) and assign actions (apply a label, archive, move to trash, star, or mark as read). Criteria use case-insensitive substring matching with AND logic — all criteria must match. When multiple filters match the same message, their actions are merged together. Filters run automatically on new messages during sync, on both Gmail and IMAP accounts (on IMAP: new Inbox mail from the last 7 days). A filter that archives, trashes or marks a message as read also silences its notification; labels and stars still notify. On IMAP, a label linked to a server folder moves the mail into that folder.",
         tips: [
           { text: "Create filters in Settings > Mail Rules." },
           { text: "Criteria: match by From, Subject, or Content (AND logic)." },
@@ -1388,7 +1388,7 @@ export const CONTEXTUAL_TIPS: Record<string, ContextualTip> = {
   },
   "filters": {
     title: "Automatic filters",
-    body: "Filters run on every new message during sync. Criteria use AND logic, and when multiple filters match, their actions are merged.",
+    body: "Filters run on new messages during sync, on Gmail and IMAP. Rules that archive, trash or mark as read also silence the notification. Criteria use AND logic, and when multiple filters match, their actions are merged.",
     helpTopic: "organization",
   },
   "smart-labels": {

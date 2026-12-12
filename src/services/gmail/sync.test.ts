@@ -48,6 +48,10 @@ vi.mock("@/services/categorization/ruleEngine", () => ({
 }));
 vi.mock("../filters/filterEngine", () => ({
   applyFiltersToMessages: vi.fn(),
+  loadFilters: vi.fn().mockResolvedValue([]),
+  evaluateFilters: vi.fn().mockReturnValue(new Map()),
+  silencesNotification: vi.fn().mockReturnValue(false),
+  applyFilterResults: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/services/ai/categorizationManager", () => ({
   categorizeNewThreads: vi.fn(),

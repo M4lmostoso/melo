@@ -1705,6 +1705,29 @@ export async function imapDeltaSync(accountId: string, daysBack = 365): Promise<
   const { blockedAddressOf, fileBlockedArrivals, getBlockedSenderSet } = await import("../blockedSenders");
   const blockedSenders = await getBlockedSenderSet(accountId).catch(() => new Set<string>());
   const blockedHits = new Map<string, string>();
+
+  // Filter rules: they never ran on IMAP (only the Gmail sync called them).
+  // Evaluated on this sync's new INBOX mail BEFORE notifying — a rule that
+  // archives, trashes or marks read silences it — and applied after the loops.
+  // Capped to the last 7 days: a UIDVALIDITY resync re-stores a whole folder
+  // here, and refiling years of inbox would not be "new mail".
+  const filterEngine = await import("../filters/filterEngine");
+  const filters = await filterEngine.loadFilters(accountId).catch(() => []);
+  let filterResults = new Map<string, import("../filters/filterEngine").FilterResult>();
+  if (filters.length > 0) {
+    const FILTER_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+    const filterCutoff = Date.now() - FILTER_MAX_AGE_MS;
+    const newInboxIds = storedHeaders
+      .filter((h) => h.label_id === "INBOX" && (h.date < 1e10 ? h.date * 1000 : h.date) > filterCutoff)
+      .map((h) => h.local_id);
+    const filterable = await filterEngine
+      .loadFilterableMessages(accountId, newInboxIds, filterEngine.filtersNeedBody(filters))
+      .catch((err) => {
+        console.error("[imapSync] loading messages for filters failed:", err);
+        return [];
+      });
+    filterResults = filterEngine.evaluateFilters(filters, filterable);
+  }
   checkSnoozedThreads().catch((err) => console.error("Snooze check after sync failed:", err));
 
   // Threads skipped because of a pending local op never reach the notify loop —
@@ -1725,6 +1748,11 @@ export async function imapDeltaSync(accountId: string, daysBack = 365): Promise<
     if (blockedAddr) {
       logNotificationSuppressed("blocked sender", `thread=${update.thread_id} from=${blockedAddr}`);
       blockedHits.set(update.thread_id, blockedAddr);
+      continue;
+    }
+    const filterResult = filterResults.get(update.thread_id);
+    if (filterResult && filterEngine.silencesNotification(filterResult)) {
+      logNotificationSuppressed("filter rule", `thread=${update.thread_id}`);
       continue;
     }
     if (update.is_read) {
@@ -1823,6 +1851,11 @@ export async function imapDeltaSync(accountId: string, daysBack = 365): Promise<
       );
     }
   }
+
+  // Filter rule actions on the new mail (archive/trash/label/read/star).
+  filterEngine.applyFilterResults(accountId, filterResults).catch((err) =>
+    console.error("[imapSync] applying filters failed:", err),
+  );
 
   // New mail from blocked senders: file their threads under "Blocked".
   fileBlockedArrivals(accountId, blockedHits).catch((err) =>

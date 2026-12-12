@@ -6,7 +6,7 @@ import { upsertUserLabel } from "../db/userLabels";
 import { setThreadLabels, deleteThread, markThreadUnreadInDb } from "../db/threads";
 import { updateAccountSyncState } from "../db/accounts";
 import { shouldNotifyForMessage, queueNewEmailNotification, logNotificationSuppressed } from "../notifications/notificationManager";
-import { applyFiltersToMessages } from "../filters/filterEngine";
+import { applyFilterResults, evaluateFilters, loadFilters, silencesNotification } from "../filters/filterEngine";
 import { getSetting } from "../db/settings";
 import { getMutedThreadIds } from "../db/threads";
 import { checkSnoozedThreads, getSnoozeHeldThreadIds } from "../snooze/snoozeManager";
@@ -442,6 +442,7 @@ export async function deltaSync(
     const snoozeHeldThreadIds = await getSnoozeHeldThreadIds(accountId).catch(() => new Set<string>());
     const blockedSenders = await getBlockedSenderSet(accountId).catch(() => new Set<string>());
     const blockedHits = new Map<string, string>();
+    const filters = await loadFilters(accountId).catch(() => []);
     const smartNotifications = (await getSetting("smart_notifications")) !== "false";
     const notifyCategories = new Set(
       ((await getSetting("notify_categories")) ?? "Primary").split(",").map((s) => s.trim()).filter(Boolean),
@@ -495,6 +496,11 @@ export async function deltaSync(
             await markThreadUnreadInDb(accountId, threadId, confirmedNewIds.length > 0 ? confirmedNewIds : undefined);
           }
 
+          // Filters are evaluated BEFORE notifying: one that archives, trashes or
+          // marks read silences the thread's new mail. Applied after the loop.
+          const newMessages = parsedMessages.filter((m) => newInboxMessageIds.has(m.id));
+          const filterResult = evaluateFilters(filters, newMessages).get(threadId);
+
           // Send desktop notifications for new unread inbox messages (smart-filtered)
           // Skip notifications for muted threads
           for (const parsed of parsedMessages) {
@@ -503,6 +509,10 @@ export async function deltaSync(
             if (blockedAddr) {
               logNotificationSuppressed("blocked sender", `thread=${threadId} from=${blockedAddr}`);
               blockedHits.set(threadId, blockedAddr);
+              continue;
+            }
+            if (filterResult && silencesNotification(filterResult)) {
+              logNotificationSuppressed("filter rule", `thread=${threadId}`);
               continue;
             }
             if (mutedThreadIds.has(threadId)) {
@@ -534,12 +544,13 @@ export async function deltaSync(
           }
 
           // Apply filters to new inbox messages in this thread
-          const newMessages = parsedMessages.filter((m) => newInboxMessageIds.has(m.id));
           if (newMessages.length > 0) {
-            try {
-              await applyFiltersToMessages(accountId, newMessages);
-            } catch (err) {
-              console.error(`Failed to apply filters to thread ${threadId}:`, err);
+            if (filterResult) {
+              try {
+                await applyFilterResults(accountId, new Map([[threadId, filterResult]]));
+              } catch (err) {
+                console.error(`Failed to apply filters to thread ${threadId}:`, err);
+              }
             }
 
             // Apply smart labels (fire-and-forget, non-blocking)

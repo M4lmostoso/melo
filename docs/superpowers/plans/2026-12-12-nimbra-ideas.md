@@ -52,9 +52,9 @@ Non con una regola filtro: i filtri girano solo nel sync Gmail (dopo le notifich
 
 `applyFiltersToMessages` viene chiamato solo da `gmail/sync.ts`: sugli account IMAP i filtri creati in Impostazioni → Regole non fanno nulla. Su Gmail girano dopo le notifiche, quindi "segna come letto" non evita la notifica.
 
-- [ ] Chiamare i filtri anche dal sync IMAP, sulla posta nuova, dopo il salvataggio.
-- [ ] Valutare di applicarli prima delle notifiche (o sopprimere le notifiche dei thread che un filtro archivia / segna come letti).
-- [ ] Verificare le azioni su IMAP: "applica etichetta" è solo un tag locale se l'etichetta non è collegata a una cartella.
+- [x] Chiamare i filtri anche dal sync IMAP, sulla posta nuova, dopo il salvataggio.
+- [x] Valutare di applicarli prima delle notifiche (o sopprimere le notifiche dei thread che un filtro archivia / segna come letti).
+- [x] Verificare le azioni su IMAP: "applica etichetta" è solo un tag locale se l'etichetta non è collegata a una cartella.
 
 ## 5. Annulla per ogni azione (Z)
 
