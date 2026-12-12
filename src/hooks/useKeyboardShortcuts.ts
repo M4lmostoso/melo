@@ -67,6 +67,54 @@ function buildReverseMap(keyMap: Record<string, string>): {
   return { singleKey, twoKeySequences, ctrlCombos };
 }
 
+/**
+ * Folders the sidebar also shows in the unified (all-accounts) view — mirror of
+ * GLOBAL_FOLDER_ITEMS in Sidebar.tsx. Inbox is "unified-inbox" there; anything
+ * else (user labels, account-only folders) has no unified version.
+ */
+const UNIFIED_FOLDER_IDS = new Set([
+  "starred", "snoozed", "sent", "scheduled", "drafts", "trash", "spam", "all",
+  "tasks", "calendar", "attachments", "outgoing",
+]);
+
+function unifiedLabelFor(label: string): string {
+  if (UNIFIED_FOLDER_IDS.has(label) || label.startsWith("smart-folder:")) return label;
+  return "unified-inbox";
+}
+
+/**
+ * Cmd/Ctrl+1…9 → switch to the Nth account in sidebar order (same list and order
+ * as the AccountSwitcher); Cmd/Ctrl+0 → leave the account for the unified view,
+ * staying in the current folder when it has a unified version. Keyed on
+ * `e.code`, not `e.key`, so it also works on layouts where the digit row needs
+ * Shift (AZERTY: Digit2 is "é"). Fixed, not rebindable: a user binding on
+ * Ctrl+N wins because ctrlCombos run first. Returns true when consumed.
+ */
+function switchAccountByDigit(e: KeyboardEvent): boolean {
+  if (e.altKey || e.shiftKey) return false;
+  // Digit = top row, Numpad = numeric keypad (a different physical code).
+  const match = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
+  if (!match) return false;
+  const { accounts, activeAccountId, setActiveAccount } = useAccountStore.getState();
+  if (match[1] === "0") {
+    if (accounts.length === 0) return false;
+    const label = getActiveLabel();
+    const target = unifiedLabelFor(label === "unified-inbox" ? "inbox" : label);
+    if (activeAccountId === null && target === label) return true;
+    setActiveAccount(null);
+    navigateToLabel(target);
+    return true;
+  }
+  const account = accounts[Number(match[1]) - 1];
+  if (!account) return false;
+  if (account.id === activeAccountId) return true;
+  setActiveAccount(account.id);
+  // Deselect any open thread — it belongs to the previous account.
+  const label = getActiveLabel();
+  navigateToLabel(label === "unified-inbox" ? "inbox" : label);
+  return true;
+}
+
 // Cached reverse map to avoid rebuilding on every keypress
 let cachedKeyMap: Record<string, string> | null = null;
 let cachedReverseMap: ReturnType<typeof buildReverseMap> | null = null;
@@ -125,6 +173,9 @@ export function useKeyboardShortcuts() {
         if (e.key === "Enter") {
           // Send email shortcut handled by composer
           return;
+        }
+        if (!isInputFocused && switchAccountByDigit(e)) {
+          e.preventDefault();
         }
         return;
       }

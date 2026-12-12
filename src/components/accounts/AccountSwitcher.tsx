@@ -5,6 +5,8 @@ import { useClickOutside } from "@/hooks/useClickOutside";
 import { t } from "@/i18n";
 import { navigateToLabel, getActiveLabel } from "@/router/navigate";
 
+const isMac = navigator.userAgent.includes("Macintosh");
+
 interface AccountSwitcherProps {
   collapsed: boolean;
   onAddAccount: () => void;
@@ -100,8 +102,10 @@ export function AccountSwitcher({
               {t("accounts.accountSwitcher.accounts")}
             </div>
           )}
-          {accounts.map((account) => {
+          {accounts.map((account, index) => {
             const isActive = account.id === activeAccountId;
+            // Cmd/Ctrl+1…9 (useKeyboardShortcuts) follows this same order.
+            const shortcut = index < 9 ? `${isMac ? "⌘" : "Ctrl+"}${index + 1}` : null;
             return (
               <button
                 key={account.id}
@@ -124,8 +128,14 @@ export function AccountSwitcher({
                     {account.email}
                   </div>
                 </div>
-                {isActive && (
+                {isActive ? (
                   <Check size={14} className="shrink-0 text-accent" />
+                ) : (
+                  shortcut && accounts.length > 1 && (
+                    <kbd className="shrink-0 text-[0.625rem] text-text-tertiary font-mono">
+                      {shortcut}
+                    </kbd>
+                  )
                 )}
               </button>
             );

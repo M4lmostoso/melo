@@ -37,7 +37,7 @@ Melo is designed to be used entirely from the keyboard. All shortcuts are custom
 | `!` | Spam / not spam |
 | `u` | Unsubscribe |
 | `t` | Create task from email (AI) |
-| `v` | Move to folder/label |
+| `v` | Move to folder/label — then `1` `2` `3` pick one of the last 3 destinations (per account, empty search box only) |
 | `Ctrl+Enter` | Send email |
 | `Ctrl+A` | Select all threads |
 | `Ctrl+Shift+A` | Select all from current position |
@@ -58,6 +58,8 @@ Melo is designed to be used entirely from the keyboard. All shortcuts are custom
 | `i` | Ask Inbox (AI) |
 | `F5` | Sync current folder |
 | `Ctrl+Shift+E` | Toggle sidebar |
+| `Cmd/Ctrl+1…9` | Switch to account 1–9 (sidebar order; fixed, not rebindable) |
+| `Cmd/Ctrl+0` | Show all accounts (unified view; keeps the folder when it has a unified version, else unified Inbox) |
 
 ## Multi-select
 

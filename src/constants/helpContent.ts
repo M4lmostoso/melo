@@ -639,6 +639,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
           { text: "Open the move-to dialog", shortcut: "v" },
           { text: "Type to search and filter destinations." },
           { text: "Navigate with arrow keys, select with Enter." },
+          { text: "Your last 3 destinations appear on top: press 1, 2 or 3 to move there at once (with an empty search box)." },
           { text: "Also available from the action bar and right-click menu." },
           { text: "Works with multi-selected threads for batch moves." },
         ],
@@ -1227,6 +1228,8 @@ export const HELP_CATEGORIES: HelpCategory[] = [
           "Add and manage multiple email accounts — mix Gmail (OAuth) and IMAP/SMTP accounts freely. Each account has its own inbox, labels, filters, and sync state. Switch between accounts using the account switcher at the top of the sidebar. The active account's email is displayed in the main view. You can add, re-authorize, or remove accounts in Settings. Each account syncs independently on its own 60-second cycle.",
         tips: [
           { text: "Click the account switcher at the top of the sidebar to switch." },
+          { text: "Jump to account 1–9 (in sidebar order)", shortcut: "Ctrl+1…9" },
+          { text: "Show all accounts together (unified view)", shortcut: "Ctrl+0" },
           { text: "Mix Gmail and IMAP accounts — they work side by side." },
           { text: "Each account has independent inbox, labels, and sync." },
           { text: "Add or remove accounts in Settings > Accounts." },

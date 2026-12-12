@@ -8,6 +8,7 @@ import { getActiveLabel } from "@/router/navigate";
 import { useComposerStore } from "@/stores/composerStore";
 import { useLabelStore, type Label } from "@/stores/labelStore";
 import { archiveThread, trashThread, permanentDeleteThread, markThreadRead, starThread, spamThread, addThreadLabel, removeThreadLabel, deleteDraftThread, deleteSingleMessage } from "@/services/emailActions";
+import { recordRecentMoveTarget } from "@/services/recentMoveTargets";
 import { updateScheduledEmailStatus, updateScheduledTime, type DbScheduledEmail } from "@/services/db/scheduledEmails";
 import { DateTimePickerDialog } from "./DateTimePickerDialog";
 import { getSchedulePresets } from "@/utils/schedulePresets";
@@ -426,6 +427,7 @@ function ThreadMenu({
         });
       } else {
         await addThreadLabel(resolvedAccountId, id, labelId);
+        void recordRecentMoveTarget(resolvedAccountId, labelId);
         useThreadStore.getState().updateThread(id, {
           labelIds: [...t.labelIds, labelId],
         });

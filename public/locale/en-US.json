@@ -704,7 +704,12 @@
     "moveToFolder": {
       "placeholder": "Move to...",
       "noMatch": "No matching folders or labels",
-      "systemBadge": "System"
+      "systemBadge": "System",
+      "recent": "Recent",
+      "hintNavigate": "navigate",
+      "hintSelect": "select",
+      "hintRecent": "recent",
+      "hintClose": "close"
     },
     "inlineReply": {
       "reply": "Reply",
@@ -1411,7 +1416,9 @@
           "goNewsletters": "Go to Newsletters",
           "goTasks": "Go to Tasks",
           "goAttachments": "Go to Attachments",
-          "escape": "Close / Go back"
+          "escape": "Close / Go back",
+          "switchAccount": "Switch to account 1–9",
+          "allAccounts": "Show all accounts (unified view)"
         },
         "action": {
           "compose": "Compose new email",

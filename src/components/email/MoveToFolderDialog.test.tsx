@@ -46,6 +46,13 @@ vi.mock("@/services/emailActions", () => ({
   moveThread: vi.fn(() => Promise.resolve({ success: true })),
 }));
 
+const recent = vi.hoisted(() => ({ ids: [] as string[] }));
+vi.mock("@/services/recentMoveTargets", () => ({
+  SHOWN_MAX: 3,
+  getRecentMoveTargets: vi.fn(async () => recent.ids),
+  recordRecentMoveTarget: vi.fn(async () => {}),
+}));
+
 // CSSTransition mock: render children immediately when `in` is true
 vi.mock("react-transition-group", () => ({
   CSSTransition: ({ in: inProp, children, unmountOnExit, onEntered }: { in: boolean; children: React.ReactNode; unmountOnExit?: boolean; onEntered?: () => void }) => {
@@ -59,6 +66,7 @@ vi.mock("react-transition-group", () => ({
 }));
 
 import { archiveThread, trashThread, spamThread, addThreadLabel, removeThreadLabel, moveThread } from "@/services/emailActions";
+import { recordRecentMoveTarget } from "@/services/recentMoveTargets";
 
 const defaultProps = {
   isOpen: true,
@@ -69,6 +77,7 @@ const defaultProps = {
 beforeEach(() => {
   vi.clearAllMocks();
   accountProvider.value = "gmail_api";
+  recent.ids = [];
 });
 
 describe("MoveToFolderDialog", () => {
@@ -223,5 +232,59 @@ describe("MoveToFolderDialog", () => {
     expect(screen.getByText("navigate")).toBeInTheDocument();
     expect(screen.getByText("select")).toBeInTheDocument();
     expect(screen.getByText("close")).toBeInTheDocument();
+  });
+
+  describe("recent destinations", () => {
+    it("shows the recent labels on top, numbered, skipping deleted ones", async () => {
+      recent.ids = ["label-3", "deleted-label", "label-1"];
+      render(<MoveToFolderDialog {...defaultProps} />);
+      expect(await screen.findByText("Recent")).toBeInTheDocument();
+      const options = screen.getAllByRole("option");
+      expect(options[0]).toHaveTextContent("Finance");
+      expect(options[0]).toHaveTextContent("1");
+      expect(options[1]).toHaveTextContent("Work");
+      expect(options[1]).toHaveTextContent("2");
+      expect(options[2]).toHaveTextContent("Inbox");
+    });
+
+    it("moves to the Nth recent label when its digit is pressed", async () => {
+      recent.ids = ["label-3", "label-1"];
+      render(<MoveToFolderDialog {...defaultProps} />);
+      await screen.findByText("Recent");
+      fireEvent.keyDown(screen.getByPlaceholderText("Move to..."), { key: "2" });
+      await vi.waitFor(() => {
+        expect(addThreadLabel).toHaveBeenCalledWith("acc-1", "thread-1", "label-1");
+      });
+      expect(defaultProps.onClose).toHaveBeenCalled();
+    });
+
+    it("leaves digits to the search box while a query is typed", async () => {
+      recent.ids = ["label-3"];
+      render(<MoveToFolderDialog {...defaultProps} />);
+      await screen.findByText("Recent");
+      const input = screen.getByPlaceholderText("Move to...");
+      fireEvent.change(input, { target: { value: "f" } });
+      expect(screen.queryByText("Recent")).not.toBeInTheDocument();
+      fireEvent.keyDown(input, { key: "1" });
+      expect(addThreadLabel).not.toHaveBeenCalled();
+    });
+
+    it("ignores a digit with no recent behind it", async () => {
+      recent.ids = ["label-3"];
+      render(<MoveToFolderDialog {...defaultProps} />);
+      await screen.findByText("Recent");
+      fireEvent.keyDown(screen.getByPlaceholderText("Move to..."), { key: "2" });
+      expect(addThreadLabel).not.toHaveBeenCalled();
+    });
+
+    it("records label moves, not system destinations", async () => {
+      render(<MoveToFolderDialog {...defaultProps} />);
+      fireEvent.click(screen.getByText("Work"));
+      fireEvent.click(screen.getByText("Archive"));
+      await vi.waitFor(() => {
+        expect(recordRecentMoveTarget).toHaveBeenCalledTimes(1);
+      });
+      expect(recordRecentMoveTarget).toHaveBeenCalledWith("acc-1", "label-1");
+    });
   });
 });

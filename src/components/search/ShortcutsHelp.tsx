@@ -3,6 +3,12 @@ import { useShortcutStore } from "@/stores/shortcutStore";
 import { Modal } from "@/components/ui/Modal";
 import { t } from "@/i18n";
 
+const isMac = navigator.userAgent.includes("Macintosh");
+const ACCOUNT_SHORTCUTS = [
+  { key: "switchAccount", keys: "1…9" },
+  { key: "allAccounts", keys: "0" },
+];
+
 interface ShortcutsHelpProps {
   isOpen: boolean;
   onClose: () => void;
@@ -33,6 +39,18 @@ export function ShortcutsHelp({ isOpen, onClose }: ShortcutsHelpProps) {
                   </kbd>
                 </div>
               ))}
+              {/* Fixed (not rebindable) combo, handled in useKeyboardShortcuts */}
+              {section.category === "Navigation" &&
+                ACCOUNT_SHORTCUTS.map(({ key, keys }) => (
+                  <div key={key} className="flex items-center justify-between py-1">
+                    <span className="text-sm text-text-secondary">
+                      {t(`settings.shortcuts.items.nav.${key}`)}
+                    </span>
+                    <kbd className="text-xs text-text-tertiary bg-bg-tertiary px-2 py-0.5 rounded font-mono">
+                      {`${isMac ? "⌘" : "Ctrl+"}${keys}`}
+                    </kbd>
+                  </div>
+                ))}
             </div>
           </div>
         ))}

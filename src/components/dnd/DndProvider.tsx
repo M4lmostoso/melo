@@ -27,6 +27,7 @@ class LeftClickPointerSensor extends PointerSensor {
 import { useThreadStore } from "@/stores/threadStore";
 import { useAccountStore } from "@/stores/accountStore";
 import { addThreadLabel, removeThreadLabel } from "@/services/emailActions";
+import { recordRecentMoveTarget } from "@/services/recentMoveTargets";
 import { crossAccountMoveThreads } from "@/services/crossAccountMove";
 import { useTransferStore } from "@/stores/transferStore";
 import { useToastStore } from "@/stores/toastStore";
@@ -180,6 +181,10 @@ export function DndProvider({ children }: DndProviderProps) {
         }
       }
       removeThreads(dragData.threadIds);
+      // System targets (TRASH, INBOX…) are filtered out by the recorder.
+      for (const labelId of change.addLabelIds) {
+        void recordRecentMoveTarget(sourceAccountId, labelId);
+      }
     } catch (err) {
       console.error("Failed to move threads:", err);
     }

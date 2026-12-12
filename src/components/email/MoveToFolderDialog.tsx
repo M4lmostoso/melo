@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useMemo } from "react";
+import { Fragment, useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { CSSTransition } from "react-transition-group";
 import { t } from "@/i18n";
 import { useLabelStore } from "@/stores/labelStore";
@@ -12,6 +12,11 @@ import {
   removeThreadLabel,
   moveThread,
 } from "@/services/emailActions";
+import {
+  getRecentMoveTargets,
+  recordRecentMoveTarget,
+  SHOWN_MAX,
+} from "@/services/recentMoveTargets";
 import {
   Inbox,
   Archive,
@@ -35,6 +40,13 @@ interface Destination {
   type: "system" | "label";
   /** For IMAP: the folder path to move to */
   folderPath?: string;
+}
+
+/** A row of the list: recents repeat a destination, so rows need their own key. */
+interface ListItem extends Destination {
+  key: string;
+  /** 1-based position in the "Recent" section (the digit that picks it). */
+  recentRank?: number;
 }
 
 const SYSTEM_DESTINATIONS: Destination[] = [
@@ -64,6 +76,18 @@ export function MoveToFolderDialog({
   );
   const isImap = account?.provider === "imap" || account?.provider === "icloud";
 
+  const [recentIds, setRecentIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (!isOpen || !activeAccountId) return;
+    let cancelled = false;
+    getRecentMoveTargets(activeAccountId).then((ids) => {
+      if (!cancelled) setRecentIds(ids);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, activeAccountId]);
+
   // Build the full destination list: system destinations + user labels
   const destinations = useMemo(() => {
     const userLabels: Destination[] = labels.map((l) => ({
@@ -75,17 +99,36 @@ export function MoveToFolderDialog({
     return [...SYSTEM_DESTINATIONS, ...userLabels];
   }, [labels]);
 
-  // Filter destinations by search query
-  const filtered = useMemo(() => {
-    if (!query.trim()) return destinations;
+  // Recent destinations: only labels that still exist (a deleted one is skipped).
+  const recentDests = useMemo(() => {
+    const byId = new Map(destinations.filter((d) => d.type === "label").map((d) => [d.id, d]));
+    return recentIds
+      .map((id) => byId.get(id))
+      .filter((d): d is Destination => !!d)
+      .slice(0, SHOWN_MAX);
+  }, [destinations, recentIds]);
+
+  const isSearching = query.trim() !== "";
+
+  // Without a query: "Recent" section first (also kept in the full list below).
+  const filtered = useMemo<ListItem[]>(() => {
+    if (!isSearching) {
+      return [
+        ...recentDests.map((d, i) => ({ ...d, key: `recent:${d.id}`, recentRank: i + 1 })),
+        ...destinations.map((d) => ({ ...d, key: d.id })),
+      ];
+    }
     const q = query.toLowerCase();
-    return destinations.filter((d) => d.label.toLowerCase().includes(q));
-  }, [destinations, query]);
+    return destinations
+      .filter((d) => d.label.toLowerCase().includes(q))
+      .map((d) => ({ ...d, key: d.id }));
+  }, [destinations, recentDests, query, isSearching]);
 
   const handleSelect = useCallback(
     async (dest: Destination) => {
       if (!activeAccountId || threadIds.length === 0) return;
       onClose();
+      if (dest.type === "label") void recordRecentMoveTarget(activeAccountId, dest.id);
 
       for (const threadId of threadIds) {
         if (dest.id === "__archive__") {
@@ -131,6 +174,16 @@ export function MoveToFolderDialog({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      // 1-2-3 pick a recent destination — only while the search box is empty,
+      // otherwise the digit is part of what the user is typing.
+      if (!isSearching && !e.metaKey && !e.ctrlKey && !e.altKey && /^[1-9]$/.test(e.key)) {
+        const dest = recentDests[Number(e.key) - 1];
+        if (dest) {
+          e.preventDefault();
+          handleSelect(dest);
+          return;
+        }
+      }
       if (e.key === "ArrowDown") {
         e.preventDefault();
         setSelectedIdx((prev) => {
@@ -156,13 +209,14 @@ export function MoveToFolderDialog({
         onClose();
       }
     },
-    [filtered, selectedIdx, handleSelect, onClose],
+    [filtered, selectedIdx, handleSelect, onClose, isSearching, recentDests],
   );
 
   const scrollToIndex = (index: number) => {
     const list = listRef.current;
     if (!list) return;
-    const item = list.children[index] as HTMLElement | undefined;
+    // Section headers sit between rows, so look the row up by its index.
+    const item = list.querySelector<HTMLElement>(`[data-idx="${index}"]`);
     item?.scrollIntoView?.({ block: "nearest" });
   };
 
@@ -225,9 +279,21 @@ export function MoveToFolderDialog({
             {filtered.map((dest, idx) => {
               const Icon = dest.type === "system" ? dest.icon : Folder;
               const isSelected = idx === selectedIdx;
+              const isFirstRecent = dest.recentRank === 1;
+              const isFirstAfterRecents =
+                recentDests.length > 0 && !isSearching && idx === recentDests.length;
               return (
+                <Fragment key={dest.key}>
+                {isFirstRecent && (
+                  <div className="px-3 pt-1 pb-0.5 text-[10px] font-medium uppercase tracking-wider text-text-tertiary">
+                    {t("email.moveToFolder.recent")}
+                  </div>
+                )}
+                {isFirstAfterRecents && (
+                  <div className="border-t border-border-secondary my-1" />
+                )}
                 <button
-                  key={dest.id}
+                  data-idx={idx}
                   role="option"
                   aria-selected={isSelected}
                   className={`flex items-center gap-2.5 w-full px-3 py-1.5 text-sm text-left cursor-pointer transition-colors ${
@@ -247,12 +313,19 @@ export function MoveToFolderDialog({
                     }
                   />
                   <span className="truncate">{dest.label}</span>
-                  {dest.type === "system" && (
-                    <span className="ml-auto text-[10px] text-text-tertiary uppercase tracking-wider">
-                      {t("email.moveToFolder.systemBadge")}
-                    </span>
+                  {dest.recentRank !== undefined ? (
+                    <kbd className="ml-auto px-1.5 py-0.5 rounded bg-bg-tertiary text-[10px] text-text-tertiary font-mono">
+                      {dest.recentRank}
+                    </kbd>
+                  ) : (
+                    dest.type === "system" && (
+                      <span className="ml-auto text-[10px] text-text-tertiary uppercase tracking-wider">
+                        {t("email.moveToFolder.systemBadge")}
+                      </span>
+                    )
                   )}
                 </button>
+                </Fragment>
               );
             })}
           </div>
@@ -263,19 +336,27 @@ export function MoveToFolderDialog({
               <kbd className="px-1 py-0.5 rounded bg-bg-tertiary text-text-tertiary">
                 ↑↓
               </kbd>{" "}
-              navigate
+              {t("email.moveToFolder.hintNavigate")}
             </span>
             <span>
               <kbd className="px-1 py-0.5 rounded bg-bg-tertiary text-text-tertiary">
                 ↵
               </kbd>{" "}
-              select
+              {t("email.moveToFolder.hintSelect")}
             </span>
+            {recentDests.length > 0 && !isSearching && (
+              <span>
+                <kbd className="px-1 py-0.5 rounded bg-bg-tertiary text-text-tertiary">
+                  1–{recentDests.length}
+                </kbd>{" "}
+                {t("email.moveToFolder.hintRecent")}
+              </span>
+            )}
             <span>
               <kbd className="px-1 py-0.5 rounded bg-bg-tertiary text-text-tertiary">
                 esc
               </kbd>{" "}
-              close
+              {t("email.moveToFolder.hintClose")}
             </span>
           </div>
         </div>

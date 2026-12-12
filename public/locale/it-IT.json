@@ -704,7 +704,12 @@
     "moveToFolder": {
       "placeholder": "Sposta in...",
       "noMatch": "Nessuna cartella o etichetta corrispondente",
-      "systemBadge": "Sistema"
+      "systemBadge": "Sistema",
+      "recent": "Recenti",
+      "hintNavigate": "naviga",
+      "hintSelect": "scegli",
+      "hintRecent": "recenti",
+      "hintClose": "chiudi"
     },
     "inlineReply": {
       "reply": "Rispondi",
@@ -1411,7 +1416,9 @@
           "goNewsletters": "Vai a Newsletter",
           "goTasks": "Vai ad Attività",
           "goAttachments": "Vai ad Allegati",
-          "escape": "Chiudi / Torna indietro"
+          "escape": "Chiudi / Torna indietro",
+          "switchAccount": "Passa all'account 1–9",
+          "allAccounts": "Mostra tutti gli account (vista unificata)"
         },
         "action": {
           "compose": "Componi nuova email",
