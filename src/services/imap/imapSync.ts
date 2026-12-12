@@ -1701,6 +1701,10 @@ export async function imapDeltaSync(accountId: string, daysBack = 365): Promise<
   // runs now so the thread reappears with its notification.
   const { checkSnoozedThreads, getSnoozeHeldThreadIds } = await import("../snooze/snoozeManager");
   const snoozeHeldThreadIds = await getSnoozeHeldThreadIds(accountId).catch(() => new Set<string>());
+  // Blocked senders: no notification; their own threads are filed after the loops.
+  const { blockedAddressOf, fileBlockedArrivals, getBlockedSenderSet } = await import("../blockedSenders");
+  const blockedSenders = await getBlockedSenderSet(accountId).catch(() => new Set<string>());
+  const blockedHits = new Map<string, string>();
   checkSnoozedThreads().catch((err) => console.error("Snooze check after sync failed:", err));
 
   // Threads skipped because of a pending local op never reach the notify loop —
@@ -1717,6 +1721,12 @@ export async function imapDeltaSync(accountId: string, daysBack = 365): Promise<
     const update = updates[i]!;
     const uq = urgencyQueue[i]!;
     if (!update.label_ids.includes("INBOX")) continue;
+    const blockedAddr = blockedAddressOf(blockedSenders, uq.fromAddress);
+    if (blockedAddr) {
+      logNotificationSuppressed("blocked sender", `thread=${update.thread_id} from=${blockedAddr}`);
+      blockedHits.set(update.thread_id, blockedAddr);
+      continue;
+    }
     if (update.is_read) {
       // A new-but-already-read INBOX arrival is the interesting anomaly here
       // (server-side filter, another client, or a \Seen delivery).
@@ -1777,6 +1787,12 @@ export async function imapDeltaSync(accountId: string, daysBack = 365): Promise<
         );
         dupThreadId = rows[0]?.thread_id;
         if (dupThreadId) {
+          const dupBlocked = blockedAddressOf(blockedSenders, h.from_address);
+          if (dupBlocked) {
+            logNotificationSuppressed("blocked sender (cross-folder duplicate)", `thread=${dupThreadId} from=${dupBlocked}`);
+            blockedHits.set(dupThreadId, dupBlocked);
+            continue;
+          }
           if (mutedThreadIds.has(dupThreadId)) {
             logNotificationSuppressed("muted thread (cross-folder duplicate)", `thread=${dupThreadId}`);
             continue;
@@ -1807,6 +1823,11 @@ export async function imapDeltaSync(accountId: string, daysBack = 365): Promise<
       );
     }
   }
+
+  // New mail from blocked senders: file their threads under "Blocked".
+  fileBlockedArrivals(accountId, blockedHits).catch((err) =>
+    console.error("[imapSync] filing blocked mail failed:", err),
+  );
 
   await updateAccountSyncState(accountId, `imap-synced-${Date.now()}`);
 

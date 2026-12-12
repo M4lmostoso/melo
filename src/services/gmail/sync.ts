@@ -10,6 +10,7 @@ import { applyFiltersToMessages } from "../filters/filterEngine";
 import { getSetting } from "../db/settings";
 import { getMutedThreadIds } from "../db/threads";
 import { checkSnoozedThreads, getSnoozeHeldThreadIds } from "../snooze/snoozeManager";
+import { blockedAddressOf, fileBlockedArrivals, getBlockedSenderSet } from "../blockedSenders";
 import { getThreadCategory } from "../db/threadCategories";
 import { getVipSenders } from "../db/notificationVips";
 import { getPendingOpResourceIds } from "../db/pendingOperations";
@@ -439,6 +440,8 @@ export async function deltaSync(
     const autoArchiveCategories = await loadAutoArchiveCategories();
     const mutedThreadIds = await getMutedThreadIds(accountId);
     const snoozeHeldThreadIds = await getSnoozeHeldThreadIds(accountId).catch(() => new Set<string>());
+    const blockedSenders = await getBlockedSenderSet(accountId).catch(() => new Set<string>());
+    const blockedHits = new Map<string, string>();
     const smartNotifications = (await getSetting("smart_notifications")) !== "false";
     const notifyCategories = new Set(
       ((await getSetting("notify_categories")) ?? "Primary").split(",").map((s) => s.trim()).filter(Boolean),
@@ -496,6 +499,12 @@ export async function deltaSync(
           // Skip notifications for muted threads
           for (const parsed of parsedMessages) {
             if (!newInboxMessageIds.has(parsed.id)) continue;
+            const blockedAddr = blockedAddressOf(blockedSenders, parsed.fromAddress);
+            if (blockedAddr) {
+              logNotificationSuppressed("blocked sender", `thread=${threadId} from=${blockedAddr}`);
+              blockedHits.set(threadId, blockedAddr);
+              continue;
+            }
             if (mutedThreadIds.has(threadId)) {
               logNotificationSuppressed("muted thread", `thread=${threadId}`);
               continue;
@@ -548,6 +557,10 @@ export async function deltaSync(
     // An until-reply snooze ends on the reply just stored: surface the thread now,
     // with its notification, not up to 60 s later.
     checkSnoozedThreads().catch((err) => console.error("Snooze check after sync failed:", err));
+    // New mail from blocked senders: file their threads under "Blocked".
+    fileBlockedArrivals(accountId, blockedHits).catch((err) =>
+      console.error("Filing blocked mail failed:", err),
+    );
 
     await updateAccountSyncState(accountId, latestHistoryId);
 

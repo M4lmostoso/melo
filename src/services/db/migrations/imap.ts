@@ -439,4 +439,17 @@ export const MIGRATIONS_IMAP = [
       END;
     `,
   },
+  {
+    version: 76,
+    description:
+      "Blocked senders: exact, lower-cased addresses per account. New mail from them gets no notification and its thread is filed under the 'Blocked' label, archived and read (see blockedSenders.ts) — on Gmail AND IMAP, which the filter rules never reached.",
+    sql: `
+      CREATE TABLE IF NOT EXISTS blocked_senders (
+        account_id TEXT NOT NULL,
+        address TEXT NOT NULL,
+        created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+        PRIMARY KEY (account_id, address)
+      );
+    `,
+  },
 ];

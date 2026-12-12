@@ -1696,10 +1696,14 @@
     "people": {
       "sections": {
         "contacts": "Contatti",
-        "subscriptions": "Iscrizioni"
+        "subscriptions": "Iscrizioni",
+        "blocked": "Mittenti bloccati"
       },
       "contactsDesc": "I contatti vengono aggiunti automaticamente quando invii o ricevi email. Modifica i nomi visualizzati o rimuovi contatti qui sotto.",
-      "subscriptionsDesc": "Mittenti di newsletter e promozioni, con volume e quante ne apri davvero. Disiscriviti con il one-click RFC 8058, via mailto o con il link di disiscrizione nel corpo della mail — e archivia o cestina le vecchie mail con lo stesso clic."
+      "subscriptionsDesc": "Mittenti di newsletter e promozioni, con volume e quante ne apri davvero. Disiscriviti con il one-click RFC 8058, via mailto o con il link di disiscrizione nel corpo della mail — e archivia o cestina le vecchie mail con lo stesso clic.",
+      "blockedDesc": "La posta da questi indirizzi non notifica e finisce nell'etichetta \"Bloccati\". Sbloccare non sposta indietro la posta già archiviata.",
+      "blockedEmpty": "Nessun mittente bloccato. Clic destro su un messaggio → Blocca mittente.",
+      "unblock": "Sblocca"
     },
     "ai": {
       "sections": {
@@ -2368,6 +2372,7 @@
     "unstar": "Rimuovi stella",
     "snooze": "Posticipa",
     "unsnooze": "Annulla posticipo",
+    "blockSender": "Blocca mittente…",
     "pin": "Fissa",
     "unpin": "Rimuovi fissaggio",
     "mute": "Silenzia",
@@ -2603,5 +2608,16 @@
     "migrationCopied": "Copiato",
     "migrationRetry": "Riprova",
     "migrationBackupHint": "Le tue email sul server sono al sicuro. Se il problema persiste, fai una copia del file melo.db nella cartella dati dell'app prima di reinstallare."
+  },
+  "blockedSenders": {
+    "labelName": "Bloccati",
+    "confirmTitle": "Bloccare {address}?",
+    "confirmBody": "La nuova posta da questo indirizzo non ti notificherà: finirà nell'etichetta \"Bloccati\", archiviata e segnata come letta. Le conversazioni in Inbox solo tra te e questo mittente ci vengono spostate subito; quelle di gruppo restano dove sono, solo silenziose.",
+    "confirmSyncNote": "Melo sposta la posta quando sincronizza: fino ad allora le altre app, come quella del telefono, la mostrano ancora in Inbox.",
+    "confirm": "Blocca",
+    "done": "{address} bloccato · conversazioni spostate: {count}",
+    "failed": "Impossibile bloccare {address}",
+    "noSender": "Nessun mittente da bloccare in questa conversazione",
+    "unblocked": "{address} sbloccato"
   }
 }

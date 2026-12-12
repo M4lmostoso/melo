@@ -4,6 +4,7 @@ import { useContextMenuStore } from "@/stores/contextMenuStore";
 import { t } from "@/i18n";
 import { useThreadStore } from "@/stores/threadStore";
 import { useAccountStore } from "@/stores/accountStore";
+import { useToastStore } from "@/stores/toastStore";
 import { getActiveLabel } from "@/router/navigate";
 import { useComposerStore } from "@/stores/composerStore";
 import { useLabelStore, type Label } from "@/stores/labelStore";
@@ -20,6 +21,8 @@ import { getEnabledQuickStepsForAccount, type DbQuickStep } from "@/services/db/
 import { executeQuickStep } from "@/services/quickSteps/executor";
 import type { QuickStep, QuickStepAction } from "@/services/quickSteps/types";
 import { SnoozeDialog } from "../email/SnoozeDialog";
+import { BlockSenderDialog, type BlockSenderTarget } from "../email/BlockSenderDialog";
+import { getLatestOtherSender, normalizeAddress } from "@/services/db/blockedSenders";
 import {
   Reply,
   ReplyAll,
@@ -31,6 +34,7 @@ import {
   Star,
   Clock,
   AlarmClockOff,
+  UserX,
   Pin,
   Ban,
   Tag,
@@ -59,8 +63,13 @@ export function ContextMenuPortal() {
   const data = useContextMenuStore((s) => s.data);
   const closeMenu = useContextMenuStore((s) => s.closeMenu);
   const [snoozeTarget, setSnoozeTarget] = useState<{ threadIds: string[]; accountId: string } | null>(null);
+  const [blockTarget, setBlockTarget] = useState<BlockSenderTarget | null>(null);
+  const blockDialog = blockTarget && (
+    <BlockSenderDialog target={blockTarget} onClose={() => setBlockTarget(null)} />
+  );
 
   if (!menuType) {
+    if (blockDialog) return blockDialog;
     if (snoozeTarget) {
       return (
         <SnoozeDialog
@@ -92,10 +101,11 @@ export function ContextMenuPortal() {
           data={data}
           onClose={closeMenu}
           onSnooze={setSnoozeTarget}
+          onBlockSender={setBlockTarget}
         />
       )}
       {menuType === "message" && (
-        <MessageMenu position={position} data={data} onClose={closeMenu} />
+        <MessageMenu position={position} data={data} onClose={closeMenu} onBlockSender={setBlockTarget} />
       )}
       {menuType === "scheduledEmail" && (
         <ScheduledEmailMenu position={position} data={data} onClose={closeMenu} />
@@ -112,6 +122,7 @@ export function ContextMenuPortal() {
           onClose={() => setSnoozeTarget(null)}
         />
       )}
+      {blockDialog}
     </>
   );
 }
@@ -197,11 +208,13 @@ function ThreadMenu({
   data,
   onClose,
   onSnooze,
+  onBlockSender,
 }: {
   position: { x: number; y: number };
   data: Record<string, unknown>;
   onClose: () => void;
   onSnooze: (target: { threadIds: string[]; accountId: string }) => void;
+  onBlockSender: (target: BlockSenderTarget) => void;
 }) {
   const threadId = data["threadId"] as string;
   const storeThreads = useThreadStore((s) => s.threads);
@@ -388,6 +401,18 @@ function ThreadMenu({
     window.dispatchEvent(new Event("melo-sync-done"));
   };
 
+  // The sender to block is the latest one who is not the user (the thread row
+  // shows the last message's sender, which may be the user's own reply).
+  const handleBlockSender = async () => {
+    const accountId = thread.accountId ?? resolvedAccountId;
+    const address = await getLatestOtherSender(accountId, thread.id).catch(() => null);
+    if (!address) {
+      useToastStore.getState().showToast("info", t("blockedSenders.noSender"));
+      return;
+    }
+    onBlockSender({ accountId, address });
+  };
+
   const handleToggleMute = async () => {
     for (const id of targetIds) {
       const t = threads.find((th) => th.id === id);
@@ -548,6 +573,9 @@ function ThreadMenu({
       shortcut: "m",
       action: handleToggleMute,
     },
+    ...(!isMulti
+      ? [{ id: "block-sender", label: t("contextMenu.blockSender"), icon: UserX, action: handleBlockSender }]
+      : []),
     ...(!isMulti && (thread.urgencyScore ?? 0) > 0 && !thread.isHeatExtinguished
       ? [{
           id: "mute-urgency",
@@ -653,10 +681,12 @@ function MessageMenu({
   position,
   data,
   onClose,
+  onBlockSender,
 }: {
   position: { x: number; y: number };
   data: Record<string, unknown>;
   onClose: () => void;
+  onBlockSender: (target: BlockSenderTarget) => void;
 }) {
   const openComposer = useComposerStore((s) => s.openComposer);
 
@@ -674,6 +704,9 @@ function MessageMenu({
   const bodyText = data["bodyText"] as string | null;
 
   const msg = { from_name: fromName, from_address: fromAddress, date, body_html: bodyHtml, body_text: bodyText, subject, to_addresses: toAddresses };
+  const ownEmail = normalizeAddress(
+    useAccountStore.getState().accounts.find((a) => a.id === accountId)?.email,
+  );
 
   const handleReply = async () => {
     const replyAddr = replyTo ?? fromAddress;
@@ -807,6 +840,16 @@ function MessageMenu({
             },
           },
         ]
+      : []),
+    // Not on the user's own messages (account email; aliases are rare here and
+    // the block would only ever match the user's own sends).
+    ...(accountId && fromAddress && normalizeAddress(fromAddress) !== ownEmail
+      ? [{
+          id: "block-sender",
+          label: t("contextMenu.blockSender"),
+          icon: UserX,
+          action: () => onBlockSender({ accountId, address: normalizeAddress(fromAddress) }),
+        }]
       : []),
     { id: "sep-delete", label: "", separator: true },
     {

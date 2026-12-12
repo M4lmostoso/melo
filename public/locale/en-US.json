@@ -1696,10 +1696,14 @@
     "people": {
       "sections": {
         "contacts": "Contacts",
-        "subscriptions": "Subscriptions"
+        "subscriptions": "Subscriptions",
+        "blocked": "Blocked senders"
       },
       "contactsDesc": "Contacts are automatically added when you send or receive emails. Edit display names or remove contacts below.",
-      "subscriptionsDesc": "Newsletter and promotional senders, with volume and how many you actually open. Unsubscribe via RFC 8058 one-click POST, mailto, or the opt-out link in the email body — and archive or trash their old mail in the same click."
+      "subscriptionsDesc": "Newsletter and promotional senders, with volume and how many you actually open. Unsubscribe via RFC 8058 one-click POST, mailto, or the opt-out link in the email body — and archive or trash their old mail in the same click.",
+      "blockedDesc": "Mail from these addresses doesn't notify and goes to the \"Blocked\" label. Unblocking doesn't move mail that was already filed.",
+      "blockedEmpty": "No blocked senders. Right-click a message → Block sender.",
+      "unblock": "Unblock"
     },
     "ai": {
       "sections": {
@@ -2368,6 +2372,7 @@
     "unstar": "Unstar",
     "snooze": "Snooze",
     "unsnooze": "Unsnooze",
+    "blockSender": "Block sender…",
     "pin": "Pin",
     "unpin": "Unpin",
     "mute": "Mute",
@@ -2603,5 +2608,16 @@
     "migrationCopied": "Copied",
     "migrationRetry": "Retry",
     "migrationBackupHint": "Your emails on the server are safe. If the problem persists, back up the melo.db file in the app data folder before reinstalling."
+  },
+  "blockedSenders": {
+    "labelName": "Blocked",
+    "confirmTitle": "Block {address}?",
+    "confirmBody": "New mail from this address won't notify you: it goes to the \"Blocked\" label, archived and marked read. Conversations in your inbox that are only between you and this sender move there now; group conversations stay where they are, just silent.",
+    "confirmSyncNote": "Melo files the mail when it syncs: until then other apps, like your phone, still show it in the inbox.",
+    "confirm": "Block",
+    "done": "{address} blocked · conversations moved: {count}",
+    "failed": "Could not block {address}",
+    "noSender": "No sender to block in this conversation",
+    "unblocked": "{address} unblocked"
   }
 }

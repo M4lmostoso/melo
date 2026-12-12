@@ -38,13 +38,23 @@ Lo snooze è solo locale e il sync (sink Rust + vari percorsi JS) rimette INBOX 
 
 ## 4. Blocca mittente
 
-- [ ] Azione "Blocca mittente" nel menu contestuale del thread e nell'header del messaggio (non nell'ActionBar principale).
-- [ ] Crea (o riusa) l'etichetta di sistema/utente "Bloccati" e una regola in `filterEngine`: from = indirizzo → aggiungi l'etichetta (`addThreadLabel`, mai `moveThread` con l'id) + segna come letto.
-- [ ] Notifiche: soppresse nello stesso punto del "Silenzia" e loggate come `[notify] suppressed (blocked)`.
-- [ ] Applicare subito ai thread esistenti di quel mittente in INBOX (passando da `emailActions`).
-- [ ] Gmail: valutare se creare anche il filtro lato server (funziona a Melo chiuso). IMAP: solo regola locale, da dire nel testo della conferma.
-- [ ] "Sblocca" in Impostazioni → Persone (lista dei bloccati).
-- [ ] Test: posta nuova del mittente → etichetta Bloccati, letta, nessuna notifica.
+Non con una regola filtro: i filtri girano solo nel sync Gmail (dopo le notifiche) e "Da" è una sottostringa di nome+indirizzo.
+
+- [x] Migrazione 76: `blocked_senders (account_id, address)`, indirizzo esatto minuscolo.
+- [x] `db/blockedSenders.ts`: thread "solo suoi" = posta da lui + eventualmente mie risposte (qualsiasi alias); le conversazioni di gruppo non vengono mai spostate, solo silenziate.
+- [x] `services/blockedSenders.ts`: etichetta "Bloccati" creata al primo uso e ricordata per id (`blocked_label_id_<account>`); etichetta + archivia + letto via `emailActions`; se l'etichetta è collegata a una cartella IMAP niente archivia (la sposta già lì).
+- [x] Sync IMAP e Gmail: notifica soppressa (`[notify] suppressed (blocked sender)`), thread archiviati dopo il salvataggio.
+- [x] Menu contestuale messaggio e thread (ultimo mittente che non sono io) → conferma (`BlockSenderDialog`) → applica anche ai thread già in Inbox.
+- [x] Impostazioni → Persone → Mittenti bloccati, con Sblocca.
+- [x] Test (DB su SQLite vero, servizio, dialog).
+
+## 4b. Filtri su IMAP (scoperto durante il punto 4)
+
+`applyFiltersToMessages` viene chiamato solo da `gmail/sync.ts`: sugli account IMAP i filtri creati in Impostazioni → Regole non fanno nulla. Su Gmail girano dopo le notifiche, quindi "segna come letto" non evita la notifica.
+
+- [ ] Chiamare i filtri anche dal sync IMAP, sulla posta nuova, dopo il salvataggio.
+- [ ] Valutare di applicarli prima delle notifiche (o sopprimere le notifiche dei thread che un filtro archivia / segna come letti).
+- [ ] Verificare le azioni su IMAP: "applica etichetta" è solo un tag locale se l'etichetta non è collegata a una cartella.
 
 ## 5. Annulla per ogni azione (Z)
 

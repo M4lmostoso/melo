@@ -1,6 +1,19 @@
 import { getDb } from "./connection";
 
 /**
+ * SQL subquery (lower-cased) of every address the user sends as on the account
+ * bound to `accountParam`: the account email, the IMAP login when it differs,
+ * and every send-as alias. NULLs are filtered so it is safe inside NOT IN.
+ */
+export function ownAddressesSql(accountParam: string): string {
+  return `SELECT LOWER(email) FROM accounts WHERE id = ${accountParam} AND email IS NOT NULL
+         UNION SELECT LOWER(imap_username) FROM accounts
+           WHERE id = ${accountParam} AND imap_username IS NOT NULL
+         UNION SELECT LOWER(email) FROM send_as_aliases
+           WHERE account_id = ${accountParam} AND email IS NOT NULL`;
+}
+
+/**
  * Has anyone OTHER than the account owner written in this thread after `sinceMs`?
  *
  * "Owner" covers every address the user sends as: the account email, the IMAP
@@ -25,13 +38,7 @@ export async function hasReplyFromOthersSince(
        AND COALESCE(m.is_trashed, 0) = 0
        AND m.from_address IS NOT NULL
        AND (CASE WHEN m.date < 10000000000 THEN m.date * 1000 ELSE m.date END) > $3
-       AND LOWER(m.from_address) NOT IN (
-         SELECT LOWER(email) FROM accounts WHERE id = $1 AND email IS NOT NULL
-         UNION SELECT LOWER(imap_username) FROM accounts
-           WHERE id = $1 AND imap_username IS NOT NULL
-         UNION SELECT LOWER(email) FROM send_as_aliases
-           WHERE account_id = $1 AND email IS NOT NULL
-       )
+       AND LOWER(m.from_address) NOT IN (${ownAddressesSql("$1")})
      LIMIT 1`,
     [accountId, threadId, sinceMs],
   );

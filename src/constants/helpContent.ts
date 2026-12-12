@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   ListX,
+  UserX,
   Mail,
   PenLine,
   Search,
@@ -727,6 +728,21 @@ export const HELP_CATEGORIES: HelpCategory[] = [
           { text: "View all snoozed threads in the Snoozed folder in the sidebar." },
           { text: "Unsnooze a thread early with the Unsnooze button in its action bar, or right-click → Unsnooze (works on a multi-selection in the Snoozed folder too). It goes straight back to your inbox." },
         ],
+      },
+      {
+        id: "block-sender",
+        icon: UserX,
+        title: "Block sender",
+        summary: "Silence a sender for good and file their mail away.",
+        description:
+          "Right-click a message (or a conversation) and choose Block sender. From then on, new mail from that exact address never notifies you: it goes to the \"Blocked\" label, archived and marked read. Conversations already in your inbox that are only between you and that sender move there right away. Group conversations where other people also write stay where they are — they just stop notifying for that sender's messages. Works on Gmail and IMAP accounts. On IMAP the label is local and the mail moves to the Archive folder on the server, unless you link the \"Blocked\" label to a server folder in Settings → Mail rules, in which case it goes there. Melo files the mail when it syncs, so other apps (like your phone) may still show it in the inbox until then.",
+        tips: [
+          { text: "Right-click a message → Block sender. On a conversation, the latest sender who isn't you is blocked." },
+          { text: "Only that exact address is blocked — not similar ones, not the whole domain." },
+          { text: "See and unblock addresses in Settings → People → Blocked senders. Unblocking doesn't move filed mail back." },
+          { text: "You can rename the \"Blocked\" label; Melo keeps using it." },
+        ],
+        relatedSettingsTab: "people",
       },
       {
         id: "follow-up-reminders",
