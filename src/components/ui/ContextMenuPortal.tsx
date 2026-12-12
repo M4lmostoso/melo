@@ -15,7 +15,7 @@ import { getSchedulePresets } from "@/utils/schedulePresets";
 import { deleteThread as deleteThreadFromDb, pinThread as pinThreadDb, unpinThread as unpinThreadDb, muteThread as muteThreadDb, unmuteThread as unmuteThreadDb } from "@/services/db/threads";
 import { logInteraction } from "@/services/ai/reputationEngine";
 import { getMessagesForThread } from "@/services/db/messages";
-import { snoozeThread } from "@/services/snooze/snoozeManager";
+import { snoozeThread, unsnoozeThread, isSnoozedThread } from "@/services/snooze/snoozeManager";
 import { getEnabledQuickStepsForAccount, type DbQuickStep } from "@/services/db/quickSteps";
 import { executeQuickStep } from "@/services/quickSteps/executor";
 import type { QuickStep, QuickStepAction } from "@/services/quickSteps/types";
@@ -30,6 +30,7 @@ import {
   MailOpen,
   Star,
   Clock,
+  AlarmClockOff,
   Pin,
   Ban,
   Tag,
@@ -63,9 +64,9 @@ export function ContextMenuPortal() {
     if (snoozeTarget) {
       return (
         <SnoozeDialog
-          onSnooze={async (until) => {
+          onSnooze={async (until, options) => {
             for (const id of snoozeTarget.threadIds) {
-              await snoozeThread(snoozeTarget.accountId, id, until);
+              await snoozeThread(snoozeTarget.accountId, id, until, options);
               useThreadStore.getState().removeThread(id);
             }
             setSnoozeTarget(null);
@@ -101,9 +102,9 @@ export function ContextMenuPortal() {
       )}
       {snoozeTarget && (
         <SnoozeDialog
-          onSnooze={async (until) => {
+          onSnooze={async (until, options) => {
             for (const id of snoozeTarget.threadIds) {
-              await snoozeThread(snoozeTarget.accountId, id, until);
+              await snoozeThread(snoozeTarget.accountId, id, until, options);
               useThreadStore.getState().removeThread(id);
             }
             setSnoozeTarget(null);
@@ -366,6 +367,27 @@ function ThreadMenu({
     onSnooze({ threadIds: [...targetIds], accountId: resolvedAccountId });
   };
 
+  // Offered when every target is snoozed (e.g. a selection in the Snoozed folder).
+  const targetThreads = targetIds
+    .map((id) => threads.find((th) => th.id === id))
+    .filter((th): th is NonNullable<typeof th> => !!th);
+  const allSnoozed = targetThreads.length > 0 && targetThreads.every(isSnoozedThread);
+
+  const handleUnsnooze = async () => {
+    const st = useThreadStore.getState();
+    for (const th of targetThreads) {
+      await unsnoozeThread(th.accountId ?? resolvedAccountId, th.id);
+      if (activeLabel === "snoozed") {
+        st.removeThread(th.id);
+      } else {
+        st.updateThread(th.id, {
+          labelIds: [...th.labelIds.filter((l) => l !== "SNOOZED" && l !== "INBOX"), "INBOX"],
+        });
+      }
+    }
+    window.dispatchEvent(new Event("melo-sync-done"));
+  };
+
   const handleToggleMute = async () => {
     for (const id of targetIds) {
       const t = threads.find((th) => th.id === id);
@@ -509,6 +531,9 @@ function ThreadMenu({
       shortcut: "h",
       action: handleSnooze,
     },
+    ...(allSnoozed
+      ? [{ id: "unsnooze", label: t("contextMenu.unsnooze"), icon: AlarmClockOff, action: handleUnsnooze }]
+      : []),
     {
       id: "toggle-pin",
       label: isPinned ? t("contextMenu.unpin") : t("contextMenu.pin"),

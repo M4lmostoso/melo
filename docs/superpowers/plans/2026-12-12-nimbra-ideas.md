@@ -22,17 +22,19 @@
 - [x] Scartare dalla lista le etichette che non esistono più.
 - [x] Test: ordine MRU, niente duplicati, id eliminato scartato.
 
-## 3. Snooze "solo se nessuno risponde"
+## 3. Snooze: fino alla data, oppure fino alla prima risposta
 
-Riusa la logica di `followupManager.ts`, ma il controllo va fatto al risveglio dello snooze: nessuna seconda tabella.
+Lo snooze è solo locale e il sync (sink Rust + vari percorsi JS) rimette INBOX ricostruendo le etichette: senza un blocco, uno snooze non poteva "tenere" contro le risposte.
 
-- [ ] Migrazione: `threads.snooze_if_no_reply INTEGER DEFAULT 0` + `snooze_since` (timestamp di inizio snooze).
-- [ ] `SnoozeDialog.tsx`: checkbox "Riporta solo se nessuno risponde", ricordata come ultima scelta.
-- [ ] `snoozeManager.ts`, al risveglio con flag = 1: c'è un messaggio arrivato dopo `snooze_since` da un indirizzo che **non** è dell'account **né di un alias** (`send_as_aliases`)?
-  - sì → togliere lo snooze e lasciare il thread archiviato (né INBOX né notifica)
-  - no → risveglio normale.
-- [ ] Correggere lo stesso confronto in `followupManager.ts`: oggi una risposta inviata da un alias conta come "risposta ricevuta" e annulla il promemoria.
-- [ ] Test: risposta esterna → resta archiviato; risposta mia da un alias → torna; nessuna risposta → torna.
+- [x] Migrazione 74: `threads.snooze_since`.
+- [x] Migrazione 75: `threads.snooze_until_reply` + trigger `trg_thread_labels_snooze_hold` (INBOX inserito su un thread con `is_snoozed = 1` → SNOOZED). Chiude gli snooze che un sync aveva già riportato in Inbox.
+- [x] `snoozeManager.ts`: modo normale = nascosto fino alla data, risposte comprese; `snooze_until_reply` = finisce alla prima risposta di altri (alias esclusi) e torna in Inbox. Ogni fine snooze azzera `is_snoozed` PRIMA di rimettere INBOX. Al risveglio si toglie SNOOZED; il controllo rimette SNOOZED se un rebuild l'ha perso. Esecuzioni sovrapposte condividono un solo giro.
+- [x] Sync IMAP e Gmail: notifiche soppresse per gli snooze normali (`[notify] suppressed (snoozed thread)`); controllo snooze subito dopo il salvataggio, così un until-reply torna insieme alla notifica.
+- [x] `emailActions.ts`: archivia / cestina / spam / sposta in cartella / sposta in Inbox chiudono lo snooze prima di toccare le etichette.
+- [x] `SnoozeDialog`: casella "Torna prima se qualcuno risponde" (ricordata in `snooze_until_reply`).
+- [x] Controllo condiviso `db/threadReplies.ts`, usato anche da `followupManager.ts` (corregge il problema degli alias).
+- [x] Pulsante "Annulla posticipo" (ActionBar + menu contestuale).
+- [x] Test su SQLite vero con il trigger della migrazione.
 
 ## 4. Blocca mittente
 

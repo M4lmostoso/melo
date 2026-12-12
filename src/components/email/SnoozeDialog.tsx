@@ -1,9 +1,15 @@
+import { useEffect, useState } from "react";
 import { DateTimePickerDialog } from "@/components/ui/DateTimePickerDialog";
+import { getSetting, setSetting } from "@/services/db/settings";
+import type { SnoozeOptions } from "@/services/snooze/snoozeManager";
 import { t } from "@/i18n";
+
+/** The checkbox remembers its last state, so a user who always wants it sets it once. */
+const UNTIL_REPLY_KEY = "snooze_until_reply";
 
 interface SnoozeDialogProps {
   isOpen?: boolean;
-  onSnooze: (until: number) => void;
+  onSnooze: (until: number, options: SnoozeOptions) => void;
   onClose: () => void;
 }
 
@@ -47,6 +53,25 @@ function getSnoozePresets(): { label: string; timestamp: number }[] {
 
 export function SnoozeDialog({ isOpen = true, onSnooze, onClose }: SnoozeDialogProps) {
   const presets = getSnoozePresets();
+  const [untilReply, setUntilReply] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    getSetting(UNTIL_REPLY_KEY)
+      .then((v) => {
+        if (!cancelled) setUntilReply(v === "true");
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
+  const toggle = (checked: boolean) => {
+    setUntilReply(checked);
+    setSetting(UNTIL_REPLY_KEY, String(checked)).catch(() => {});
+  };
 
   return (
     <DateTimePickerDialog
@@ -54,8 +79,23 @@ export function SnoozeDialog({ isOpen = true, onSnooze, onClose }: SnoozeDialogP
       onClose={onClose}
       title={t("email.snooze.title")}
       presets={presets}
-      onSelect={onSnooze}
+      onSelect={(until) => onSnooze(until, { untilReply })}
       submitLabel={t("email.snooze.submitLabel")}
-    />
+    >
+      <label className="flex items-start gap-2 cursor-pointer select-none">
+        <input
+          type="checkbox"
+          checked={untilReply}
+          onChange={(e) => toggle(e.target.checked)}
+          className="mt-0.5 accent-accent"
+        />
+        <span className="min-w-0">
+          <span className="block text-sm text-text-primary">{t("email.snooze.untilReply")}</span>
+          <span className="block text-xs text-text-tertiary">
+            {t(untilReply ? "email.snooze.untilReplyOnHint" : "email.snooze.untilReplyOffHint")}
+          </span>
+        </span>
+      </label>
+    </DateTimePickerDialog>
   );
 }

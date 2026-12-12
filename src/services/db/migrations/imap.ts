@@ -399,4 +399,44 @@ export const MIGRATIONS_IMAP = [
         );
     `,
   },
+  {
+    version: 74,
+    description:
+      "threads.snooze_since (unix seconds): when the snooze was set. Snooze is local-only, so a reply already brings the thread back on its own (the sync rebuilds its labels from the messages); the snooze checker ends a snooze as soon as someone other than the user wrote after this moment, instead of bringing the thread back a second time at expiry.",
+    sql: `
+      ALTER TABLE threads ADD COLUMN snooze_since INTEGER;
+    `,
+  },
+  {
+    version: 75,
+    description:
+      "Snooze holds against the sync. Snooze is local-only, and a dozen writers (the Rust IMAP/Gmail sinks rebuild a thread's labels from its messages on every sync, plus several JS paths) put INBOX back on a snoozed thread — a reply, or just a read flag set on the phone, made it reappear before its time. The trigger turns any INBOX insert on a still-snoozed thread into SNOOZED; waking and unsnoozing clear is_snoozed BEFORE adding INBOX, so they pass. snooze_until_reply = 1 is the opt-in 'come back early if someone replies' (the snooze checker ends it on a reply from someone other than the user). Snoozes that a sync had already brought back (INBOX present) are closed, as the user has seen them return.",
+    sql: `
+      ALTER TABLE threads ADD COLUMN snooze_until_reply INTEGER NOT NULL DEFAULT 0;
+
+      UPDATE threads SET is_snoozed = 0, snooze_until = NULL, snooze_since = NULL
+      WHERE is_snoozed = 1 AND EXISTS (
+        SELECT 1 FROM thread_labels tl
+        WHERE tl.account_id = threads.account_id AND tl.thread_id = threads.id AND tl.label_id = 'INBOX'
+      );
+      DELETE FROM thread_labels
+      WHERE label_id = 'SNOOZED' AND NOT EXISTS (
+        SELECT 1 FROM threads t
+        WHERE t.account_id = thread_labels.account_id AND t.id = thread_labels.thread_id AND t.is_snoozed = 1
+      );
+
+      CREATE TRIGGER IF NOT EXISTS trg_thread_labels_snooze_hold
+      AFTER INSERT ON thread_labels
+      WHEN NEW.label_id = 'INBOX' AND EXISTS (
+        SELECT 1 FROM threads t
+        WHERE t.account_id = NEW.account_id AND t.id = NEW.thread_id AND t.is_snoozed = 1
+      )
+      BEGIN
+        DELETE FROM thread_labels
+        WHERE account_id = NEW.account_id AND thread_id = NEW.thread_id AND label_id = 'INBOX';
+        INSERT OR IGNORE INTO thread_labels (account_id, thread_id, label_id)
+        VALUES (NEW.account_id, NEW.thread_id, 'SNOOZED');
+      END;
+    `,
+  },
 ];

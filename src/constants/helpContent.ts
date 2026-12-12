@@ -722,8 +722,10 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         tips: [
           { text: "Click the snooze icon in the thread action bar." },
           { text: "Choose from presets (later today, tomorrow, next week) or pick a custom time." },
+          { text: "By default a snoozed thread stays hidden until its time, even if replies arrive (and they don't notify). Tick \"Come back early if someone replies\" to have the first reply from someone else bring it back — your own replies, from any alias, don't count." },
+          { text: "Archiving, trashing or moving a snoozed thread ends its snooze." },
           { text: "View all snoozed threads in the Snoozed folder in the sidebar." },
-          { text: "Unsnooze a thread early by opening it and clicking Unsnooze." },
+          { text: "Unsnooze a thread early with the Unsnooze button in its action bar, or right-click → Unsnooze (works on a multi-selection in the Snoozed folder too). It goes straight back to your inbox." },
         ],
       },
       {

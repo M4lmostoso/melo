@@ -313,11 +313,42 @@ async function untrashThreadMessages(
 // Local DB updates (so offline reads reflect changes)
 // ---------------------------------------------------------------------------
 
+/**
+ * Actions that file a thread somewhere explicitly. On a snoozed thread they end
+ * the snooze first: the user decided where it goes, and while is_snoozed = 1 the
+ * snooze-hold trigger would turn a restore-to-INBOX into SNOOZED (and a trashed
+ * or archived thread would pop back into the inbox at the snooze time).
+ */
+function endsSnooze(action: EmailAction): boolean {
+  switch (action.type) {
+    case "archive":
+    case "trash":
+    case "spam":
+    case "moveToFolder":
+      return true;
+    case "addLabel":
+      return action.labelId === "INBOX";
+    default:
+      return false;
+  }
+}
+
 async function applyLocalDbUpdate(
   accountId: string,
   action: EmailAction,
 ): Promise<void> {
   const db = await getDb();
+  if (endsSnooze(action) && "threadId" in action && action.threadId) {
+    await db.execute(
+      `UPDATE threads SET is_snoozed = 0, snooze_until = NULL, snooze_since = NULL, snooze_until_reply = 0
+       WHERE account_id = $1 AND id = $2 AND is_snoozed = 1`,
+      [accountId, action.threadId],
+    );
+    await db.execute(
+      "DELETE FROM thread_labels WHERE account_id = $1 AND thread_id = $2 AND label_id = 'SNOOZED'",
+      [accountId, action.threadId],
+    );
+  }
   switch (action.type) {
     case "markRead":
       if (action.messageIds.length > 0) {

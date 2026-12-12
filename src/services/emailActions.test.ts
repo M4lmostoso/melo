@@ -91,6 +91,36 @@ describe("emailActions", () => {
     }) as never);
   });
 
+  describe("explicit moves end a snooze", () => {
+    const endsSnoozeCall = () =>
+      mockDb.execute.mock.calls.find(
+        (c) => typeof c[0] === "string" && (c[0] as string).includes("SET is_snoozed = 0"),
+      );
+
+    it.each([
+      ["archive", () => archiveThread("acct-1", "t1", [])],
+      ["trash", () => trashThread("acct-1", "t1", [])],
+      ["spam", () => spamThread("acct-1", "t1", [], true)],
+      ["move to Inbox", () => executeEmailAction("acct-1", { type: "addLabel", threadId: "t1", labelId: "INBOX" })],
+    ])("%s clears the snooze before touching labels", async (_name, act) => {
+      await act();
+      const call = endsSnoozeCall();
+      expect(call?.[1]).toEqual(["acct-1", "t1"]);
+      // It must run before any label insert, or the snooze-hold trigger eats INBOX.
+      const firstLabelInsert = mockDb.execute.mock.calls.findIndex(
+        (c) => typeof c[0] === "string" && (c[0] as string).includes("INSERT OR IGNORE INTO thread_labels"),
+      );
+      const endIdx = mockDb.execute.mock.calls.indexOf(call!);
+      if (firstLabelInsert !== -1) expect(endIdx).toBeLessThan(firstLabelInsert);
+    });
+
+    it("star and tagging with a user label leave the snooze alone", async () => {
+      await starThread("acct-1", "t1", [], true);
+      await executeEmailAction("acct-1", { type: "addLabel", threadId: "t1", labelId: "label-uuid" });
+      expect(endsSnoozeCall()).toBeUndefined();
+    });
+  });
+
   describe("online execution", () => {
     it("archives a thread via provider", async () => {
       const result = await archiveThread("acct-1", "t1", ["m1"]);

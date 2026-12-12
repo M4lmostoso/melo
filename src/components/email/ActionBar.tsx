@@ -6,10 +6,10 @@ import { useActiveLabel } from "@/hooks/useRouteNavigation";
 import { archiveThread, trashThread, permanentDeleteThread, markThreadRead, starThread, spamThread, deleteDraftThread, deleteSingleMessage } from "@/services/emailActions";
 import { deleteThread as deleteThreadFromDb, pinThread as pinThreadDb, unpinThread as unpinThreadDb, muteThread as muteThreadDb, unmuteThread as unmuteThreadDb } from "@/services/db/threads";
 import { logInteraction } from "@/services/ai/reputationEngine";
-import { snoozeThread } from "@/services/snooze/snoozeManager";
+import { snoozeThread, unsnoozeThread, isSnoozedThread, type SnoozeOptions } from "@/services/snooze/snoozeManager";
 import { SnoozeDialog } from "./SnoozeDialog";
 import { FollowUpDialog } from "./FollowUpDialog";
-import { Archive, Trash2, Trash, MailOpen, Mail, Star, Clock, Ban, Pin, MailMinus, BellRing, VolumeX, Reply, ReplyAll, Forward, FolderInput, Printer, Download, ExternalLink, PanelRightClose, PanelRightOpen, ListTodo } from "lucide-react";
+import { Archive, Trash2, Trash, MailOpen, Mail, Star, Clock, AlarmClockOff, Ban, Pin, MailMinus, BellRing, VolumeX, Reply, ReplyAll, Forward, FolderInput, Printer, Download, ExternalLink, PanelRightClose, PanelRightOpen, ListTodo } from "lucide-react";
 import type { DbMessage } from "@/services/db/messages";
 import { insertFollowUpReminder, getFollowUpForThread, cancelFollowUpForThread } from "@/services/db/followUpReminders";
 import { Button } from "@/components/ui/Button";
@@ -101,14 +101,33 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
     await deleteSingleMessage(accountId, thread.id, msgId, isTrashView);
   };
 
-  const handleSnooze = async (until: number) => {
+  const handleSnooze = async (until: number, options: SnoozeOptions) => {
     if (!accountId) return;
     setShowSnooze(false);
     try {
-      await snoozeThread(accountId, thread.id, until);
+      await snoozeThread(accountId, thread.id, until, options);
       removeThread(thread.id);
     } catch (err) {
       console.error("Failed to snooze:", err);
+    }
+  };
+
+  const isSnoozed = isSnoozedThread(thread);
+  const handleUnsnooze = async () => {
+    if (!accountId) return;
+    try {
+      await unsnoozeThread(accountId, thread.id);
+      // In the Snoozed folder the thread no longer belongs to the list.
+      if (activeLabel === "snoozed") {
+        removeThread(thread.id);
+      } else {
+        updateThread(thread.id, {
+          labelIds: [...thread.labelIds.filter((l) => l !== "SNOOZED" && l !== "INBOX"), "INBOX"],
+        });
+      }
+      window.dispatchEvent(new Event("melo-sync-done"));
+    } catch (err) {
+      console.error("Failed to unsnooze:", err);
     }
   };
 
@@ -286,6 +305,15 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
           className={thread.isStarred ? "text-warning" : ""}
         />
         <Button variant="secondary" iconOnly icon={<Clock size={15} />} onClick={() => setShowSnooze(true)} title={t("actionBar.snooze")} />
+        {isSnoozed && (
+          <Button
+            variant="secondary"
+            iconOnly
+            icon={<AlarmClockOff size={15} />}
+            onClick={handleUnsnooze}
+            title={t("actionBar.unsnooze")}
+          />
+        )}
         <Button
           variant="secondary"
           iconOnly

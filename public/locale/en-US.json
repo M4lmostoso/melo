@@ -660,7 +660,10 @@
       "laterToday": "Later Today",
       "tomorrow": "Tomorrow",
       "thisWeekend": "This Weekend",
-      "nextWeek": "Next Week"
+      "nextWeek": "Next Week",
+      "untilReply": "Come back early if someone replies",
+      "untilReplyOnHint": "The first reply from someone else brings it back to your inbox, with its notification.",
+      "untilReplyOffHint": "It stays hidden until the chosen time, replies included (no notifications)."
     },
     "followUp": {
       "title": "Remind me if no reply...",
@@ -2129,6 +2132,7 @@
     "star": "Star (s)",
     "unstar": "Unstar (s)",
     "snooze": "Snooze (h)",
+    "unsnooze": "Unsnooze — back to Inbox now",
     "reportSpam": "Report Spam (!)",
     "notSpam": "Not Spam (!)",
     "moveToFolder": "Move to folder (v)",
@@ -2363,6 +2367,7 @@
     "star": "Star",
     "unstar": "Unstar",
     "snooze": "Snooze",
+    "unsnooze": "Unsnooze",
     "pin": "Pin",
     "unpin": "Unpin",
     "mute": "Mute",

@@ -1,0 +1,87 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import type { Thread } from "@/stores/threadStore";
+
+const store = vi.hoisted(() => ({ updateThread: vi.fn(), removeThread: vi.fn() }));
+const route = vi.hoisted(() => ({ label: "inbox" }));
+
+vi.mock("@/stores/threadStore", () => ({
+  useThreadStore: (sel: (s: unknown) => unknown) =>
+    sel({ ...store, selectedMessageId: null }),
+}));
+vi.mock("@/stores/accountStore", () => ({
+  useAccountStore: (sel: (s: unknown) => unknown) => sel({ activeAccountId: "acc", accounts: [] }),
+}));
+vi.mock("@/hooks/useRouteNavigation", () => ({ useActiveLabel: () => route.label }));
+vi.mock("@/services/emailActions", () => ({}));
+vi.mock("@/services/db/threads", () => ({}));
+vi.mock("@/services/ai/reputationEngine", () => ({ logInteraction: vi.fn() }));
+vi.mock("@/services/db/followUpReminders", () => ({
+  getFollowUpForThread: vi.fn(async () => null),
+  insertFollowUpReminder: vi.fn(),
+  cancelFollowUpForThread: vi.fn(),
+}));
+vi.mock("@/services/unsubscribe/unsubscribeLinks", () => ({
+  findThreadUnsubscribeTarget: () => null,
+  describeUnsubscribeResult: vi.fn(),
+}));
+vi.mock("@/services/snooze/snoozeManager", () => ({
+  snoozeThread: vi.fn(),
+  unsnoozeThread: vi.fn(async () => {}),
+  isSnoozedThread: (th: { labelIds: string[] }) => th.labelIds.includes("SNOOZED"),
+}));
+vi.mock("./SnoozeDialog", () => ({ SnoozeDialog: () => null }));
+vi.mock("./FollowUpDialog", () => ({ FollowUpDialog: () => null }));
+
+import { ActionBar } from "./ActionBar";
+import { unsnoozeThread } from "@/services/snooze/snoozeManager";
+
+const thread = (labelIds: string[]): Thread => ({
+  id: "t1",
+  accountId: "acc",
+  subject: "Offer",
+  snippet: null,
+  lastMessageAt: 0,
+  messageCount: 1,
+  unreadCount: 0,
+  isRead: true,
+  isStarred: false,
+  isPinned: false,
+  isMuted: false,
+  hasAttachments: false,
+  labelIds,
+  fromName: null,
+  fromAddress: null,
+});
+
+const UNSNOOZE = "Unsnooze — back to Inbox now";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  route.label = "inbox";
+});
+
+describe("ActionBar — unsnooze", () => {
+  it("is hidden for a thread that is not snoozed", () => {
+    render(<ActionBar thread={thread(["INBOX"])} />);
+    expect(screen.queryByTitle(UNSNOOZE)).not.toBeInTheDocument();
+  });
+
+  it("in the Snoozed folder: unsnoozes and drops the thread from the list", async () => {
+    route.label = "snoozed";
+    render(<ActionBar thread={thread(["SNOOZED"])} />);
+    fireEvent.click(screen.getByTitle(UNSNOOZE));
+    await waitFor(() => expect(store.removeThread).toHaveBeenCalledWith("t1"));
+    expect(unsnoozeThread).toHaveBeenCalledWith("acc", "t1");
+  });
+
+  it("elsewhere: swaps SNOOZED for INBOX on the row", async () => {
+    route.label = "starred";
+    render(<ActionBar thread={thread(["SNOOZED", "STARRED"])} />);
+    fireEvent.click(screen.getByTitle(UNSNOOZE));
+    await waitFor(() =>
+      expect(store.updateThread).toHaveBeenCalledWith("t1", { labelIds: ["STARRED", "INBOX"] }),
+    );
+    expect(store.removeThread).not.toHaveBeenCalled();
+  });
+});

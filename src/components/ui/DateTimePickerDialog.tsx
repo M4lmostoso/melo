@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { t } from "@/i18n";
@@ -20,6 +20,8 @@ interface DateTimePickerDialogProps {
   onSelect: (timestamp: number) => void;
   submitLabel: string;
   zIndex?: string;
+  /** Extra options shown between the presets and the custom date. */
+  children?: ReactNode;
 }
 
 export function DateTimePickerDialog({
@@ -30,6 +32,7 @@ export function DateTimePickerDialog({
   onSelect,
   submitLabel,
   zIndex,
+  children,
 }: DateTimePickerDialogProps) {
   const [customDate, setCustomDate] = useState("");
   const [customTime, setCustomTime] = useState("09:00");
@@ -64,6 +67,10 @@ export function DateTimePickerDialog({
           </button>
         ))}
       </div>
+
+      {children && (
+        <div className="border-t border-border-secondary px-4 py-2.5">{children}</div>
+      )}
 
       <div className="border-t border-border-secondary px-4 py-3 space-y-2">
         <div className="text-xs text-text-tertiary font-medium">

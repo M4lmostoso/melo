@@ -1696,6 +1696,12 @@ export async function imapDeltaSync(accountId: string, daysBack = 365): Promise<
   // Muted threads must not notify — mirrors the Gmail sync path (sync.ts).
   const { getMutedThreadIds } = await import("../db/threads");
   const mutedThreadIds = await getMutedThreadIds(accountId).catch(() => new Set<string>());
+  // Plain snoozes hold against new mail: no notification (the DB trigger keeps
+  // the thread out of INBOX). Until-reply snoozes end on the reply — the check
+  // runs now so the thread reappears with its notification.
+  const { checkSnoozedThreads, getSnoozeHeldThreadIds } = await import("../snooze/snoozeManager");
+  const snoozeHeldThreadIds = await getSnoozeHeldThreadIds(accountId).catch(() => new Set<string>());
+  checkSnoozedThreads().catch((err) => console.error("Snooze check after sync failed:", err));
 
   // Threads skipped because of a pending local op never reach the notify loop —
   // leave a diagnostic trace so a "missing notification" report is explainable.
@@ -1719,6 +1725,10 @@ export async function imapDeltaSync(accountId: string, daysBack = 365): Promise<
     }
     if (mutedThreadIds.has(update.thread_id)) {
       logNotificationSuppressed("muted thread", `thread=${update.thread_id}`);
+      continue;
+    }
+    if (snoozeHeldThreadIds.has(update.thread_id)) {
+      logNotificationSuppressed("snoozed thread", `thread=${update.thread_id}`);
       continue;
     }
     const fromAddr = uq.fromAddress ?? undefined;
@@ -1769,6 +1779,10 @@ export async function imapDeltaSync(accountId: string, daysBack = 365): Promise<
         if (dupThreadId) {
           if (mutedThreadIds.has(dupThreadId)) {
             logNotificationSuppressed("muted thread (cross-folder duplicate)", `thread=${dupThreadId}`);
+            continue;
+          }
+          if (snoozeHeldThreadIds.has(dupThreadId)) {
+            logNotificationSuppressed("snoozed thread (cross-folder duplicate)", `thread=${dupThreadId}`);
             continue;
           }
           dupCategory = await getThreadCategory(accountId, dupThreadId);

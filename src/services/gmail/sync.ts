@@ -9,6 +9,7 @@ import { shouldNotifyForMessage, queueNewEmailNotification, logNotificationSuppr
 import { applyFiltersToMessages } from "../filters/filterEngine";
 import { getSetting } from "../db/settings";
 import { getMutedThreadIds } from "../db/threads";
+import { checkSnoozedThreads, getSnoozeHeldThreadIds } from "../snooze/snoozeManager";
 import { getThreadCategory } from "../db/threadCategories";
 import { getVipSenders } from "../db/notificationVips";
 import { getPendingOpResourceIds } from "../db/pendingOperations";
@@ -437,6 +438,7 @@ export async function deltaSync(
     // Load settings once for the whole sync cycle
     const autoArchiveCategories = await loadAutoArchiveCategories();
     const mutedThreadIds = await getMutedThreadIds(accountId);
+    const snoozeHeldThreadIds = await getSnoozeHeldThreadIds(accountId).catch(() => new Set<string>());
     const smartNotifications = (await getSetting("smart_notifications")) !== "false";
     const notifyCategories = new Set(
       ((await getSetting("notify_categories")) ?? "Primary").split(",").map((s) => s.trim()).filter(Boolean),
@@ -498,6 +500,10 @@ export async function deltaSync(
               logNotificationSuppressed("muted thread", `thread=${threadId}`);
               continue;
             }
+            if (snoozeHeldThreadIds.has(threadId)) {
+              logNotificationSuppressed("snoozed thread", `thread=${threadId}`);
+              continue;
+            }
             const fromAddr = parsed.fromAddress ?? undefined;
             const threadCategory = await getThreadCategory(accountId, threadId);
             if (shouldNotifyForMessage(smartNotifications, notifyCategories, vipSenders, threadCategory, fromAddr)) {
@@ -538,6 +544,10 @@ export async function deltaSync(
       }),
       3,
     );
+
+    // An until-reply snooze ends on the reply just stored: surface the thread now,
+    // with its notification, not up to 60 s later.
+    checkSnoozedThreads().catch((err) => console.error("Snooze check after sync failed:", err));
 
     await updateAccountSyncState(accountId, latestHistoryId);
 
