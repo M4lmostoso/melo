@@ -16,6 +16,7 @@ import { useAccountStore } from "@/stores/accountStore";
 import { useContactsStore } from "@/stores/contactsStore";
 import { parseAddressList, resolveRecipientLabel } from "@/utils/emailUtils";
 import { useUIStore } from "@/stores/uiStore";
+import { AvatarFace } from "@/components/ui/AvatarFace";
 import { ContactChip } from "./ContactChip";
 import { t } from "@/i18n";
 import { describeUnsubscribeResult, findThreadUnsubscribeTarget } from "@/services/unsubscribe/unsubscribeLinks";
@@ -402,9 +403,9 @@ export const MessageItem = memo(forwardRef<HTMLDivElement, MessageItemProps>(fun
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 min-w-0">
-              <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-xs font-medium transition-colors
+              <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 overflow-hidden text-xs font-medium transition-colors
                 ${showUnread ? "bg-accent text-white" : "bg-accent/20 text-accent"}`}>
-                {fromDisplay[0]?.toUpperCase()}
+                <AvatarFace email={message.from_address} initial={fromDisplay[0]?.toUpperCase() ?? "?"} />
               </div>
               <div className="min-w-0">
                 <span className={`text-sm truncate flex items-center gap-1 transition-all

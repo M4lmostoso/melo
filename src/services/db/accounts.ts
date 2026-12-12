@@ -114,6 +114,8 @@ export async function updateAccountMeta(
     sortOrder?: number;
     displayName?: string | null;
     label?: string | null;
+    /** Image URL or data: URL shown for the account; null clears it. */
+    avatarUrl?: string | null;
   },
 ): Promise<void> {
   const db = await getDb();
@@ -139,6 +141,10 @@ export async function updateAccountMeta(
   if ("label" in fields) {
     params.push(fields.label ?? null);
     setClauses.push(`label = $${params.length}`);
+  }
+  if ("avatarUrl" in fields) {
+    params.push(fields.avatarUrl ?? null);
+    setClauses.push(`avatar_url = $${params.length}`);
   }
   if (setClauses.length === 0) return;
 

@@ -374,3 +374,11 @@ export async function getLatestAuthResult(
   );
   return rows[0]?.auth_results ?? null;
 }
+
+/** Contacts that have a stored picture: email → avatar_url. */
+export async function getContactAvatars(): Promise<{ email: string; avatar_url: string }[]> {
+  const db = await getDb();
+  return db.select<{ email: string; avatar_url: string }[]>(
+    "SELECT email, avatar_url FROM contacts WHERE avatar_url IS NOT NULL AND avatar_url != ''",
+  );
+}

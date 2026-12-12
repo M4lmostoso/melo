@@ -286,7 +286,16 @@
     "oauthClientSecretLabel": "Client Secret (opzionale)",
     "oauthClientSecretPlaceholder": "Lascia vuoto per client pubblici",
     "imapServerLabel": "Server IMAP",
-    "smtpServerLabel": "Server SMTP"
+    "smtpServerLabel": "Server SMTP",
+    "avatar": {
+      "label": "Immagine",
+      "choose": "Scegli immagine…",
+      "useGravatar": "Usa Gravatar",
+      "remove": "Rimuovi",
+      "invalid": "Questo file non può essere usato come immagine.",
+      "noGravatar": "Nessuna immagine Gravatar per questo indirizzo.",
+      "gravatarFailed": "Impossibile contattare Gravatar."
+    }
   },
   "calendar": {
     "forwardInvite": "Inoltra",
@@ -1679,7 +1688,9 @@
       "resetToDefaults": "Ripristina predefiniti",
       "undoWindow": "Finestra per annullare le azioni",
       "undoWindowOff": "Disattivata",
-      "undoWindowSeconds": "{count} secondi"
+      "undoWindowSeconds": "{count} secondi",
+      "senderGravatar": "Foto dei mittenti da Gravatar",
+      "senderGravatarDesc": "Mostra le foto Gravatar dei mittenti nell'elenco e nei messaggi. Per cercarle, l'indirizzo di ogni mittente viene inviato a gravatar.com sotto forma di hash: per questo è disattivato di default. Le immagini dei tuoi account si vedono sempre."
     },
     "mailRules": {
       "sections": {

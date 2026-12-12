@@ -9,6 +9,8 @@ import { Check, ChevronUp, ChevronDown, RotateCcw } from "lucide-react";
 import { Section, SettingRow, ToggleRow } from "./shared";
 import { Button } from "@/components/ui/Button";
 import { UndoWindowSetting } from "../UndoWindowSetting";
+import { useContactsStore } from "@/stores/contactsStore";
+import { GRAVATAR_SETTING } from "@/services/contacts/senderAvatars";
 import { t } from "@/i18n";
 import {
   isIdleEnabled,
@@ -147,6 +149,7 @@ export function GeneralTab() {
   const backgroundMode = useUIStore((s) => s.backgroundMode);
   const setBackgroundMode = useUIStore((s) => s.setBackgroundMode);
 
+  const gravatarEnabled = useContactsStore((s) => s.gravatarEnabled);
   const [blockRemoteImages, setBlockRemoteImages] = useState(true);
   const [phishingDetectionEnabled, setPhishingDetectionEnabled] = useState(true);
   const [phishingSensitivity, setPhishingSensitivity] = useState<"low" | "default" | "high">("default");
@@ -396,6 +399,16 @@ export function GeneralTab() {
             const newVal = !blockRemoteImages;
             setBlockRemoteImages(newVal);
             await setSetting("block_remote_images", newVal ? "true" : "false");
+          }}
+        />
+        <ToggleRow
+          label={t("settings.general.senderGravatar")}
+          description={t("settings.general.senderGravatarDesc")}
+          checked={gravatarEnabled}
+          onToggle={async () => {
+            const newVal = !gravatarEnabled;
+            useContactsStore.setState({ gravatarEnabled: newVal });
+            await setSetting(GRAVATAR_SETTING, newVal ? "true" : "false");
           }}
         />
         <ToggleRow

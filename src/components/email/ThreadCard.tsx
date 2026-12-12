@@ -14,6 +14,7 @@ import { UrgencyIndicator } from "./UrgencyIndicator";
 import type { DragData } from "@/components/dnd/DndProvider";
 import { t } from "@/i18n";
 import { useContactsStore } from "@/stores/contactsStore";
+import { AvatarFace } from "@/components/ui/AvatarFace";
 import { useContextMenuStore } from "@/stores/contextMenuStore";
 import { HighlightedText } from "@/components/search/HighlightedText";
 import { highlightTermsFor } from "@/services/search/ftsQuery";
@@ -139,6 +140,20 @@ export const ThreadCard = memo(function ThreadCard({ thread, isSelected, onClick
       t("threadCard.unknown");
   }, [account, isSent, thread.allRecipients, thread.allSenders, thread.fromName, thread.fromAddress, contactsMap]);
 
+  // The address whose picture the avatar shows: the same person senderDisplay
+  // names first (the recipient on a sent thread, the first external sender otherwise).
+  const avatarEmail = useMemo(() => {
+    const accountEmail = account?.email.toLowerCase() ?? "";
+    const firstOther = (raw: string | null | undefined) =>
+      parseAddressList(raw ?? "").find((a) => a.email.toLowerCase() !== accountEmail)?.email ?? null;
+    if (isSent) return firstOther(thread.allRecipients ?? thread.fromAddress);
+    if (thread.allSenders) return parseAddressList(thread.allSenders)[0]?.email ?? null;
+    if (!thread.fromAddress || thread.fromAddress.toLowerCase() === accountEmail) {
+      return firstOther(thread.allRecipients);
+    }
+    return thread.fromAddress;
+  }, [account, isSent, thread.allRecipients, thread.allSenders, thread.fromAddress]);
+
   // Read selectedThreadIds lazily for drag — avoids subscribing all cards to the Set reference
   const dragData: DragData = useMemo(() => ({
     threadIds: hasMultiSelect && isMultiSelected
@@ -210,7 +225,7 @@ export const ThreadCard = memo(function ThreadCard({ thread, isSelected, onClick
           aria-label={t("threadCard.toggleSelection")}
           title={t("threadCard.toggleSelection")}
           onClick={handleAvatarClick}
-          className={`rounded-full flex items-center justify-center shrink-0 font-medium text-white cursor-pointer ${
+          className={`rounded-full flex items-center justify-center shrink-0 overflow-hidden font-medium text-white cursor-pointer ${
             emailDensity === "compact" ? "w-7 h-7 text-xs" : emailDensity === "spacious" ? "w-10 h-10 text-sm" : "w-9 h-9 text-sm"
           } ${
             isMultiSelected ? "bg-accent" : thread.isRead ? "bg-text-tertiary" : "bg-accent"
@@ -222,7 +237,7 @@ export const ThreadCard = memo(function ThreadCard({ thread, isSelected, onClick
             <>
               {/* Hovering the row turns the avatar into a checkmark: the affordance
                   that tells a mouse-only user where to click to start a selection. */}
-              <span className="group-hover:hidden">{initial}</span>
+              <AvatarFace email={avatarEmail} initial={initial} className="group-hover:hidden" />
               <Check
                 size={emailDensity === "compact" ? 14 : 16}
                 className="hidden group-hover:block"

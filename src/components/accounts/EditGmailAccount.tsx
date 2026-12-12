@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { AccountAvatarEditor } from "./AccountAvatarEditor";
 import { Check } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -107,6 +108,8 @@ export function EditGmailAccount({
     <Modal isOpen title={displayName ?? email} onClose={onClose} width="w-96">
       <div className="p-4 space-y-6 max-h-[80vh] overflow-y-auto">
         <div className="text-xs text-text-tertiary -mt-2">{email}</div>
+
+        <AccountAvatarEditor accountId={accountId} email={email} displayName={displayName ?? null} />
 
         {/* Display label */}
         <div>

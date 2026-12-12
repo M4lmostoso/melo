@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { AccountAvatarEditor } from "./AccountAvatarEditor";
 import { invoke } from "@tauri-apps/api/core";
 import { CheckCircle2, XCircle, Loader2, Check, AlertTriangle } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
@@ -269,6 +270,7 @@ export function EditImapAccount({ accountId, onClose, onSaved }: EditImapAccount
             />
             <p className="text-xs text-text-tertiary mt-1">{t("accounts.displayLabelDesc")}</p>
           </div>
+          <AccountAvatarEditor accountId={accountId} email={email} displayName={form.displayName || null} />
           {/* Account color */}
           <div>
             <label className={labelClass}>{t("accounts.accountColor")}</label>

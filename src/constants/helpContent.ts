@@ -1265,6 +1265,8 @@ export const HELP_CATEGORIES: HelpCategory[] = [
           { text: "Mix Gmail and IMAP accounts — they work side by side." },
           { text: "Each account has independent inbox, labels, and sync." },
           { text: "Add or remove accounts in Settings > Accounts." },
+          { text: "Give any account (IMAP too) a picture in Settings > Accounts > edit: it shows in the switcher and next to your own messages." },
+          { text: "Senders' Gravatar pictures are off by default (Settings > General > Privacy): turning them on sends each sender's address hash to gravatar.com." },
           { text: "Re-authorize a Gmail account if the token expires." },
         ],
         relatedSettingsTab: "accounts",

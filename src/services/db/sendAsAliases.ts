@@ -52,6 +52,14 @@ export async function getAliasesForAccount(
   );
 }
 
+/** Every alias address with its account — for "is this one of my addresses". */
+export async function getAllAliasEmails(): Promise<{ account_id: string; email: string }[]> {
+  const db = await getDb();
+  return db.select<{ account_id: string; email: string }[]>(
+    "SELECT account_id, email FROM send_as_aliases WHERE email IS NOT NULL",
+  );
+}
+
 export async function upsertAlias(alias: {
   accountId: string;
   email: string;

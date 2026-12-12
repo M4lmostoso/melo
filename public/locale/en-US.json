@@ -286,7 +286,16 @@
     "oauthClientSecretLabel": "Client Secret (optional)",
     "oauthClientSecretPlaceholder": "Leave blank for public clients",
     "imapServerLabel": "IMAP Server",
-    "smtpServerLabel": "SMTP Server"
+    "smtpServerLabel": "SMTP Server",
+    "avatar": {
+      "label": "Picture",
+      "choose": "Choose image…",
+      "useGravatar": "Use Gravatar",
+      "remove": "Remove",
+      "invalid": "This file cannot be used as a picture.",
+      "noGravatar": "No Gravatar picture for this address.",
+      "gravatarFailed": "Could not reach Gravatar."
+    }
   },
   "calendar": {
     "forwardInvite": "Forward",
@@ -1679,7 +1688,9 @@
       "resetToDefaults": "Reset to defaults",
       "undoWindow": "Undo window for actions",
       "undoWindowOff": "Off",
-      "undoWindowSeconds": "{count} seconds"
+      "undoWindowSeconds": "{count} seconds",
+      "senderGravatar": "Sender pictures from Gravatar",
+      "senderGravatarDesc": "Shows the senders' Gravatar pictures in the list and in messages. Every sender's address is sent to gravatar.com as a hash to look its picture up, so it is off by default. Your own accounts' pictures are always shown."
     },
     "mailRules": {
       "sections": {
