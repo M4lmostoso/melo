@@ -35,6 +35,7 @@ export const SHORTCUTS: ShortcutCategory[] = [
     { id: "action.replyAll", keys: "a", desc: "Reply All" },
     { id: "action.forward", keys: "f", desc: "Forward" },
     { id: "action.archive", keys: "e", desc: "Archive" },
+    { id: "action.undo", keys: "z", desc: "Undo last action" },
     { id: "action.delete", keys: "#", desc: "Delete thread" },
     { id: "action.deleteMessage", keys: "d", desc: "Delete message" },
     { id: "action.spam", keys: "!", desc: "Report Spam / Not Spam" },

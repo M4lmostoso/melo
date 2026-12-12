@@ -18,6 +18,7 @@ import { getBundleRules, getHeldThreadIds, getBundleSummaries, type DbBundleRule
 import { getGmailClient } from "@/services/gmail/tokenManager";
 import { trashThread, permanentDeleteThread, archiveThread, spamThread, emptyTrash, markAllTrashRead, trashAllSpam, markAllSpamRead, isPendingRemoval, type BulkProgress, type BulkProgressCallback } from "@/services/emailActions";
 import { useToastStore } from "@/stores/toastStore";
+import { createUndoBatch, commitUndoBatch, undoMessage } from "@/services/undo/undoActions";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { useLabelStore } from "@/stores/labelStore";
 import { useSmartFolderStore } from "@/stores/smartFolderStore";
@@ -225,6 +226,7 @@ export function EmailList({ width, listRef }: { width?: number; listRef?: React.
     const isTrashView = activeLabel === "trash";
     const ids = [...selectedThreadIds];
     clearMultiSelect();
+    const undo = createUndoBatch();
     await Promise.all(ids.map(async (id) => {
       const accountId = threadMap.get(id)?.accountId ?? activeAccountId;
       if (!accountId) return;
@@ -232,20 +234,23 @@ export function EmailList({ width, listRef }: { width?: number; listRef?: React.
         await permanentDeleteThread(accountId, id, []);
         await deleteThreadFromDb(accountId, id);
       } else {
-        await trashThread(accountId, id, []);
+        await trashThread(accountId, id, [], { undo });
       }
     }));
+    commitUndoBatch(undo, undoMessage("trash", undo.entries.length));
   };
 
   const handleBulkArchive = async () => {
     if (multiSelectCount === 0) return;
     const ids = [...selectedThreadIds];
     clearMultiSelect();
+    const undo = createUndoBatch();
     await Promise.all(ids.map(async (id) => {
       const accountId = threadMap.get(id)?.accountId ?? activeAccountId;
       if (!accountId) return;
-      await archiveThread(accountId, id, []);
+      await archiveThread(accountId, id, [], { undo });
     }));
+    commitUndoBatch(undo, undoMessage("archive", undo.entries.length));
   };
 
   const handleBulkSpam = async () => {
@@ -253,11 +258,13 @@ export function EmailList({ width, listRef }: { width?: number; listRef?: React.
     const ids = [...selectedThreadIds];
     const isSpamView = activeLabel === "spam";
     clearMultiSelect();
+    const undo = createUndoBatch();
     await Promise.all(ids.map(async (id) => {
       const accountId = threadMap.get(id)?.accountId ?? activeAccountId;
       if (!accountId) return;
-      await spamThread(accountId, id, [], !isSpamView);
+      await spamThread(accountId, id, [], !isSpamView, { undo });
     }));
+    commitUndoBatch(undo, undoMessage(isSpamView ? "notSpam" : "spam", undo.entries.length));
   };
 
   // Scope for the Trash/Spam toolbar: the active account in single-account view,

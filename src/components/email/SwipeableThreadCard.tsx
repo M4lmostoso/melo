@@ -10,6 +10,7 @@ import {
   trashLatestMessage,
   deleteDraftThread,
 } from "@/services/emailActions";
+import { createUndoBatch, commitUndoBatch, undoMessage } from "@/services/undo/undoActions";
 import { useThreadStore } from "@/stores/threadStore";
 import { scrollTracker } from "@/utils/scrollTracker";
 
@@ -111,7 +112,9 @@ export function SwipeableThreadCard(props: SwipeableThreadCardProps) {
           await trashLatestMessage(accountId, thread.id, isTrashViewRef.current);
         }
       } else {
-        await archiveThread(accountId, thread.id, []);
+        const undo = createUndoBatch();
+        await archiveThread(accountId, thread.id, [], { undo });
+        commitUndoBatch(undo, undoMessage("archive", 1));
       }
     },
     [activeAccountId, thread.accountId, thread.id],

@@ -1446,7 +1446,8 @@
             "edit": "Edit Scheduled Email",
             "reschedule": "Reschedule Email",
             "cancel": "Cancel Scheduled Email"
-          }
+          },
+          "undo": "Undo last action"
         },
         "app": {
           "commandPalette": "Command palette",
@@ -1675,7 +1676,10 @@
       "cache500mb": "500 MB",
       "cache1gb": "1 GB",
       "cache2gb": "2 GB",
-      "resetToDefaults": "Reset to defaults"
+      "resetToDefaults": "Reset to defaults",
+      "undoWindow": "Undo window for actions",
+      "undoWindowOff": "Off",
+      "undoWindowSeconds": "{count} seconds"
     },
     "mailRules": {
       "sections": {
@@ -2619,5 +2623,30 @@
     "failed": "Could not block {address}",
     "noSender": "No sender to block in this conversation",
     "unblocked": "{address} unblocked"
+  },
+  "undo": {
+    "action": "Undo",
+    "done": "Action undone",
+    "tooLate": "Too late to undo: the action had already reached the server.",
+    "messages": {
+      "archive": "Archived",
+      "archiveMany": "{count} conversations archived",
+      "trash": "Moved to Trash",
+      "trashMany": "{count} conversations moved to Trash",
+      "spam": "Reported as spam",
+      "spamMany": "{count} conversations reported as spam",
+      "notSpam": "Moved out of Spam",
+      "notSpamMany": "{count} conversations moved out of Spam",
+      "move": "Moved to {target}",
+      "moveMany": "{count} conversations moved to {target}",
+      "label": "Label \"{target}\" applied",
+      "labelMany": "Label \"{target}\" applied to {count} conversations",
+      "unlabel": "Label \"{target}\" removed",
+      "unlabelMany": "Label \"{target}\" removed from {count} conversations",
+      "read": "Marked as read",
+      "readMany": "{count} conversations marked as read",
+      "unread": "Marked as unread",
+      "unreadMany": "{count} conversations marked as unread"
+    }
   }
 }

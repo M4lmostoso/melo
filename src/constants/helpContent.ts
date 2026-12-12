@@ -630,6 +630,20 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         ],
       },
       {
+        id: "undo-actions",
+        icon: Undo2,
+        title: "Undo actions",
+        summary: "Take back an archive, trash, move or label in a few seconds.",
+        description:
+          "Archive, trash, spam, move to folder, labels and mark read/unread show a toast with an \"Undo\" button. The change appears at once, but nothing is sent to the server until the toast closes: Undo simply cancels it and puts the conversations back as they were. Bulk actions give one toast for all the selected conversations. Permanent delete and send are not covered (send has its own undo).",
+        tips: [
+          { text: "Undo the last action", shortcut: "z" },
+          { text: "Set the window (off, 5, 10 or 20 seconds) in Settings > General > Mail sync." },
+          { text: "Quitting the app during the window still performs the action." },
+        ],
+        relatedSettingsTab: "general",
+      },
+      {
         id: "move-to-folder",
         icon: FolderInput,
         title: "Move to folder",

@@ -45,6 +45,23 @@ export async function enqueueUndoSend(
   params: Record<string, unknown>,
   undoDelaySeconds: number,
 ): Promise<string> {
+  return enqueueUndoable(accountId, "sendMessage", resourceId, params, undoDelaySeconds);
+}
+
+/**
+ * Hold any operation in status 'undo' for its undo window. Same lifecycle as an
+ * undo-send: the window that queued it claims it when the timer fires
+ * (claimUndoOperation), Undo deletes it (cancelUndoOperation), and if that
+ * window dies the queue processor promotes it after deadline + grace. The server
+ * never sees an action the user took back — no inverse operation, no new UIDs.
+ */
+export async function enqueueUndoable(
+  accountId: string,
+  operationType: string,
+  resourceId: string,
+  params: Record<string, unknown>,
+  undoDelaySeconds: number,
+): Promise<string> {
   const db = await getDb();
   const id = crypto.randomUUID();
   // +15s grace so the live composer timer (which fires at undoDelaySeconds) always
@@ -53,7 +70,7 @@ export async function enqueueUndoSend(
   await db.execute(
     `INSERT INTO pending_operations (id, account_id, operation_type, resource_id, params, status, next_retry_at)
      VALUES ($1, $2, $3, $4, $5, 'undo', $6)`,
-    [id, accountId, "sendMessage", resourceId, JSON.stringify(params), promoteAt],
+    [id, accountId, operationType, resourceId, JSON.stringify(params), promoteAt],
   );
   return id;
 }
@@ -114,6 +131,30 @@ export async function claimUndoOperation(id: string): Promise<boolean> {
     [id],
   );
   return result.rowsAffected > 0;
+}
+
+/**
+ * Hand an undo row to the queue processor now (status 'pending'), e.g. when its
+ * window expires while offline. CAS on 'undo' like the claim: false when someone
+ * else already took it.
+ */
+export async function releaseUndoOperation(id: string): Promise<boolean> {
+  const db = await getDb();
+  const result = await db.execute(
+    `UPDATE pending_operations SET status = 'pending', next_retry_at = NULL
+     WHERE id = $1 AND status = 'undo'`,
+    [id],
+  );
+  return result.rowsAffected > 0;
+}
+
+export async function getOperation(id: string): Promise<PendingOperation | null> {
+  const db = await getDb();
+  const rows = await db.select<PendingOperation[]>(
+    `SELECT * FROM pending_operations WHERE id = $1`,
+    [id],
+  );
+  return rows[0] ?? null;
 }
 
 /**
@@ -241,7 +282,7 @@ export async function getPendingOpsForResource(
   const db = await getDb();
   return db.select<PendingOperation[]>(
     `SELECT * FROM pending_operations
-     WHERE account_id = $1 AND resource_id = $2 AND status = 'pending'
+     WHERE account_id = $1 AND resource_id = $2 AND status IN ('pending', 'undo')
      ORDER BY created_at ASC`,
     [accountId, resourceId],
   );
@@ -249,6 +290,9 @@ export async function getPendingOpsForResource(
 
 /**
  * Return the set of resource_ids that have at least one pending operation.
+ * Rows still inside their undo window ('undo') count too: the local DB already
+ * shows the action while the server does not, so a sync reading the server
+ * state in that window would put an archived thread back in the Inbox.
  * One DB query instead of N per-thread queries — used during threading to skip
  * threads with local changes that should not be overwritten by sync.
  */
@@ -256,7 +300,7 @@ export async function getPendingOpResourceIds(accountId: string): Promise<Set<st
   const db = await getDb();
   const rows = await db.select<{ resource_id: string }[]>(
     `SELECT DISTINCT resource_id FROM pending_operations
-     WHERE account_id = $1 AND status = 'pending'`,
+     WHERE account_id = $1 AND status IN ('pending', 'undo')`,
     [accountId],
   );
   return new Set(rows.map((r) => r.resource_id));

@@ -9,6 +9,7 @@ import { navigateToLabel, navigateToThread, navigateBack, getActiveLabel, getSel
 import { archiveThread, trashThread, permanentDeleteThread, starThread, spamThread, markThreadRead, deleteDraftThread, deleteSingleMessage } from "@/services/emailActions";
 import { deleteThread as deleteThreadFromDb, pinThread as pinThreadDb, unpinThread as unpinThreadDb, muteThread as muteThreadDb, unmuteThread as unmuteThreadDb } from "@/services/db/threads";
 import { logInteraction } from "@/services/ai/reputationEngine";
+import { createUndoBatch, commitUndoBatch, undoMessage, undoLast } from "@/services/undo/undoActions";
 import { getMessagesForThread } from "@/services/db/messages";
 import { describeUnsubscribeResult, findThreadUnsubscribeTarget } from "@/services/unsubscribe/unsubscribeLinks";
 import { useToastStore } from "@/stores/toastStore";
@@ -416,14 +417,20 @@ case "action.reply": {
       break;
     case "action.archive": {
       const multiIds = useThreadStore.getState().selectedThreadIds;
+      const undo = createUndoBatch();
       if (multiIds.size > 0 && activeAccountId) {
         const ids = [...multiIds];
         for (const id of ids) {
-          await archiveThread(activeAccountId, id, []);
+          await archiveThread(activeAccountId, id, [], { undo });
         }
       } else if (selectedId && activeAccountId) {
-        await archiveThread(activeAccountId, selectedId, []);
+        await archiveThread(activeAccountId, selectedId, [], { undo });
       }
+      commitUndoBatch(undo, undoMessage("archive", undo.entries.length));
+      break;
+    }
+    case "action.undo": {
+      await undoLast();
       break;
     }
     case "action.delete": {
@@ -432,6 +439,7 @@ case "action.reply": {
       const isDraftsView = deleteLabelCtx === "drafts";
       const multiDeleteIds = useThreadStore.getState().selectedThreadIds;
       const allThreads = useThreadStore.getState().threads;
+      const undo = createUndoBatch();
       if (multiDeleteIds.size > 0) {
         const ids = [...multiDeleteIds];
         for (const id of ids) {
@@ -445,7 +453,7 @@ case "action.reply": {
             useThreadStore.getState().removeThread(id);
             await deleteDraftThread(resolvedId, id);
           } else {
-            await trashThread(resolvedId, id, []);
+            await trashThread(resolvedId, id, [], { undo });
           }
         }
       } else if (selectedId) {
@@ -459,10 +467,11 @@ case "action.reply": {
             useThreadStore.getState().removeThread(selectedId);
             await deleteDraftThread(resolvedId, selectedId);
           } else {
-            await trashThread(resolvedId, selectedId, []);
+            await trashThread(resolvedId, selectedId, [], { undo });
           }
         }
       }
+      commitUndoBatch(undo, undoMessage("trash", undo.entries.length));
       break;
     }
     case "action.deleteMessage": {
@@ -507,28 +516,32 @@ case "action.reply": {
     case "action.markUnread": {
       const read = actionId === "action.markRead";
       const multiMarkIds = useThreadStore.getState().selectedThreadIds;
+      const undo = createUndoBatch();
       if (multiMarkIds.size > 0 && activeAccountId) {
         const ids = [...multiMarkIds];
         for (const id of ids) {
-          await markThreadRead(activeAccountId, id, [], read);
+          await markThreadRead(activeAccountId, id, [], read, { undo });
         }
         useThreadStore.getState().clearMultiSelect();
       } else if (selectedId && activeAccountId) {
-        await markThreadRead(activeAccountId, selectedId, [], read);
+        await markThreadRead(activeAccountId, selectedId, [], read, { undo });
       }
+      commitUndoBatch(undo, undoMessage(read ? "read" : "unread", undo.entries.length));
       break;
     }
     case "action.spam": {
       const isSpamView = getActiveLabel() === "spam";
       const multiSpamIds = useThreadStore.getState().selectedThreadIds;
+      const undo = createUndoBatch();
       if (multiSpamIds.size > 0 && activeAccountId) {
         const ids = [...multiSpamIds];
         for (const id of ids) {
-          await spamThread(activeAccountId, id, [], !isSpamView);
+          await spamThread(activeAccountId, id, [], !isSpamView, { undo });
         }
       } else if (selectedId && activeAccountId) {
-        await spamThread(activeAccountId, selectedId, [], !isSpamView);
+        await spamThread(activeAccountId, selectedId, [], !isSpamView, { undo });
       }
+      commitUndoBatch(undo, undoMessage(isSpamView ? "notSpam" : "spam", undo.entries.length));
       break;
     }
     case "action.pin": {

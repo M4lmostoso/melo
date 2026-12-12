@@ -6,6 +6,7 @@ import { useActiveLabel } from "@/hooks/useRouteNavigation";
 import { archiveThread, trashThread, permanentDeleteThread, markThreadRead, starThread, spamThread, deleteDraftThread, deleteSingleMessage } from "@/services/emailActions";
 import { deleteThread as deleteThreadFromDb, pinThread as pinThreadDb, unpinThread as unpinThreadDb, muteThread as muteThreadDb, unmuteThread as unmuteThreadDb } from "@/services/db/threads";
 import { logInteraction } from "@/services/ai/reputationEngine";
+import { createUndoBatch, commitUndoBatch, undoMessage } from "@/services/undo/undoActions";
 import { snoozeThread, unsnoozeThread, isSnoozedThread, type SnoozeOptions } from "@/services/snooze/snoozeManager";
 import { SnoozeDialog } from "./SnoozeDialog";
 import { FollowUpDialog } from "./FollowUpDialog";
@@ -65,7 +66,10 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
 
   const handleToggleRead = async () => {
     if (!accountId) return;
-    await markThreadRead(accountId, thread.id, messages?.map(m => m.id) || [], !thread.isRead);
+    const undo = createUndoBatch();
+    const read = !thread.isRead;
+    await markThreadRead(accountId, thread.id, messages?.map(m => m.id) || [], read, { undo });
+    commitUndoBatch(undo, undoMessage(read ? "read" : "unread", 1));
   };
 
   const handleToggleStar = async () => {
@@ -75,7 +79,9 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
 
   const handleArchive = async () => {
     if (!accountId) return;
-    await archiveThread(accountId, thread.id, messages?.map(m => m.id) || []);
+    const undo = createUndoBatch();
+    await archiveThread(accountId, thread.id, messages?.map(m => m.id) || [], { undo });
+    commitUndoBatch(undo, undoMessage("archive", 1));
   };
 
   const handleDelete = async () => {
@@ -90,7 +96,9 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
       removeThread(thread.id);
       await deleteDraftThread(accountId, thread.id);
     } else {
-      await trashThread(accountId, thread.id, msgIds);
+      const undo = createUndoBatch();
+      await trashThread(accountId, thread.id, msgIds, { undo });
+      commitUndoBatch(undo, undoMessage("trash", 1));
     }
   };
 
@@ -133,7 +141,9 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
 
   const handleSpam = async () => {
     if (!accountId) return;
-    await spamThread(accountId, thread.id, messages?.map(m => m.id) || [], !isSpamView);
+    const undo = createUndoBatch();
+    await spamThread(accountId, thread.id, messages?.map(m => m.id) || [], !isSpamView, { undo });
+    commitUndoBatch(undo, undoMessage(isSpamView ? "notSpam" : "spam", 1));
   };
 
   // What the thread can be unsubscribed through: a List-Unsubscribe header,

@@ -14,6 +14,9 @@ vi.mock("../db/pendingOperations", () => ({
   getPendingOpsCount: vi.fn(() => Promise.resolve(0)),
   compactQueue: vi.fn(() => Promise.resolve(0)),
   promoteExpiredUndoOperations: vi.fn(() => Promise.resolve(0)),
+  claimUndoOperation: vi.fn(() => Promise.resolve(true)),
+  releaseUndoOperation: vi.fn(() => Promise.resolve(true)),
+  getOperation: vi.fn(() => Promise.resolve(null)),
 }));
 
 vi.mock("../emailActions", () => ({
@@ -49,10 +52,18 @@ import {
   incrementRetry,
   compactQueue,
   promoteExpiredUndoOperations,
+  claimUndoOperation,
+  releaseUndoOperation,
+  getOperation,
 } from "../db/pendingOperations";
 import { executeQueuedAction } from "../emailActions";
 import { classifyError } from "@/utils/networkErrors";
-import { startQueueProcessor, stopQueueProcessor, triggerQueueFlush } from "./queueProcessor";
+import {
+  startQueueProcessor,
+  stopQueueProcessor,
+  triggerQueueFlush,
+  runExpiredUndoOperation,
+} from "./queueProcessor";
 import { createMockUIStoreState } from "@/test/mocks";
 
 const mockSetPendingOpsCount = vi.fn();
@@ -187,5 +198,46 @@ describe("queueProcessor", () => {
   it("start and stop work without errors", () => {
     startQueueProcessor();
     stopQueueProcessor();
+  });
+
+  describe("runExpiredUndoOperation", () => {
+    const op = {
+      id: "u1", account_id: "acc", operation_type: "archive", resource_id: "t1",
+      params: JSON.stringify({ threadId: "t1", messageIds: [] }), status: "executing",
+      retry_count: 0, max_retries: 10, next_retry_at: null, created_at: 0, error_message: null,
+    };
+
+    it("claims the row, runs it and deletes it", async () => {
+      vi.mocked(getOperation).mockResolvedValueOnce(op);
+      expect(await runExpiredUndoOperation("u1")).toBe(true);
+      expect(claimUndoOperation).toHaveBeenCalledWith("u1");
+      expect(executeQueuedAction).toHaveBeenCalledWith("acc", "archive", { threadId: "t1", messageIds: [] });
+      expect(deleteOperation).toHaveBeenCalledWith("u1");
+    });
+
+    it("does nothing when someone else already took the row", async () => {
+      vi.mocked(claimUndoOperation).mockResolvedValueOnce(false);
+      expect(await runExpiredUndoOperation("u1")).toBe(false);
+      expect(executeQueuedAction).not.toHaveBeenCalled();
+    });
+
+    it("offline: hands the row to the queue instead of running it", async () => {
+      vi.mocked(useUIStore.getState).mockReturnValue(createMockUIStoreState({
+        isOnline: false,
+        setPendingOpsCount: mockSetPendingOpsCount,
+      }) as never);
+      expect(await runExpiredUndoOperation("u1")).toBe(false);
+      expect(releaseUndoOperation).toHaveBeenCalledWith("u1");
+      expect(claimUndoOperation).not.toHaveBeenCalled();
+      expect(executeQueuedAction).not.toHaveBeenCalled();
+    });
+
+    it("a failure settles the row like any queued op", async () => {
+      vi.mocked(getOperation).mockResolvedValueOnce(op);
+      vi.mocked(executeQueuedAction).mockRejectedValueOnce(new Error("boom"));
+      expect(await runExpiredUndoOperation("u1")).toBe(false);
+      expect(updateOperationStatus).toHaveBeenCalledWith("u1", "failed", "error");
+      expect(deleteOperation).not.toHaveBeenCalled();
+    });
   });
 });

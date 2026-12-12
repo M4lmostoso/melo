@@ -1446,7 +1446,8 @@
             "edit": "Modifica email programmata",
             "reschedule": "Riprogramma email",
             "cancel": "Annulla email programmata"
-          }
+          },
+          "undo": "Annulla l'ultima azione"
         },
         "app": {
           "commandPalette": "Riquadro comandi",
@@ -1675,7 +1676,10 @@
       "cache500mb": "500 MB",
       "cache1gb": "1 GB",
       "cache2gb": "2 GB",
-      "resetToDefaults": "Ripristina predefiniti"
+      "resetToDefaults": "Ripristina predefiniti",
+      "undoWindow": "Finestra per annullare le azioni",
+      "undoWindowOff": "Disattivata",
+      "undoWindowSeconds": "{count} secondi"
     },
     "mailRules": {
       "sections": {
@@ -2619,5 +2623,30 @@
     "failed": "Impossibile bloccare {address}",
     "noSender": "Nessun mittente da bloccare in questa conversazione",
     "unblocked": "{address} sbloccato"
+  },
+  "undo": {
+    "action": "Annulla",
+    "done": "Azione annullata",
+    "tooLate": "Troppo tardi per annullare: l'azione era già arrivata al server.",
+    "messages": {
+      "archive": "Archiviato",
+      "archiveMany": "{count} conversazioni archiviate",
+      "trash": "Spostato nel cestino",
+      "trashMany": "{count} conversazioni spostate nel cestino",
+      "spam": "Segnalato come spam",
+      "spamMany": "{count} conversazioni segnalate come spam",
+      "notSpam": "Tolto dallo spam",
+      "notSpamMany": "{count} conversazioni tolte dallo spam",
+      "move": "Spostato in {target}",
+      "moveMany": "{count} conversazioni spostate in {target}",
+      "label": "Etichetta \"{target}\" applicata",
+      "labelMany": "Etichetta \"{target}\" applicata a {count} conversazioni",
+      "unlabel": "Etichetta \"{target}\" rimossa",
+      "unlabelMany": "Etichetta \"{target}\" rimossa da {count} conversazioni",
+      "read": "Segnato come letto",
+      "readMany": "{count} conversazioni segnate come lette",
+      "unread": "Segnato come non letto",
+      "unreadMany": "{count} conversazioni segnate come non lette"
+    }
   }
 }

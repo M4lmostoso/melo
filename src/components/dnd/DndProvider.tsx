@@ -28,6 +28,8 @@ import { useThreadStore } from "@/stores/threadStore";
 import { useAccountStore } from "@/stores/accountStore";
 import { addThreadLabel, removeThreadLabel } from "@/services/emailActions";
 import { recordRecentMoveTarget } from "@/services/recentMoveTargets";
+import { useLabelStore } from "@/stores/labelStore";
+import { createUndoBatch, commitUndoBatch, undoMessage } from "@/services/undo/undoActions";
 import { crossAccountMoveThreads } from "@/services/crossAccountMove";
 import { useTransferStore } from "@/stores/transferStore";
 import { useToastStore } from "@/stores/toastStore";
@@ -172,15 +174,25 @@ export function DndProvider({ children }: DndProviderProps) {
     if (!change) return;
 
     try {
+      const undo = createUndoBatch();
       for (const threadId of dragData.threadIds) {
         for (const labelId of change.addLabelIds) {
-          await addThreadLabel(sourceAccountId, threadId, labelId);
+          await addThreadLabel(sourceAccountId, threadId, labelId, { undo });
         }
         for (const labelId of change.removeLabelIds) {
-          await removeThreadLabel(sourceAccountId, threadId, labelId);
+          await removeThreadLabel(sourceAccountId, threadId, labelId, { undo });
         }
       }
       removeThreads(dragData.threadIds);
+      const n = dragData.threadIds.length;
+      if (targetLabel === "TRASH") commitUndoBatch(undo, undoMessage("trash", n));
+      else if (targetLabel === "SPAM") commitUndoBatch(undo, undoMessage("spam", n));
+      else {
+        const name =
+          useLabelStore.getState().labels.find((l) => l.id === targetLabel)?.name ??
+          (targetLabel === "INBOX" ? t("sidebar.nav.inbox") : targetLabel);
+        commitUndoBatch(undo, undoMessage("move", n, name));
+      }
       // System targets (TRASH, INBOX…) are filtered out by the recorder.
       for (const labelId of change.addLabelIds) {
         void recordRecentMoveTarget(sourceAccountId, labelId);

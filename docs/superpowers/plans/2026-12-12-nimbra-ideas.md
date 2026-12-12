@@ -62,22 +62,22 @@ Non con una regola filtro: i filtri girano solo nel sync Gmail (dopo le notifich
 
 Infrastruttura già presente (dall'annulla invio): `status='undo'` in `pending_operations`, `cancelUndoOperation`, `claimUndoOperation`, `promoteExpiredUndoOperations`.
 
-- [ ] **Coda:** generalizzare `enqueueUndoSend` in `enqueueUndoable(accountId, type, resourceId, params, delaySec)`.
-- [ ] **Sync — punto critico:** `getPendingOpResourceIds` (e `getPendingOpsForResource`) oggi guardano solo `status='pending'`. Vanno estesi a `'undo'`, altrimenti un delta sync nella finestra di annulla legge lo stato del server e rimette il thread in Inbox.
-- [ ] **`executeEmailAction`:** opzione `{ undoable: true }`. Esegue aggiornamento ottimistico e DB locale come oggi, ma invece di chiamare il provider:
+- [x] **Coda:** generalizzare `enqueueUndoSend` in `enqueueUndoable(accountId, type, resourceId, params, delaySec)`.
+- [x] **Sync — punto critico:** `getPendingOpResourceIds` (e `getPendingOpsForResource`) oggi guardano solo `status='pending'`. Vanno estesi a `'undo'`, altrimenti un delta sync nella finestra di annulla legge lo stato del server e rimette il thread in Inbox.
+- [x] **`executeEmailAction`:** opzione `{ undoable: true }`. Esegue aggiornamento ottimistico e DB locale come oggi, ma invece di chiamare il provider:
   - fa uno snapshot dello stato locale (etichette del thread + `is_read`/`is_starred`/`is_trashed` dei messaggi);
   - accoda in `undo`.
-- [ ] **Esecuzione:** nella finestra principale un timer claima la riga (CAS) alla scadenza e la esegue; se la finestra muore, la promuove il processore della coda (stesso schema dell'annulla invio).
-- [ ] **Annulla:** `cancelUndoOperation` → ripristino dello snapshot nel DB locale + `revertOptimisticUpdate` + `melo-sync-done`. Se il CAS fallisce (già partita): toast "troppo tardi per annullare", mai finto successo.
-- [ ] **Azioni coperte:** archivia, cestina, sposta, aggiungi/rimuovi etichetta, spam, segna letto/non letto. **Escluse:** eliminazione definitiva (resta la conferma), invio (ha già il suo meccanismo), spostamento tra account (`crossAccountMove`).
-- [ ] **UI:**
+- [x] **Esecuzione:** nella finestra principale un timer claima la riga (CAS) alla scadenza e la esegue; se la finestra muore, la promuove il processore della coda (stesso schema dell'annulla invio).
+- [x] **Annulla:** `cancelUndoOperation` → ripristino dello snapshot nel DB locale + `revertOptimisticUpdate` + `melo-sync-done`. Se il CAS fallisce (già partita): toast "troppo tardi per annullare", mai finto successo.
+- [x] **Azioni coperte:** archivia, cestina, sposta, aggiungi/rimuovi etichetta, spam, segna letto/non letto. **Escluse:** eliminazione definitiva (resta la conferma), invio (ha già il suo meccanismo), spostamento tra account (`crossAccountMove`).
+- [x] **UI:**
   - `toastStore` acquista un'`action?: { label, run }` e una durata;
   - toast "Archiviato · Annulla" / "Spostato in Clienti/Acme · Annulla";
   - tasto `Z` = annulla l'ultima azione ancora annullabile;
   - azioni in blocco → un solo toast "12 thread archiviati · Annulla".
-- [ ] **Impostazione:** durata della finestra (0 = disattivato, default 5 s).
-- [ ] **Offline:** la riga resta comunque in coda. Se scade mentre si è offline diventa `pending` e parte alla riconnessione: nessun caso speciale.
-- [ ] **Test:**
+- [x] **Impostazione:** durata della finestra (0 = disattivato, default 5 s).
+- [x] **Offline:** la riga resta comunque in coda. Se scade mentre si è offline diventa `pending` e parte alla riconnessione: nessun caso speciale.
+- [x] **Test:**
   - annulla prima della scadenza → nessuna chiamata al provider e stato locale identico a prima;
   - annulla dopo il claim → niente rollback, solo il toast;
   - sync durante la finestra → il thread non torna in Inbox;

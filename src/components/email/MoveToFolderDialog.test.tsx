@@ -47,6 +47,12 @@ vi.mock("@/services/emailActions", () => ({
 }));
 
 const recent = vi.hoisted(() => ({ ids: [] as string[] }));
+vi.mock("@/services/undo/undoActions", () => ({
+  createUndoBatch: vi.fn(() => ({ entries: [], delaySeconds: null })),
+  commitUndoBatch: vi.fn(),
+  undoMessage: vi.fn(() => ""),
+}));
+const UNDO = { undo: expect.anything() };
 vi.mock("@/services/recentMoveTargets", () => ({
   SHOWN_MAX: 3,
   getRecentMoveTargets: vi.fn(async () => recent.ids),
@@ -125,7 +131,7 @@ describe("MoveToFolderDialog", () => {
     fireEvent.click(screen.getByText("Archive"));
 
     expect(defaultProps.onClose).toHaveBeenCalled();
-    expect(archiveThread).toHaveBeenCalledWith("acc-1", "thread-1", []);
+    expect(archiveThread).toHaveBeenCalledWith("acc-1", "thread-1", [], UNDO);
   });
 
   it("calls trashThread when Trash is selected", async () => {
@@ -134,7 +140,7 @@ describe("MoveToFolderDialog", () => {
     fireEvent.click(screen.getByText("Trash"));
 
     expect(defaultProps.onClose).toHaveBeenCalled();
-    expect(trashThread).toHaveBeenCalledWith("acc-1", "thread-1", []);
+    expect(trashThread).toHaveBeenCalledWith("acc-1", "thread-1", [], UNDO);
   });
 
   it("calls spamThread when Spam is selected", async () => {
@@ -143,7 +149,7 @@ describe("MoveToFolderDialog", () => {
     fireEvent.click(screen.getByText("Spam"));
 
     expect(defaultProps.onClose).toHaveBeenCalled();
-    expect(spamThread).toHaveBeenCalledWith("acc-1", "thread-1", [], true);
+    expect(spamThread).toHaveBeenCalledWith("acc-1", "thread-1", [], true, UNDO);
   });
 
   it("calls addThreadLabel + removeThreadLabel for Gmail label selection", async () => {
@@ -152,10 +158,10 @@ describe("MoveToFolderDialog", () => {
     fireEvent.click(screen.getByText("Work"));
 
     expect(defaultProps.onClose).toHaveBeenCalled();
-    expect(addThreadLabel).toHaveBeenCalledWith("acc-1", "thread-1", "label-1");
+    expect(addThreadLabel).toHaveBeenCalledWith("acc-1", "thread-1", "label-1", UNDO);
     // removeThreadLabel is called after addThreadLabel resolves — wait for microtasks
     await vi.waitFor(() => {
-      expect(removeThreadLabel).toHaveBeenCalledWith("acc-1", "thread-1", "INBOX");
+      expect(removeThreadLabel).toHaveBeenCalledWith("acc-1", "thread-1", "INBOX", UNDO);
     });
   });
 
@@ -168,7 +174,7 @@ describe("MoveToFolderDialog", () => {
 
     fireEvent.click(screen.getByText("Work"));
 
-    expect(addThreadLabel).toHaveBeenCalledWith("acc-1", "thread-1", "label-1");
+    expect(addThreadLabel).toHaveBeenCalledWith("acc-1", "thread-1", "label-1", UNDO);
     expect(moveThread).not.toHaveBeenCalled();
   });
 
@@ -178,7 +184,7 @@ describe("MoveToFolderDialog", () => {
     fireEvent.click(screen.getByText("Inbox"));
 
     expect(defaultProps.onClose).toHaveBeenCalled();
-    expect(addThreadLabel).toHaveBeenCalledWith("acc-1", "thread-1", "INBOX");
+    expect(addThreadLabel).toHaveBeenCalledWith("acc-1", "thread-1", "INBOX", UNDO);
   });
 
   it("closes on Escape key", () => {
@@ -200,7 +206,7 @@ describe("MoveToFolderDialog", () => {
     fireEvent.keyDown(input, { key: "Enter" });
 
     expect(defaultProps.onClose).toHaveBeenCalled();
-    expect(archiveThread).toHaveBeenCalledWith("acc-1", "thread-1", []);
+    expect(archiveThread).toHaveBeenCalledWith("acc-1", "thread-1", [], UNDO);
   });
 
   it("handles multiple threadIds", async () => {
@@ -211,8 +217,8 @@ describe("MoveToFolderDialog", () => {
     await vi.waitFor(() => {
       expect(archiveThread).toHaveBeenCalledTimes(2);
     });
-    expect(archiveThread).toHaveBeenCalledWith("acc-1", "thread-1", []);
-    expect(archiveThread).toHaveBeenCalledWith("acc-1", "thread-2", []);
+    expect(archiveThread).toHaveBeenCalledWith("acc-1", "thread-1", [], UNDO);
+    expect(archiveThread).toHaveBeenCalledWith("acc-1", "thread-2", [], UNDO);
   });
 
   it("closes when clicking the backdrop", () => {
@@ -253,7 +259,7 @@ describe("MoveToFolderDialog", () => {
       await screen.findByText("Recent");
       fireEvent.keyDown(screen.getByPlaceholderText("Move to..."), { key: "2" });
       await vi.waitFor(() => {
-        expect(addThreadLabel).toHaveBeenCalledWith("acc-1", "thread-1", "label-1");
+        expect(addThreadLabel).toHaveBeenCalledWith("acc-1", "thread-1", "label-1", UNDO);
       });
       expect(defaultProps.onClose).toHaveBeenCalled();
     });

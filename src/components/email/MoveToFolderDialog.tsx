@@ -12,6 +12,7 @@ import {
   removeThreadLabel,
   moveThread,
 } from "@/services/emailActions";
+import { createUndoBatch, commitUndoBatch, undoMessage } from "@/services/undo/undoActions";
 import {
   getRecentMoveTargets,
   recordRecentMoveTarget,
@@ -130,19 +131,20 @@ export function MoveToFolderDialog({
       onClose();
       if (dest.type === "label") void recordRecentMoveTarget(activeAccountId, dest.id);
 
+      const undo = createUndoBatch();
       for (const threadId of threadIds) {
         if (dest.id === "__archive__") {
-          await archiveThread(activeAccountId, threadId, []);
+          await archiveThread(activeAccountId, threadId, [], { undo });
         } else if (dest.id === "TRASH") {
-          await trashThread(activeAccountId, threadId, []);
+          await trashThread(activeAccountId, threadId, [], { undo });
         } else if (dest.id === "SPAM") {
-          await spamThread(activeAccountId, threadId, [], true);
+          await spamThread(activeAccountId, threadId, [], true, { undo });
         } else if (dest.id === "INBOX") {
           if (isImap) {
-            await moveThread(activeAccountId, threadId, [], "INBOX");
+            await moveThread(activeAccountId, threadId, [], "INBOX", { undo });
           } else {
             // Gmail: add INBOX label (un-archive)
-            await addThreadLabel(activeAccountId, threadId, "INBOX");
+            await addThreadLabel(activeAccountId, threadId, "INBOX", { undo });
           }
         } else if (dest.type === "label") {
           if (isImap) {
@@ -151,20 +153,24 @@ export function MoveToFolderDialog({
             // which fails and leaves the mail where it was (i.e. still in Inbox).
             // addThreadLabel tags the thread locally and, when the label is mapped
             // to an IMAP folder, moves the messages into exactly that folder.
-            await addThreadLabel(activeAccountId, threadId, dest.id);
+            await addThreadLabel(activeAccountId, threadId, dest.id, { undo });
           } else {
             // Gmail: add destination label + remove from current location (archive)
-            await addThreadLabel(activeAccountId, threadId, dest.id);
+            await addThreadLabel(activeAccountId, threadId, dest.id, { undo });
             // Remove INBOX to complete the "move" semantics
             const thread = useThreadStore
               .getState()
               .threads.find((t) => t.id === threadId);
             if (thread?.labelIds.includes("INBOX")) {
-              await removeThreadLabel(activeAccountId, threadId, "INBOX");
+              await removeThreadLabel(activeAccountId, threadId, "INBOX", { undo });
             }
           }
         }
       }
+
+      const kind =
+        dest.id === "__archive__" ? "archive" : dest.id === "TRASH" ? "trash" : dest.id === "SPAM" ? "spam" : "move";
+      commitUndoBatch(undo, undoMessage(kind, threadIds.length, dest.label));
 
       // Refresh thread list
       window.dispatchEvent(new Event("melo-sync-done"));

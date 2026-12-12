@@ -1,7 +1,8 @@
 import { useUIStore } from "@/stores/uiStore";
 import { useThreadStore } from "@/stores/threadStore";
 import { getEmailProvider } from "@/services/email/providerFactory";
-import { enqueuePendingOperation } from "@/services/db/pendingOperations";
+import { enqueuePendingOperation, enqueueUndoable } from "@/services/db/pendingOperations";
+import { resolveBatchDelay, snapshotThread, type UndoBatch } from "@/services/undo/undoActions";
 import { classifyError } from "@/utils/networkErrors";
 import { getDb } from "@/services/db/connection";
 import { navigateToThread, navigateBack, getSelectedThreadId } from "@/router/navigate";
@@ -40,7 +41,17 @@ export type EmailAction =
       messageIds: string[];
       folderPath: string;
     }
-  | { type: "addLabel"; threadId: string; labelId: string }
+  | {
+      type: "addLabel";
+      threadId: string;
+      labelId: string;
+      /**
+       * User labels the thread had before: a thread carries one user label, so
+       * they come off the server too. Filled in by executeEmailAction and kept
+       * in the queued params, so a deferred or retried addLabel still drops them.
+       */
+      removeLabelIds?: string[];
+    }
   | { type: "removeLabel"; threadId: string; labelId: string }
   | {
       type: "sendMessage";
@@ -560,6 +571,9 @@ async function executeViaProvider(
         action.folderPath,
       );
     case "addLabel":
+      if (action.removeLabelIds?.length) {
+        await Promise.all(action.removeLabelIds.map((id) => provider.removeLabel(action.threadId, id)));
+      }
       return provider.addLabel(action.threadId, action.labelId);
     case "removeLabel":
       return provider.removeLabel(action.threadId, action.labelId);
@@ -591,16 +605,48 @@ async function executeViaProvider(
   }
 }
 
+/** Actions a user gesture can take back within the undo window. */
+const UNDOABLE_ACTIONS = new Set<EmailAction["type"]>([
+  "archive",
+  "trash",
+  "spam",
+  "moveToFolder",
+  "addLabel",
+  "removeLabel",
+  "markRead",
+]);
+
+export interface ExecuteOptions {
+  /**
+   * Hold the server operation for the undo window and record it in this batch
+   * (commitUndoBatch shows the toast). Only for explicit user gestures — never
+   * for sync, filters or other background callers.
+   */
+  undo?: UndoBatch;
+}
+
 export async function executeEmailAction(
   accountId: string,
   action: EmailAction,
+  options: ExecuteOptions = {},
 ): Promise<ActionResult> {
+  const undoBatch =
+    options.undo && UNDOABLE_ACTIONS.has(action.type) && "threadId" in action && action.threadId
+      ? options.undo
+      : null;
+  const undoDelay = undoBatch ? await resolveBatchDelay(undoBatch) : 0;
+
   // 1. Optimistic UI update
   applyOptimisticUpdate(action);
 
+  // Local state before the action, to put back on Undo.
+  const snapshot =
+    undoDelay > 0 && "threadId" in action && action.threadId
+      ? await snapshotThread(accountId, action.threadId).catch(() => null)
+      : null;
+
   // For addLabel: capture existing user labels BEFORE the local delete so we can
-  // remove them from the server (Gmail) after the local DB is updated.
-  let labelIdsToRemove: string[] = [];
+  // remove them from the server after the local DB is updated.
   if (action.type === "addLabel") {
     const db = await getDb();
     const rows = await db.select<{ label_id: string }[]>(
@@ -609,7 +655,8 @@ export async function executeEmailAction(
        WHERE tl.account_id = $1 AND tl.thread_id = $2 AND tl.label_id != $3`,
       [accountId, action.threadId, action.labelId],
     );
-    labelIdsToRemove = rows.map((r) => r.label_id);
+    const labelIdsToRemove = rows.map((r) => r.label_id);
+    if (labelIdsToRemove.length > 0) action.removeLabelIds = labelIdsToRemove;
   }
 
   // 2. Local DB update
@@ -633,7 +680,22 @@ export async function executeEmailAction(
     window.dispatchEvent(new Event("melo-badges-refresh"));
   }
 
-  // 3. If offline, queue
+  // 3. Undo window: the server operation waits in the queue (status 'undo').
+  // Offline too — at the end of the window it turns 'pending' and leaves at
+  // reconnect, like any offline action.
+  if (undoBatch && snapshot) {
+    const opId = await enqueueUndoable(
+      accountId,
+      action.type,
+      getResourceId(action),
+      actionToParams(action),
+      undoDelay,
+    );
+    undoBatch.entries.push({ opId, snapshot });
+    return { success: true, queued: true };
+  }
+
+  // 4. If offline, queue
   if (!useUIStore.getState().isOnline) {
     await enqueuePendingOperation(
       accountId,
@@ -644,12 +706,8 @@ export async function executeEmailAction(
     return { success: true, queued: true };
   }
 
-  // 4. Try online execution
+  // 5. Try online execution
   try {
-    if (action.type === "addLabel" && labelIdsToRemove.length > 0) {
-      const provider = await getEmailProvider(accountId);
-      await Promise.all(labelIdsToRemove.map((id) => provider.removeLabel(action.threadId, id)));
-    }
     const data = await executeViaProvider(accountId, action);
     window.dispatchEvent(new Event("melo-sync-done"));
     if (action.type === "sendMessage") {
@@ -820,24 +878,26 @@ export function archiveThread(
   accountId: string,
   threadId: string,
   messageIds: string[],
+  options?: ExecuteOptions,
 ): Promise<ActionResult> {
   return executeEmailAction(accountId, {
     type: "archive",
     threadId,
     messageIds,
-  });
+  }, options);
 }
 
 export function trashThread(
   accountId: string,
   threadId: string,
   messageIds: string[],
+  options?: ExecuteOptions,
 ): Promise<ActionResult> {
   return executeEmailAction(accountId, {
     type: "trash",
     threadId,
     messageIds,
-  });
+  }, options);
 }
 
 export function permanentDeleteThread(
@@ -857,13 +917,14 @@ export function markThreadRead(
   threadId: string,
   messageIds: string[],
   read: boolean,
+  options?: ExecuteOptions,
 ): Promise<ActionResult> {
   return executeEmailAction(accountId, {
     type: "markRead",
     threadId,
     messageIds,
     read,
-  });
+  }, options);
 }
 
 export function starThread(
@@ -885,13 +946,14 @@ export function spamThread(
   threadId: string,
   messageIds: string[],
   isSpam: boolean,
+  options?: ExecuteOptions,
 ): Promise<ActionResult> {
   return executeEmailAction(accountId, {
     type: "spam",
     threadId,
     messageIds,
     isSpam,
-  });
+  }, options);
 }
 
 export function moveThread(
@@ -899,33 +961,36 @@ export function moveThread(
   threadId: string,
   messageIds: string[],
   folderPath: string,
+  options?: ExecuteOptions,
 ): Promise<ActionResult> {
   return executeEmailAction(accountId, {
     type: "moveToFolder",
     threadId,
     messageIds,
     folderPath,
-  });
+  }, options);
 }
 
 export function addThreadLabel(
   accountId: string,
   threadId: string,
   labelId: string,
+  options?: ExecuteOptions,
 ): Promise<ActionResult> {
-  return executeEmailAction(accountId, { type: "addLabel", threadId, labelId });
+  return executeEmailAction(accountId, { type: "addLabel", threadId, labelId }, options);
 }
 
 export function removeThreadLabel(
   accountId: string,
   threadId: string,
   labelId: string,
+  options?: ExecuteOptions,
 ): Promise<ActionResult> {
   return executeEmailAction(accountId, {
     type: "removeLabel",
     threadId,
     labelId,
-  });
+  }, options);
 }
 
 /**

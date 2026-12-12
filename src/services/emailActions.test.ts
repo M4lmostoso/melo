@@ -22,6 +22,18 @@ vi.mock("@/services/email/providerFactory", () => ({
 
 vi.mock("@/services/db/pendingOperations", () => ({
   enqueuePendingOperation: vi.fn(() => Promise.resolve("op-1")),
+  enqueueUndoable: vi.fn(() => Promise.resolve("undo-op-1")),
+}));
+
+const undoMock = vi.hoisted(() => ({ delay: 5 }));
+vi.mock("@/services/undo/undoActions", () => ({
+  resolveBatchDelay: vi.fn(async (b: { delaySeconds: number | null }) => {
+    b.delaySeconds ??= undoMock.delay;
+    return b.delaySeconds;
+  }),
+  snapshotThread: vi.fn(async (accountId: string, threadId: string) => ({
+    accountId, threadId, thread: null, labels: ["INBOX"], messages: [],
+  })),
 }));
 
 const { mockDb } = vi.hoisted(() => ({
@@ -44,7 +56,7 @@ vi.mock("@/router/navigate", () => ({
 import { useUIStore } from "@/stores/uiStore";
 import { useThreadStore } from "@/stores/threadStore";
 import { getEmailProvider } from "@/services/email/providerFactory";
-import { enqueuePendingOperation } from "@/services/db/pendingOperations";
+import { enqueuePendingOperation, enqueueUndoable } from "@/services/db/pendingOperations";
 import {
   archiveThread,
   trashThread,
@@ -129,6 +141,67 @@ describe("emailActions", () => {
           : []) as never);
       await executeEmailAction("acct-1", { type: "addLabel", threadId: "t1", labelId: "label-clients" });
       expect(endsSnoozeCall()?.[1]).toEqual(["acct-1", "t1"]);
+    });
+  });
+
+  describe("undo window", () => {
+    const batch = () => ({ entries: [] as { opId: string }[], delaySeconds: null as number | null });
+
+    it("applies locally but holds the server call in the queue", async () => {
+      undoMock.delay = 5;
+      const undo = batch();
+      const result = await archiveThread("acc-1", "t1", ["m1"], { undo: undo as never });
+
+      expect(result).toEqual({ success: true, queued: true });
+      expect(mockProvider.archive).not.toHaveBeenCalled();
+      expect(enqueueUndoable).toHaveBeenCalledWith(
+        "acc-1", "archive", "t1", { threadId: "t1", messageIds: ["m1"] }, 5,
+      );
+      expect(undo.entries).toEqual([
+        { opId: "undo-op-1", snapshot: expect.objectContaining({ threadId: "t1" }) },
+      ]);
+      expect(mockRemoveThread).toHaveBeenCalledWith("t1");
+      expect(mockDb.execute).toHaveBeenCalledWith(
+        expect.stringContaining("label_id = 'INBOX'"),
+        ["acc-1", "t1"],
+      );
+    });
+
+    it("runs at once when the window is 0", async () => {
+      undoMock.delay = 0;
+      const undo = batch();
+      await archiveThread("acc-1", "t1", [], { undo: undo as never });
+      expect(mockProvider.archive).toHaveBeenCalled();
+      expect(enqueueUndoable).not.toHaveBeenCalled();
+      expect(undo.entries).toHaveLength(0);
+      undoMock.delay = 5;
+    });
+
+    it("never defers an action outside the undoable set", async () => {
+      const undo = batch();
+      await executeEmailAction(
+        "acc-1",
+        { type: "permanentDelete", threadId: "t1", messageIds: [] },
+        { undo: undo as never },
+      );
+      expect(mockProvider.permanentDelete).toHaveBeenCalled();
+      expect(enqueueUndoable).not.toHaveBeenCalled();
+    });
+
+    it("a deferred addLabel keeps the labels to take off the server", async () => {
+      mockDb.select.mockResolvedValueOnce([{ label_id: "old-label" }]);
+      const undo = batch();
+      await executeEmailAction("acc-1", { type: "addLabel", threadId: "t1", labelId: "new" }, { undo: undo as never });
+      expect(mockProvider.removeLabel).not.toHaveBeenCalled();
+      expect(enqueueUndoable).toHaveBeenCalledWith(
+        "acc-1", "addLabel", "t1", { threadId: "t1", labelId: "new", removeLabelIds: ["old-label"] }, 5,
+      );
+    });
+
+    it("the queued addLabel drops the old labels, then adds the new one", async () => {
+      await executeQueuedAction("acc-1", "addLabel", { threadId: "t1", labelId: "new", removeLabelIds: ["old-label"] });
+      expect(mockProvider.removeLabel).toHaveBeenCalledWith("t1", "old-label");
+      expect(mockProvider.addLabel).toHaveBeenCalledWith("t1", "new");
     });
   });
 

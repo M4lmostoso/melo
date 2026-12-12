@@ -8,6 +8,7 @@ import type { SidebarNavItem } from "@/stores/uiStore";
 import { Check, ChevronUp, ChevronDown, RotateCcw } from "lucide-react";
 import { Section, SettingRow, ToggleRow } from "./shared";
 import { Button } from "@/components/ui/Button";
+import { UndoWindowSetting } from "../UndoWindowSetting";
 import { t } from "@/i18n";
 import {
   isIdleEnabled,
@@ -366,6 +367,7 @@ export function GeneralTab() {
       </Section>
 
       <Section title={t("settings.general.sections.mailSync")}>
+        <UndoWindowSetting />
         <ToggleRow
           label={t("settings.general.imapPush")}
           description={t("settings.general.imapPushDesc")}

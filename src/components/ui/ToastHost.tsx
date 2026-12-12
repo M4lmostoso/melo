@@ -23,9 +23,9 @@ function ToastItem({ toast }: { toast: Toast }) {
   const Icon = ICONS[toast.kind];
 
   useEffect(() => {
-    const timer = setTimeout(() => dismissToast(toast.id), AUTO_DISMISS_MS);
+    const timer = setTimeout(() => dismissToast(toast.id), toast.durationMs ?? AUTO_DISMISS_MS);
     return () => clearTimeout(timer);
-  }, [toast.id, dismissToast]);
+  }, [toast.id, toast.durationMs, dismissToast]);
 
   return (
     <div
@@ -33,6 +33,18 @@ function ToastItem({ toast }: { toast: Toast }) {
     >
       <Icon size={15} className="shrink-0 mt-0.5" />
       <span className="text-xs text-text-primary flex-1 break-words">{toast.message}</span>
+      {toast.action && (
+        <button
+          onClick={() => {
+            const run = toast.action?.run;
+            dismissToast(toast.id);
+            run?.();
+          }}
+          className="text-xs font-medium text-accent hover:underline shrink-0"
+        >
+          {toast.action.label}
+        </button>
+      )}
       <button
         onClick={() => dismissToast(toast.id)}
         className="text-text-tertiary hover:text-text-primary shrink-0"

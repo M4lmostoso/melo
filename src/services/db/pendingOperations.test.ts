@@ -18,6 +18,9 @@ import {
   getPendingOpsCount,
   getFailedOpsCount,
   getPendingOpsForResource,
+  getPendingOpResourceIds,
+  enqueueUndoable,
+  releaseUndoOperation,
   compactQueue,
   clearFailedOperations,
   retryFailedOperations,
@@ -226,6 +229,33 @@ describe("pendingOperations DB service", () => {
         expect.stringContaining("resource_id = $2"),
         ["acct-1", "thread-1"],
       );
+    });
+  });
+
+  describe("undo-window rows", () => {
+    it("shield their thread from sync like pending ones", async () => {
+      mockDb.select.mockResolvedValueOnce([{ resource_id: "t1" }]);
+      const ids = await getPendingOpResourceIds("acct-1");
+      expect(ids).toEqual(new Set(["t1"]));
+      expect(mockDb.select).toHaveBeenCalledWith(
+        expect.stringContaining("status IN ('pending', 'undo')"),
+        ["acct-1"],
+      );
+    });
+
+    it("are stored with their own operation type and a promotion deadline", async () => {
+      const before = Math.floor(Date.now() / 1000);
+      await enqueueUndoable("acct-1", "archive", "t1", { threadId: "t1" }, 5);
+      const [sql, params] = mockDb.execute.mock.calls.at(-1)!;
+      expect(sql).toContain("'undo'");
+      expect(params.slice(1, 5)).toEqual(["acct-1", "archive", "t1", JSON.stringify({ threadId: "t1" })]);
+      expect(params[5]).toBeGreaterThanOrEqual(before + 20);
+    });
+
+    it("release is a CAS on 'undo'", async () => {
+      mockDb.execute.mockResolvedValueOnce({ rowsAffected: 0 });
+      expect(await releaseUndoOperation("op-1")).toBe(false);
+      expect(mockDb.execute).toHaveBeenCalledWith(expect.stringContaining("status = 'undo'"), ["op-1"]);
     });
   });
 

@@ -8,6 +8,10 @@ import {
   getPendingOpsCount,
   compactQueue,
   promoteExpiredUndoOperations,
+  claimUndoOperation,
+  releaseUndoOperation,
+  getOperation,
+  type PendingOperation,
 } from "../db/pendingOperations";
 import { executeQueuedAction } from "../emailActions";
 import { classifyError } from "@/utils/networkErrors";
@@ -63,39 +67,65 @@ async function processQueue(): Promise<void> {
   }
 
   for (const op of ops) {
-    try {
-      // Mark as executing
-      await updateOperationStatus(op.id, "executing");
-
-      // Parse params and execute
-      const params = JSON.parse(op.params) as Record<string, unknown>;
-      await executeQueuedAction(op.account_id, op.operation_type, params);
-
-      // Success — delete from queue
-      await deleteOperation(op.id);
-    } catch (err) {
-      const classified = classifyError(err);
-
-      if (classified.isRetryable) {
-        // Increment retry with exponential backoff
-        await updateOperationStatus(op.id, "pending", classified.message);
-        const outcome = await incrementRetry(op.id);
-        if (outcome === "failed") notifyOperationFailed(op.operation_type, classified.message);
-        if (classified.type === "network") {
-          // "Online" but network calls fail → probe for captive portal / dead link.
-          import("../connectivityMonitor")
-            .then(({ reportNetworkFailure }) => reportNetworkFailure())
-            .catch(() => {});
-        }
-      } else {
-        // Permanent failure
-        await updateOperationStatus(op.id, "failed", classified.message);
-        notifyOperationFailed(op.operation_type, classified.message);
-      }
-    }
+    await updateOperationStatus(op.id, "executing");
+    await runOperation(op);
   }
 
   await updatePendingCount();
+}
+
+/** Execute one claimed ('executing') operation and settle its row. */
+async function runOperation(op: PendingOperation): Promise<boolean> {
+  try {
+    // Parse params and execute
+    const params = JSON.parse(op.params) as Record<string, unknown>;
+    await executeQueuedAction(op.account_id, op.operation_type, params);
+
+    // Success — delete from queue
+    await deleteOperation(op.id);
+    return true;
+  } catch (err) {
+    const classified = classifyError(err);
+
+    if (classified.isRetryable) {
+      // Increment retry with exponential backoff
+      await updateOperationStatus(op.id, "pending", classified.message);
+      const outcome = await incrementRetry(op.id);
+      if (outcome === "failed") notifyOperationFailed(op.operation_type, classified.message);
+      if (classified.type === "network") {
+        // "Online" but network calls fail → probe for captive portal / dead link.
+        import("../connectivityMonitor")
+          .then(({ reportNetworkFailure }) => reportNetworkFailure())
+          .catch(() => {});
+      }
+    } else {
+      // Permanent failure
+      await updateOperationStatus(op.id, "failed", classified.message);
+      notifyOperationFailed(op.operation_type, classified.message);
+    }
+  }
+  return false;
+}
+
+/**
+ * Run an undo-window operation whose window just closed in this window. The
+ * claim is a CAS on 'undo', so it never runs twice with the queue processor's
+ * promotion. Offline, the row goes to 'pending' and leaves at reconnect.
+ * Returns true when the action reached the server.
+ */
+export async function runExpiredUndoOperation(id: string): Promise<boolean> {
+  if (!useUIStore.getState().isOnline) {
+    await releaseUndoOperation(id);
+    await updatePendingCount();
+    return false;
+  }
+  if (!(await claimUndoOperation(id))) return false;
+  const op = await getOperation(id);
+  if (!op) return false;
+  const ok = await runOperation(op);
+  if (ok) window.dispatchEvent(new Event("melo-sync-done"));
+  else await updatePendingCount();
+  return ok;
 }
 
 async function updatePendingCount(): Promise<void> {

@@ -9,6 +9,7 @@ import { getActiveLabel } from "@/router/navigate";
 import { useComposerStore } from "@/stores/composerStore";
 import { useLabelStore, type Label } from "@/stores/labelStore";
 import { archiveThread, trashThread, permanentDeleteThread, markThreadRead, starThread, spamThread, addThreadLabel, removeThreadLabel, deleteDraftThread, deleteSingleMessage } from "@/services/emailActions";
+import { createUndoBatch, commitUndoBatch, undoMessage } from "@/services/undo/undoActions";
 import { recordRecentMoveTarget } from "@/services/recentMoveTargets";
 import { updateScheduledEmailStatus, updateScheduledTime, type DbScheduledEmail } from "@/services/db/scheduledEmails";
 import { DateTimePickerDialog } from "./DateTimePickerDialog";
@@ -321,12 +322,15 @@ function ThreadMenu({
   };
 
   const handleArchive = async () => {
+    const undo = createUndoBatch();
     for (const id of targetIds) {
-      await archiveThread(resolvedAccountId, id, []);
+      await archiveThread(resolvedAccountId, id, [], { undo });
     }
+    commitUndoBatch(undo, undoMessage("archive", undo.entries.length));
   };
 
   const handleDelete = async () => {
+    const undo = createUndoBatch();
     for (const id of targetIds) {
       if (isTrashView) {
         await permanentDeleteThread(resolvedAccountId, id, []);
@@ -335,17 +339,22 @@ function ThreadMenu({
         useThreadStore.getState().removeThread(id);
         await deleteDraftThread(resolvedAccountId, id);
       } else {
-        await trashThread(resolvedAccountId, id, []);
+        await trashThread(resolvedAccountId, id, [], { undo });
       }
     }
+    commitUndoBatch(undo, undoMessage("trash", undo.entries.length));
   };
 
   const handleToggleRead = async () => {
+    const undo = createUndoBatch();
+    let markedRead: boolean | null = null;
     for (const id of targetIds) {
       const t = threads.find((th) => th.id === id);
       if (!t) continue;
-      await markThreadRead(resolvedAccountId, id, [], !t.isRead);
+      markedRead ??= !t.isRead;
+      await markThreadRead(resolvedAccountId, id, [], !t.isRead, { undo });
     }
+    commitUndoBatch(undo, undoMessage(markedRead === false ? "unread" : "read", undo.entries.length));
   };
 
   const handleToggleStar = async () => {
@@ -371,9 +380,11 @@ function ThreadMenu({
   };
 
   const handleSpam = async () => {
+    const undo = createUndoBatch();
     for (const id of targetIds) {
-      await spamThread(resolvedAccountId, id, [], !isSpamView);
+      await spamThread(resolvedAccountId, id, [], !isSpamView, { undo });
     }
+    commitUndoBatch(undo, undoMessage(isSpamView ? "notSpam" : "spam", undo.entries.length));
   };
 
   const handleSnooze = () => {
@@ -462,24 +473,30 @@ function ThreadMenu({
   };
 
   const handleToggleLabel = async (labelId: string) => {
+    const undo = createUndoBatch();
+    let added: boolean | null = null;
     for (const id of targetIds) {
       const st = useThreadStore.getState();
       const t = (st.searchResults ?? st.threads).find((th) => th.id === id);
       if (!t) continue;
       const hasLabel = t.labelIds.includes(labelId);
       if (hasLabel) {
-        await removeThreadLabel(resolvedAccountId, id, labelId);
+        added ??= false;
+        await removeThreadLabel(resolvedAccountId, id, labelId, { undo });
         useThreadStore.getState().updateThread(id, {
           labelIds: t.labelIds.filter((l) => l !== labelId),
         });
       } else {
-        await addThreadLabel(resolvedAccountId, id, labelId);
+        added ??= true;
+        await addThreadLabel(resolvedAccountId, id, labelId, { undo });
         void recordRecentMoveTarget(resolvedAccountId, labelId);
         useThreadStore.getState().updateThread(id, {
           labelIds: [...t.labelIds, labelId],
         });
       }
     }
+    const labelName = labels.find((l: Label) => l.id === labelId)?.name ?? "";
+    commitUndoBatch(undo, undoMessage(added === false ? "unlabel" : "label", undo.entries.length, labelName));
   };
 
   // Build label submenu items

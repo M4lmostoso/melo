@@ -30,6 +30,7 @@ Melo is designed to be used entirely from the keyboard. All shortcuts are custom
 | `a` | Reply all |
 | `f` | Forward |
 | `e` | Archive |
+| `z` | Undo the last archive / trash / spam / move / label / read action (while its toast is open) |
 | `s` | Star / unstar |
 | `p` | Pin / unpin |
 | `m` | Mute / unmute thread |
