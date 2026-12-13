@@ -506,4 +506,22 @@ export const MIGRATIONS_IMAP = [
       ALTER TABLE contacts ADD COLUMN google_fields TEXT;
     `,
   },
+  {
+    version: 80,
+    description:
+      "Default 'Has Attachments' smart folder gets its own icon (MailPaperclip, a custom envelope + paperclip): Paperclip was identical to the Attachments nav entry. A user-chosen icon is left alone.",
+    sql: `
+      UPDATE smart_folders SET icon = 'MailPaperclip'
+      WHERE id = 'sf-attachments' AND icon = 'Paperclip';
+    `,
+  },
+  {
+    version: 81,
+    description:
+      "Dev builds ran an earlier v80 that set the 'Has Attachments' icon to FileStack, no longer in the sidebar icon map (it fell back to the Search magnifier). Move it to MailPaperclip too.",
+    sql: `
+      UPDATE smart_folders SET icon = 'MailPaperclip'
+      WHERE id = 'sf-attachments' AND icon IN ('Paperclip', 'FileStack');
+    `,
+  },
 ];

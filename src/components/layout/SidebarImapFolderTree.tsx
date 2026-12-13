@@ -169,7 +169,7 @@ export function SidebarImapFolderTree({
 
   if (error) {
     return (
-      <div className="flex items-center gap-2 py-2 pl-8 text-[0.75rem] text-red-400/80">
+      <div className="flex items-center gap-2 py-2 pl-8 text-[0.75rem] text-danger/80">
         <AlertCircle size={11} className="shrink-0" />
         <button
           onClick={() => {

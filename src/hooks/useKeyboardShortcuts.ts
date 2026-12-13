@@ -10,6 +10,8 @@ import { archiveThread, trashThread, permanentDeleteThread, starThread, spamThre
 import { deleteThread as deleteThreadFromDb, pinThread as pinThreadDb, unpinThread as unpinThreadDb, muteThread as muteThreadDb, unmuteThread as unmuteThreadDb } from "@/services/db/threads";
 import { logInteraction } from "@/services/ai/reputationEngine";
 import { createUndoBatch, commitUndoBatch, undoMessage, undoLast } from "@/services/undo/undoActions";
+import { isShortcutAvailable, pickActionForKey } from "@/services/shortcuts/shortcutAvailability";
+import { getShortcutContext, resolveShortcutTarget } from "@/services/shortcuts/shortcutContext";
 import { getMessagesForThread } from "@/services/db/messages";
 import { describeUnsubscribeResult, findThreadUnsubscribeTarget } from "@/services/unsubscribe/unsubscribeLinks";
 import { useToastStore } from "@/stores/toastStore";
@@ -45,11 +47,12 @@ function matchesKey(binding: string, e: KeyboardEvent): boolean {
  * For "g then X" sequences, stores as "g then X" literally.
  */
 function buildReverseMap(keyMap: Record<string, string>): {
-  singleKey: Map<string, string>;
+  /** key -> every action bound to it (two can share one: d = delete message / cancel scheduled). */
+  singleKey: Map<string, string[]>;
   twoKeySequences: Map<string, string>; // second key -> action ID (first key is always "g")
   ctrlCombos: Map<string, string>;
 } {
-  const singleKey = new Map<string, string>();
+  const singleKey = new Map<string, string[]>();
   const twoKeySequences = new Map<string, string>();
   const ctrlCombos = new Map<string, string>();
 
@@ -61,7 +64,7 @@ function buildReverseMap(keyMap: Record<string, string>): {
     } else if (keys.includes("+") && (keys.includes("Ctrl") || keys.includes("Cmd"))) {
       ctrlCombos.set(id, keys);
     } else {
-      singleKey.set(keys, id);
+      singleKey.set(keys, [...(singleKey.get(keys) ?? []), id]);
     }
   }
 
@@ -136,6 +139,8 @@ export function useKeyboardShortcuts() {
   const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    // Hints show a key only in a window that listens for it (not ThreadWindow).
+    useShortcutStore.setState({ globalShortcutsActive: true });
     const handleKeyDown = async (e: KeyboardEvent) => {
       // Close context menu on Escape before any other handling
       if (e.key === "Escape" && useContextMenuStore.getState().menuType) {
@@ -184,7 +189,7 @@ export function useKeyboardShortcuts() {
       // F5 sync works even when input is focused
       if (e.key === "F5") {
         e.preventDefault();
-        const syncActionId = singleKey.get("F5");
+        const syncActionId = pickActionForKey(singleKey.get("F5") ?? [], getShortcutContext());
         if (syncActionId) {
           await executeAction(syncActionId);
         }
@@ -241,7 +246,7 @@ export function useKeyboardShortcuts() {
       }
 
       // Single key shortcuts
-      let actionId = singleKey.get(key);
+      let actionId = pickActionForKey(singleKey.get(key) ?? [], getShortcutContext());
       // Delete and Backspace always trigger delete action
       if (!actionId && (key === "Delete" || key === "Backspace")) {
         actionId = "action.delete";
@@ -253,23 +258,31 @@ export function useKeyboardShortcuts() {
     };
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      useShortcutStore.setState({ globalShortcutsActive: false });
+    };
   }, []);
 }
 
+/**
+ * Run a shortcut's action exactly as its key would (same target thread,
+ * account, multi-selection and undo). For other entry points such as the
+ * command palette, so they can't drift from the keyboard path.
+ */
+export function runShortcutAction(actionId: string): Promise<void> {
+  return executeAction(actionId);
+}
+
 async function executeAction(actionId: string): Promise<void> {
+  // Same check the hints use: a key whose action can't run here does nothing.
+  if (!isShortcutAvailable(actionId, getShortcutContext())) return;
   const threads = useThreadStore.getState().threads;
-  // Get selected thread: prefer store's selectedThreadId, then router, then first thread
-  let selectedId: string | null = useThreadStore.getState().selectedThreadId;
-  if (!selectedId) {
-    selectedId = getSelectedThreadId();
-  }
-  if (!selectedId && threads.length > 0) {
-    const firstThread = threads[0];
-    if (firstThread) {
-      selectedId = firstThread.id;
-    }
-  }
+  // Thread-bound actions (reply/forward/archive/…) must operate on the SELECTED
+  // thread's own account, not the globally-active account — otherwise in a
+  // multi-account or unified view a reply/forward would query the wrong account
+  // (returning no messages) or send from the wrong identity.
+  const { selectedId, accountId: activeAccountId } = resolveShortcutTarget();
   // Arrow navigation walks the rows the list is actually rendering (search/filter
   // applied), falling back to the full thread list when nothing is published.
   const { visibleThreadIds = [], threadMap: navThreadMap } = useThreadStore.getState();
@@ -277,19 +290,6 @@ async function executeAction(actionId: string): Promise<void> {
     ? visibleThreadIds.map((id) => navThreadMap.get(id)).filter((t): t is Thread => !!t)
     : threads;
   const currentIdx = navOrder.findIndex((t) => t.id === selectedId);
-   // Thread-bound actions (reply/forward/archive/…) must operate on the SELECTED
-   // thread's own account, not the globally-active account — otherwise in a
-   // multi-account or unified view a reply/forward would query the wrong account
-   // (returning no messages) or send from the wrong identity.
-   const selectedThreadAccountId = selectedId
-     ? (useThreadStore.getState().threadMap.get(selectedId)?.accountId ?? null)
-     : null;
-   let activeAccountId = selectedThreadAccountId ?? useAccountStore.getState().activeAccountId;
-   if (!activeAccountId) {
-     // Fallback: try to get from URL params (for ThreadWindow)
-     const params = new URLSearchParams(window.location.search);
-     activeAccountId = params.get("account");
-   }
 
    switch (actionId) {
     case "nav.next": {
@@ -642,6 +642,17 @@ case "action.reply": {
             }
           }
         }
+      }
+      break;
+    }
+    case "action.snooze": {
+      // The dialog lives in ContextMenuPortal (same one the context menu opens).
+      const multiSnoozeIds = useThreadStore.getState().selectedThreadIds;
+      const snoozeThreadIds = multiSnoozeIds.size > 0 ? [...multiSnoozeIds] : selectedId ? [selectedId] : [];
+      if (snoozeThreadIds.length > 0 && activeAccountId) {
+        window.dispatchEvent(
+          new CustomEvent("melo-snooze", { detail: { threadIds: snoozeThreadIds, accountId: activeAccountId } }),
+        );
       }
       break;
     }

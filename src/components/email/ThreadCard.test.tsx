@@ -70,7 +70,7 @@ describe("ThreadCard", () => {
     expect(screen.getByText("Test subject")).toBeInTheDocument();
   });
 
-  it("applies red background for spam threads", () => {
+  it("applies the warning tint for spam threads", () => {
     const { container } = render(
       <ThreadCard
         thread={makeThread({ labelIds: ["SPAM"] })}
@@ -79,10 +79,10 @@ describe("ThreadCard", () => {
       />,
     );
     const button = container.querySelector("button")!;
-    expect(button.className).toContain("bg-red-500/8");
+    expect(button.className).toContain("bg-warning/8");
   });
 
-  it("does not apply red background for non-spam threads", () => {
+  it("does not apply the warning tint for non-spam threads", () => {
     const { container } = render(
       <ThreadCard
         thread={makeThread({ labelIds: ["INBOX"] })}
@@ -91,10 +91,10 @@ describe("ThreadCard", () => {
       />,
     );
     const button = container.querySelector("button")!;
-    expect(button.className).not.toContain("bg-red-500");
+    expect(button.className).not.toContain("bg-warning/8");
   });
 
-  it("applies red background for spam even when thread has other labels", () => {
+  it("applies the warning tint for spam even when thread has other labels", () => {
     const { container } = render(
       <ThreadCard
         thread={makeThread({ labelIds: ["INBOX", "SPAM", "IMPORTANT"] })}
@@ -103,7 +103,7 @@ describe("ThreadCard", () => {
       />,
     );
     const button = container.querySelector("button")!;
-    expect(button.className).toContain("bg-red-500/8");
+    expect(button.className).toContain("bg-warning/8");
   });
 
   describe("label chips", () => {

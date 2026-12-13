@@ -217,7 +217,7 @@ export const ThreadCard = memo(function ThreadCard({ thread, isSelected, onClick
             : isSelected || isContextActive
               ? "bg-bg-selected"
               : "hover:bg-bg-hover"
-      } ${isSpam ? "bg-red-500/8 dark:bg-red-500/10" : ""}`}
+      } ${isSpam ? "bg-warning/8 dark:bg-warning/10" : ""}`}
     >
       <div className="flex items-start gap-3">
         {/* Avatar */}

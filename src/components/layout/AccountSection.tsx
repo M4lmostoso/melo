@@ -70,7 +70,7 @@ export function AccountSection({
           </span>
         )}
         {isError && !isSyncing && (
-          <span className="absolute bottom-1 right-1.5 w-2.5 h-2.5 rounded-full bg-red-500 border border-sidebar-bg" />
+          <span className="absolute bottom-1 right-1.5 w-2.5 h-2.5 rounded-full bg-danger border border-sidebar-bg" />
         )}
         {!isError && !isSyncing && (unfetchableCount > 0 || isStale) && (
           <span className="absolute bottom-1 right-1.5 w-2.5 h-2.5 rounded-full bg-amber-500 border border-sidebar-bg" />
@@ -107,7 +107,7 @@ export function AccountSection({
         )}
         {syncState?.phase === "error" && (
           <span title={syncState.error ?? "Sync error"} className="shrink-0 flex items-center">
-            <AlertCircle size={12} className="text-red-400" />
+            <AlertCircle size={12} className="text-danger" />
           </span>
         )}
         {syncState?.phase !== "error" && unfetchableCount > 0 && (

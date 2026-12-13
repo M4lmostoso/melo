@@ -1333,7 +1333,7 @@ const getFullHtml = useCallback(() => {
           </Button>
           <div className="flex flex-col items-end gap-1">
             {sendError && (
-              <span className="text-xs text-red-500">{sendError}</span>
+              <span className="text-xs text-danger">{sendError}</span>
             )}
             <div className="flex items-center">
               <button

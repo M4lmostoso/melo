@@ -23,7 +23,7 @@ const PRIORITY_COLORS: Record<TaskPriority, string> = {
   low: "text-blue-400",
   medium: "text-amber-400",
   high: "text-orange-500",
-  urgent: "text-red-500",
+  urgent: "text-danger",
 };
 
 
@@ -194,7 +194,7 @@ export function TaskItem({
   }, [commitDate]);
 
   const dueDateClass = overdue
-    ? "text-red-500 bg-red-500/10 font-medium"
+    ? "text-warning bg-warning/10 font-medium"
     : task.due_date && (task.due_date - Math.floor(Date.now() / 1000)) < 86400
     ? "text-amber-500 bg-amber-500/10"
     : "text-text-tertiary bg-bg-tertiary";
@@ -266,7 +266,7 @@ export function TaskItem({
             {editDueDate && (
               <button
                 onClick={() => setEditDueDate("")}
-                className="text-text-tertiary hover:text-danger transition-colors"
+                className="text-text-tertiary hover:text-text-primary transition-colors"
                 title={t("tasks.item.clearDueDate")}
               >
                 <X size={11} />
@@ -325,7 +325,7 @@ export function TaskItem({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5">
             {task.priority === "urgent" && !task.is_completed && (
-              <span className="text-red-500 text-xs font-bold shrink-0 leading-none">!!!</span>
+              <span className="text-danger text-xs font-bold shrink-0 leading-none">!!!</span>
             )}
             <span
               className={`text-sm truncate ${
@@ -353,7 +353,7 @@ export function TaskItem({
                   className={`inline-flex items-center gap-1 text-[0.6875rem] px-1.5 py-0.5 rounded transition-opacity hover:opacity-80 ${dueDateClass}`}
                   title={onDueDateChange ? t("tasks.item.editTask") : undefined}
                 >
-                  {overdue && <AlertTriangle size={10} className="text-red-500" />}
+                  {overdue && <AlertTriangle size={10} className="text-warning" />}
                   <Calendar size={10} />
                   {formatDueDate(task.due_date)}
                 </button>

@@ -495,7 +495,7 @@ export function AttachmentPreview({
           title={downloadFailed ? (error ?? undefined) : dlPct > 0 ? `${dlPct}%` : t("attachments.library.actionPreparing")}
         >
           <div
-            className={`h-full transition-[width] duration-300 ease-out ${downloadFailed ? "bg-red-500" : "bg-accent"}`}
+            className={`h-full transition-[width] duration-300 ease-out ${downloadFailed ? "bg-danger" : "bg-accent"}`}
             style={{ width: downloadFailed ? "100%" : `${dlPct}%` }}
           />
           {!downloadFailed && dlPct === 0 && (

@@ -11,6 +11,8 @@ import {
 import { TasksEmptyIllustration } from "@/components/ui/illustrations";
 import { t } from "@/i18n";
 import { useAccountStore } from "@/stores/accountStore";
+import { useShortcutKey } from "@/hooks/useShortcutHint";
+import { KBD_CLASS } from "@/components/ui/ShortcutHint";
 import { useTaskStore, type TaskFilterStatus, type TaskDirectionFilter } from "@/stores/taskStore";
 import {
   getTasksWithSubjects,
@@ -107,6 +109,10 @@ export function TasksPage() {
   const filterDirection = useTaskStore((s) => s.filterDirection);
   const setFilterDirection = useTaskStore((s) => s.setFilterDirection);
   const searchQuery = useTaskStore((s) => s.searchQuery);
+  // The extract shortcut is remappable: show the user's binding, not a hardcoded "t";
+  // null in a window without global shortcuts (ThreadWindow), where t does nothing.
+  const extractTaskKey = useShortcutKey("action.createTaskFromEmail");
+  const [emptyHintBefore = "", emptyHintAfter = ""] = t("tasks.emptyAddHint").split("{key}");
   const setSearchQuery = useTaskStore((s) => s.setSearchQuery);
 
   const [selectedDate, setSelectedDate] = useState<Date>(() => {
@@ -340,7 +346,7 @@ export function TasksPage() {
             </span>
           )}
           {overdueCount > 0 && !isTrash && (
-            <span className="text-xs text-red-400 bg-red-500/10 px-2 py-0.5 rounded-full font-medium">
+            <span className="text-xs text-warning bg-warning/10 px-2 py-0.5 rounded-full font-medium">
               {overdueCount} {t("tasks.overdue")}
             </span>
           )}
@@ -456,7 +462,17 @@ export function TasksPage() {
                 <TasksEmptyIllustration size={120} className="mb-3 opacity-80" />
                 <p className="text-sm font-medium text-text-tertiary mb-1">{t("tasks.emptyTitle")}</p>
                 <p className="text-xs text-text-tertiary">
-                  {searchQuery ? t("tasks.emptySearchHint") : t("tasks.emptyAddHint")}
+                  {searchQuery ? (
+                    t("tasks.emptySearchHint")
+                  ) : extractTaskKey ? (
+                    <>
+                      {emptyHintBefore}
+                      <kbd className={`mx-0.5 ${KBD_CLASS}`}>{extractTaskKey}</kbd>
+                      {emptyHintAfter}
+                    </>
+                  ) : (
+                    t("tasks.emptyAddHintNoKey")
+                  )}
                 </p>
               </>
             )}

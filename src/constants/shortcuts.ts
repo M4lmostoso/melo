@@ -42,6 +42,7 @@ export const SHORTCUTS: ShortcutCategory[] = [
     { id: "action.star", keys: "s", desc: "Star / Unstar" },
     { id: "action.markRead", keys: "Shift+I", desc: "Mark as read" },
     { id: "action.markUnread", keys: "Shift+U", desc: "Mark as unread" },
+    { id: "action.snooze", keys: "h", desc: "Snooze" },
     { id: "action.pin", keys: "p", desc: "Pin / Unpin" },
     { id: "action.unsubscribe", keys: "u", desc: "Unsubscribe" },
     { id: "action.mute", keys: "m", desc: "Mute / Unmute" },

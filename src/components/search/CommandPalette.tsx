@@ -1,11 +1,11 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { CSSTransition } from "react-transition-group";
 import { t } from "@/i18n";
+import { useShortcutHints } from "@/hooks/useShortcutHint";
 import { useUIStore } from "@/stores/uiStore";
 import { useComposerStore } from "@/stores/composerStore";
-import { useThreadStore } from "@/stores/threadStore";
 import { useAccountStore } from "@/stores/accountStore";
-import { getGmailClient } from "@/services/gmail/tokenManager";
+import { runShortcutAction } from "@/hooks/useKeyboardShortcuts";
 import { getTemplatesForAccount, type DbTemplate } from "@/services/db/templates";
 import { useActiveLabel } from "@/hooks/useRouteNavigation";
 import { navigateToLabel, navigateBack, getSelectedThreadId } from "@/router/navigate";
@@ -41,35 +41,26 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     getTemplatesForAccount(activeAccountId).then(setTemplates);
   }, [isOpen, activeAccountId]);
 
+  const hint = useShortcutHints();
   const commands: Command[] = useMemo(() => [
     // Navigation
-    { id: "go-inbox", label: t("search.commandPalette.goToInbox"), shortcut: "g i", category: t("search.commandPalette.catNavigation"), action: () => { navigateToLabel("inbox"); onClose(); } },
-    { id: "go-starred", label: t("search.commandPalette.goToStarred"), shortcut: "g s", category: t("search.commandPalette.catNavigation"), action: () => { navigateToLabel("starred"); onClose(); } },
-    { id: "go-sent", label: t("search.commandPalette.goToSent"), shortcut: "g t", category: t("search.commandPalette.catNavigation"), action: () => { navigateToLabel("sent"); onClose(); } },
-    { id: "go-drafts", label: t("search.commandPalette.goToDrafts"), shortcut: "g d", category: t("search.commandPalette.catNavigation"), action: () => { navigateToLabel("drafts"); onClose(); } },
+    { id: "go-inbox", label: t("search.commandPalette.goToInbox"), shortcut: hint("nav.goInbox") ?? undefined, category: t("search.commandPalette.catNavigation"), action: () => { navigateToLabel("inbox"); onClose(); } },
+    { id: "go-starred", label: t("search.commandPalette.goToStarred"), shortcut: hint("nav.goStarred") ?? undefined, category: t("search.commandPalette.catNavigation"), action: () => { navigateToLabel("starred"); onClose(); } },
+    { id: "go-sent", label: t("search.commandPalette.goToSent"), shortcut: hint("nav.goSent") ?? undefined, category: t("search.commandPalette.catNavigation"), action: () => { navigateToLabel("sent"); onClose(); } },
+    { id: "go-drafts", label: t("search.commandPalette.goToDrafts"), shortcut: hint("nav.goDrafts") ?? undefined, category: t("search.commandPalette.catNavigation"), action: () => { navigateToLabel("drafts"); onClose(); } },
     { id: "go-snoozed", label: t("search.commandPalette.goToSnoozed"), category: t("search.commandPalette.catNavigation"), action: () => { navigateToLabel("snoozed"); onClose(); } },
     { id: "go-trash", label: t("search.commandPalette.goToTrash"), category: t("search.commandPalette.catNavigation"), action: () => { navigateToLabel("trash"); onClose(); } },
     { id: "go-all", label: t("search.commandPalette.goToAllMail"), category: t("search.commandPalette.catNavigation"), action: () => { navigateToLabel("all"); onClose(); } },
 
     // Actions
-    { id: "compose", label: t("search.commandPalette.composeNew"), shortcut: "c", category: t("search.commandPalette.catActions"), action: () => { const acct = activeAccountId ?? viewingAccountId; openComposer(acct ? { accountId: acct } : undefined); onClose(); } },
-    { id: "deselect", label: t("search.commandPalette.closeThread"), shortcut: "Esc", category: t("search.commandPalette.catActions"), action: () => { navigateBack(); onClose(); } },
-    { id: "spam", label: activeLabel === "spam" ? t("search.commandPalette.notSpam") : t("search.commandPalette.reportSpam"), shortcut: "!", category: t("search.commandPalette.catActions"), action: async () => {
+    { id: "compose", label: t("search.commandPalette.composeNew"), shortcut: hint("action.compose") ?? undefined, category: t("search.commandPalette.catActions"), action: () => { const acct = activeAccountId ?? viewingAccountId; openComposer(acct ? { accountId: acct } : undefined); onClose(); } },
+    { id: "deselect", label: t("search.commandPalette.closeThread"), shortcut: hint("nav.escape") ?? undefined, category: t("search.commandPalette.catActions"), action: () => { navigateBack(); onClose(); } },
+    // Same path as the ! key: emailActions (optimistic, offline queue, undo),
+    // the thread's own account, any provider. It used to call the Gmail client
+    // directly, so on IMAP accounts it did nothing.
+    { id: "spam", label: activeLabel === "spam" ? t("search.commandPalette.notSpam") : t("search.commandPalette.reportSpam"), shortcut: hint("action.spam") ?? undefined, category: t("search.commandPalette.catActions"), action: () => {
       onClose();
-      const selectedId = getSelectedThreadId();
-      const accountId = useAccountStore.getState().activeAccountId;
-      if (!selectedId || !accountId) return;
-      try {
-        const client = await getGmailClient(accountId);
-        if (activeLabel === "spam") {
-          await client.modifyThread(selectedId, ["INBOX"], ["SPAM"]);
-        } else {
-          await client.modifyThread(selectedId, ["SPAM"], ["INBOX"]);
-        }
-        useThreadStore.getState().removeThread(selectedId);
-      } catch (err) {
-        console.error("Spam action failed:", err);
-      }
+      void runShortcutAction("action.spam");
     } },
 
     // Tasks
@@ -77,21 +68,21 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
       onClose();
       useUIStore.getState().setTaskSidebarVisible(true);
     } },
-    { id: "task-extract", label: t("search.commandPalette.createTaskFromEmail"), shortcut: "t", category: t("search.commandPalette.catTasks"), action: () => {
+    { id: "task-extract", label: t("search.commandPalette.createTaskFromEmail"), shortcut: hint("action.createTaskFromEmail") ?? undefined, category: t("search.commandPalette.catTasks"), action: () => {
       onClose();
       const threadId = getSelectedThreadId();
       if (threadId) {
         window.dispatchEvent(new CustomEvent("melo-extract-task", { detail: { threadId } }));
       }
     } },
-    { id: "task-view", label: t("search.commandPalette.viewTasks"), shortcut: "g k", category: t("search.commandPalette.catTasks"), action: () => { navigateToLabel("tasks"); onClose(); } },
+    { id: "task-view", label: t("search.commandPalette.viewTasks"), shortcut: hint("nav.goTasks") ?? undefined, category: t("search.commandPalette.catTasks"), action: () => { navigateToLabel("tasks"); onClose(); } },
     { id: "task-toggle-panel", label: t("search.commandPalette.toggleTaskPanel"), category: t("search.commandPalette.catTasks"), action: () => { useUIStore.getState().toggleTaskSidebar(); onClose(); } },
 
     // AI
     { id: "ask-ai", label: t("search.commandPalette.askAi"), category: t("search.commandPalette.catAi"), action: () => { onClose(); window.dispatchEvent(new Event("melo-toggle-ask-inbox")); } },
 
     // Settings
-    { id: "toggle-sidebar", label: t("search.commandPalette.toggleSidebar"), shortcut: "Ctrl+Shift+E", category: t("search.commandPalette.catSettings"), action: () => { toggleSidebar(); onClose(); } },
+    { id: "toggle-sidebar", label: t("search.commandPalette.toggleSidebar"), shortcut: hint("app.toggleSidebar") ?? undefined, category: t("search.commandPalette.catSettings"), action: () => { toggleSidebar(); onClose(); } },
     { id: "theme-light", label: t("search.commandPalette.lightTheme"), category: t("search.commandPalette.catSettings"), action: () => { setTheme("light"); onClose(); } },
     { id: "theme-dark", label: t("search.commandPalette.darkTheme"), category: t("search.commandPalette.catSettings"), action: () => { setTheme("dark"); onClose(); } },
     { id: "theme-system", label: t("search.commandPalette.systemTheme"), category: t("search.commandPalette.catSettings"), action: () => { setTheme("system"); onClose(); } },
@@ -111,7 +102,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         onClose();
       },
     })),
-  ], [onClose, openComposer, activeAccountId, viewingAccountId, activeLabel, toggleSidebar, setTheme, templates]);
+  ], [onClose, openComposer, activeAccountId, viewingAccountId, activeLabel, toggleSidebar, setTheme, templates, hint]);
 
   const filtered = query
     ? commands.filter(

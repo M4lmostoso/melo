@@ -66,28 +66,28 @@ describe("MessageItem", () => {
     expect(screen.getByText("Bob")).toBeInTheDocument();
   });
 
-  it("applies red background when isSpam is true", () => {
+  it("applies the warning tint when isSpam is true", () => {
     const { container } = render(
       <MessageItem message={makeMessage()} isLast={true} blockImages={false} isSpam={true} />,
     );
     const wrapper = container.firstElementChild!;
-    expect(wrapper.className).toContain("bg-red-500/8");
+    expect(wrapper.className).toContain("bg-warning/8");
   });
 
-  it("does not apply red background when isSpam is false", () => {
+  it("does not apply the warning tint when isSpam is false", () => {
     const { container } = render(
       <MessageItem message={makeMessage()} isLast={true} blockImages={false} isSpam={false} />,
     );
     const wrapper = container.firstElementChild!;
-    expect(wrapper.className).not.toContain("bg-red-500");
+    expect(wrapper.className).not.toContain("bg-warning/8");
   });
 
-  it("does not apply red background when isSpam is undefined", () => {
+  it("does not apply the warning tint when isSpam is undefined", () => {
     const { container } = render(
       <MessageItem message={makeMessage()} isLast={true} blockImages={false} />,
     );
     const wrapper = container.firstElementChild!;
-    expect(wrapper.className).not.toContain("bg-red-500");
+    expect(wrapper.className).not.toContain("bg-warning/8");
   });
 
   it("cards style keeps the spam tint (no opaque card background on spam)", () => {

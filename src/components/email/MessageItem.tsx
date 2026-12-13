@@ -392,7 +392,7 @@ export const MessageItem = memo(forwardRef<HTMLDivElement, MessageItemProps>(fun
       className={`border-b border-border-secondary last:border-b-0 border-l-2 transition-colors group
         cards:mx-4 cards:my-2 cards:rounded-xl cards:border-y cards:border-r cards:border-y-border-primary cards:border-r-border-primary cards:overflow-hidden cards:shadow-(--card-shadow)
         ${showUnread ? "border-l-accent" : "border-l-transparent cards:border-l-border-primary"}
-        ${isSpam ? "bg-red-500/8 dark:bg-red-500/10" : "cards:bg-bg-primary"}
+        ${isSpam ? "bg-warning/8 dark:bg-warning/10" : "cards:bg-bg-primary"}
         ${focused ? "ring-2 ring-inset ring-accent/50" : ""}`}
       onContextMenu={onContextMenu}
     >

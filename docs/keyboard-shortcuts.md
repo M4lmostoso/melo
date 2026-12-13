@@ -34,7 +34,9 @@ Melo is designed to be used entirely from the keyboard. All shortcuts are custom
 | `s` | Star / unstar |
 | `p` | Pin / unpin |
 | `m` | Mute / unmute thread |
+| `h` | Snooze the selected thread (or the ticked ones) |
 | `#` | Trash (permanent delete if already in trash) |
+| `d` | Delete the selected message (in Scheduled: cancel the selected scheduled email) |
 | `!` | Spam / not spam |
 | `u` | Unsubscribe |
 | `t` | Create task from email (AI) |

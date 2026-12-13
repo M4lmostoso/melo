@@ -216,7 +216,7 @@ function FolderTreeNode({
                   e.stopPropagation();
                   onDeleteRequest();
                 }}
-                className="p-0.5 rounded hover:bg-bg-tertiary text-text-tertiary hover:text-red-400 transition-colors"
+                className="p-0.5 rounded hover:bg-bg-tertiary text-text-tertiary hover:text-danger transition-colors"
               >
                 <Trash2 size={11} />
               </button>
@@ -692,7 +692,7 @@ export function ImapFolderEditor() {
 
       {/* operation error */}
       {opError && (
-        <div className="flex items-start gap-2 text-xs text-red-400 bg-red-400/8 px-3 py-2 rounded-md">
+        <div className="flex items-start gap-2 text-xs text-danger bg-danger/8 px-3 py-2 rounded-md">
           <AlertCircle size={13} className="shrink-0 mt-0.5" />
           <span>{opError}</span>
         </div>
@@ -700,14 +700,14 @@ export function ImapFolderEditor() {
 
       {/* load error */}
       {loadError && (
-        <div className="flex items-center justify-between text-xs text-red-400 bg-red-400/8 px-3 py-2 rounded-md">
+        <div className="flex items-center justify-between text-xs text-danger bg-danger/8 px-3 py-2 rounded-md">
           <span className="flex items-center gap-2">
             <AlertCircle size={13} className="shrink-0" />
             {t("settings.imapFolderEditor.errorLoad", { error: loadError })}
           </span>
           <button
             onClick={loadFolders}
-            className="underline ml-2 shrink-0 hover:text-red-300"
+            className="underline ml-2 shrink-0 hover:text-danger/80"
           >
             {t("common.retry")}
           </button>
@@ -786,7 +786,7 @@ export function ImapFolderEditor() {
                       <button
                         title={t("settings.imapFolderEditor.unmapLabel")}
                         onClick={() => handleRemoveMapping(mappingPickerFolder)}
-                        className="shrink-0 text-accent hover:text-red-400 transition-colors p-0.5 rounded"
+                        className="shrink-0 text-accent hover:text-text-primary transition-colors p-0.5 rounded"
                       >
                         <X size={11} />
                       </button>

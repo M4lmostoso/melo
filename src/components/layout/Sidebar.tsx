@@ -52,6 +52,7 @@ import {
   RefreshCw,
   type LucideIcon,
 } from "lucide-react";
+import { MailPaperclip } from "@/components/icons/MailPaperclip";
 
 const isMac = navigator.userAgent.includes("Macintosh");
 
@@ -122,6 +123,7 @@ const SMART_FOLDER_ICON_MAP: Record<string, LucideIcon> = {
   Search,
   MailOpen,
   Paperclip,
+  MailPaperclip,
   Star,
   FolderSearch,
   Inbox,

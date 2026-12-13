@@ -12,7 +12,7 @@ const PRIORITY_OPTIONS: { value: TaskPriority; label: () => string; color: strin
   { value: "low", label: () => t("tasks.priorityLow"), color: "text-blue-400" },
   { value: "medium", label: () => t("tasks.priorityMedium"), color: "text-amber-400" },
   { value: "high", label: () => t("tasks.priorityHigh"), color: "text-orange-500" },
-  { value: "urgent", label: () => t("tasks.priorityUrgent"), color: "text-red-500" },
+  { value: "urgent", label: () => t("tasks.priorityUrgent"), color: "text-danger" },
 ];
 
 interface AiTaskExtractDialogProps {

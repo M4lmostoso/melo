@@ -751,7 +751,8 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         description:
           "Snooze removes a thread from your inbox and brings it back at a date and time you choose. This lets you defer emails you can't handle right now without losing track of them. When the snooze time arrives, the thread reappears in your inbox as if it just arrived. Snoozed threads are visible in the Snoozed folder in the sidebar. Technically, snoozing removes the INBOX label and adds a SNOOZED label.",
         tips: [
-          { text: "Click the snooze icon in the thread action bar." },
+          { text: "Click the snooze icon in the thread action bar, or right-click a thread → Snooze." },
+          { text: "Snooze the selected thread (or the ticked ones)", shortcut: "h" },
           { text: "Choose from presets (later today, tomorrow, next week) or pick a custom time." },
           { text: "By default a snoozed thread stays hidden until its time, even if replies arrive (and they don't notify). Tick \"Come back early if someone replies\" to have the first reply from someone else bring it back — your own replies, from any alias, don't count." },
           { text: "Archiving, trashing or moving a snoozed thread ends its snooze — including applying a label linked to an IMAP folder, which moves the mail there." },
