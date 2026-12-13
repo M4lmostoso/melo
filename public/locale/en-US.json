@@ -1652,6 +1652,9 @@
       "inboxViewSplit": "Split (Categories)",
       "showThreadLabels": "Show labels in thread list",
       "showThreadLabelsDesc": "Show each conversation's labels next to the snippet (as a dot in compact density)",
+      "uiStyle": "Interface style",
+      "uiStyleClassic": "Classic",
+      "uiStyleCards": "Cards",
       "backgroundStyle": "Background style",
       "backgroundFlat": "Flat (no animation)",
       "backgroundAurora": "Aurora (subtle glow)",
@@ -2136,6 +2139,14 @@
     "save": "Save"
   },
   "actionBar": {
+    "labels": {
+      "reply": "Reply",
+      "replyAll": "Reply all",
+      "forward": "Forward",
+      "archive": "Archive",
+      "delete": "Delete",
+      "snooze": "Snooze"
+    },
     "openInNewWindow": "Open in new window",
     "reply": "Reply (r)",
     "replyAll": "Reply All (a)",

@@ -42,6 +42,25 @@ function Separator() {
   return <div className="w-px h-5 bg-border-secondary mx-1 shrink-0" />;
 }
 
+/*
+ * Cards style: the main actions show a short text label when the bar is wide
+ * enough (container query on the bar), and fall back to icon-only otherwise.
+ * Two tiers so the most used actions get their label first. Thresholds are
+ * sized for the Italian labels (the longest) plus the unsubscribe button,
+ * down to the 82% font scale (icons and borders do not scale with rem):
+ * labels appearing widen the bar, and the bar neither wraps nor scrolls, so a
+ * threshold that is too low clips the right-hand utility group. Classic never
+ * shows the labels (`hidden` without the `cards:` reveal).
+ */
+const LABEL_TIER_1 = "hidden cards:@[70rem]:inline ml-1.5 mr-1 text-xs";
+const LABEL_TIER_2 = "hidden cards:@[86rem]:inline ml-1.5 mr-1 text-xs";
+
+function ActionLabel({ tier, children }: { tier: 1 | 2; children: string }) {
+  // aria-hidden: the button keeps its full tooltip ("Delete thread (#)") as
+  // accessible name instead of the short visible label.
+  return <span aria-hidden="true" className={tier === 1 ? LABEL_TIER_1 : LABEL_TIER_2}>{children}</span>;
+}
+
 export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply", contactSidebarVisible, taskSidebarVisible, onReply, onReplyAll, onForward, onPrint, onExport, onPopOut, onToggleContactSidebar, onToggleTaskSidebar }: ActionBarProps) {
   const updateThread = useThreadStore((s) => s.updateThread);
   const removeThread = useThreadStore((s) => s.removeThread);
@@ -260,7 +279,7 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
 
   return (
     <>
-      <div data-tauri-drag-region className="action-bar flex items-center gap-1 px-3 py-3 border-b border-border-secondary bg-bg-secondary">
+      <div data-tauri-drag-region className="action-bar flex items-center gap-1 px-3 py-3 border-b border-border-secondary bg-bg-secondary cards:bg-bg-primary cards:gap-1.5 cards:@container cards:[&>button]:rounded-full cards:[&>button]:border cards:[&>button]:border-border-primary">
         {/* Reply / Forward group */}
         {hasLastMessage && (
           <>
@@ -272,7 +291,9 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
               disabled={noReply}
               title={noReply ? t("actionBar.noReply") : defaultReplyMode === "replyAll" ? t("actionBar.replyAllSwitched") : t("actionBar.reply")}
               className="disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
-            />
+            >
+              <ActionLabel tier={1}>{defaultReplyMode === "replyAll" ? t("actionBar.labels.replyAll") : t("actionBar.labels.reply")}</ActionLabel>
+            </Button>
             <Button
               variant="secondary"
               iconOnly
@@ -281,21 +302,29 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
               disabled={noReply}
               title={noReply ? t("actionBar.noReply") : defaultReplyMode === "replyAll" ? t("actionBar.replySwitched") : t("actionBar.replyAll")}
               className="disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
-            />
+            >
+              <ActionLabel tier={1}>{defaultReplyMode === "replyAll" ? t("actionBar.labels.reply") : t("actionBar.labels.replyAll")}</ActionLabel>
+            </Button>
             <Button
               variant="secondary"
               iconOnly
               icon={<Forward size={15} />}
               onClick={() => onForward?.()}
               title={t("actionBar.forward")}
-            />
+            >
+              <ActionLabel tier={1}>{t("actionBar.labels.forward")}</ActionLabel>
+            </Button>
             <Separator />
           </>
         )}
 
         {/* Core actions group */}
-        <Button variant="secondary" iconOnly icon={<Archive size={15} />} onClick={handleArchive} title={t("actionBar.archive")} />
-        <Button variant="secondary" iconOnly icon={<Trash2 size={15} />} onClick={handleDelete} title={t("actionBar.deleteThread")} />
+        <Button variant="secondary" iconOnly icon={<Archive size={15} />} onClick={handleArchive} title={t("actionBar.archive")}>
+          <ActionLabel tier={1}>{t("actionBar.labels.archive")}</ActionLabel>
+        </Button>
+        <Button variant="secondary" iconOnly icon={<Trash2 size={15} />} onClick={handleDelete} title={t("actionBar.deleteThread")}>
+          <ActionLabel tier={2}>{t("actionBar.labels.delete")}</ActionLabel>
+        </Button>
         {messages && messages.length > 0 && (
           <Button variant="secondary" iconOnly icon={<Trash size={15} />} onClick={handleDeleteMessage} title={t("actionBar.deleteMessage")} />
         )}
@@ -305,7 +334,9 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
           icon={thread.isRead ? <Mail size={15} /> : <MailOpen size={15} />}
           onClick={handleToggleRead}
           title={thread.isRead ? t("actionBar.markUnread") : t("actionBar.markRead")}
-        />
+        >
+          <ActionLabel tier={2}>{thread.isRead ? t("actionBar.markUnread") : t("actionBar.markRead")}</ActionLabel>
+        </Button>
         <Button
           variant="secondary"
           iconOnly
@@ -314,7 +345,9 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
           title={thread.isStarred ? t("actionBar.unstar") : t("actionBar.star")}
           className={thread.isStarred ? "text-warning" : ""}
         />
-        <Button variant="secondary" iconOnly icon={<Clock size={15} />} onClick={() => setShowSnooze(true)} title={t("actionBar.snooze")} />
+        <Button variant="secondary" iconOnly icon={<Clock size={15} />} onClick={() => setShowSnooze(true)} title={t("actionBar.snooze")}>
+          <ActionLabel tier={2}>{t("actionBar.labels.snooze")}</ActionLabel>
+        </Button>
         {isSnoozed && (
           <Button
             variant="secondary"

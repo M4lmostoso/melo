@@ -77,6 +77,7 @@ import { interpolateVariables } from "@/utils/templateVariables";
 import { sanitizeHtml } from "@/utils/sanitize";
 import { t } from "@/i18n";
 import { fetchForwardAttachments } from "@/services/email/forwardAttachments";
+import { CARD_SURFACE } from "@/constants/uiStyle";
 
 const COMPOSER_FONT_MAP: Record<ComposerFontFamily, string> = FONT_FAMILY_STACKS;
 
@@ -1113,14 +1114,14 @@ const getFullHtml = useCallback(() => {
 
   return (
     <div
-      className={`relative flex-1 bg-bg-primary flex flex-col min-h-0 ${isDragging ? "border-accent border-2" : "border-transparent"} ${isFullpage ? "pt-7" : ""}`}
+      className={`relative flex-1 bg-bg-primary flex flex-col min-h-0 ${CARD_SURFACE} ${isDragging ? "border-accent border-2 cards:border cards:ring-2 cards:ring-inset cards:ring-accent" : "border-transparent"} ${isFullpage ? "pt-7 cards:pt-0" : ""}`}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
       {isDragging && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-accent/10 rounded-lg pointer-events-none">
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-accent/10 rounded-lg pointer-events-none cards:rounded-(--card-radius)">
           <span className="text-sm font-medium text-accent">
             {t("composer.dropFiles")}
           </span>
@@ -1131,7 +1132,7 @@ const getFullHtml = useCallback(() => {
       {isFullpage && (
         <div
           data-tauri-drag-region
-          className="absolute top-0 left-0 right-0 h-10 flex items-center justify-center z-10 cursor-default"
+          className="absolute top-0 left-0 right-0 h-10 flex items-center justify-center z-10 cursor-default cards:-top-[32px] cards:h-[32px]"
         >
           <span className="text-[12px] font-semibold text-accent truncate max-w-[50%] pointer-events-none">
             {subject.trim() || modeLabel}
@@ -1302,7 +1303,7 @@ const getFullHtml = useCallback(() => {
       </div>
 
       {/* Footer */}
-      <div className="flex items-center justify-between px-4 py-2.5 border-t border-border-primary bg-bg-secondary shrink-0">
+      <div className="flex items-center justify-between px-4 py-2.5 border-t border-border-primary bg-bg-secondary shrink-0 cards:rounded-b-(--card-radius)">
         <div className="flex items-center gap-3">
           {savedLabel && (
             <span

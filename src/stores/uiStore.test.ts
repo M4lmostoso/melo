@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { useUIStore } from "./uiStore";
+import { useUIStore, isUiStyle } from "./uiStore";
 
 vi.mock("@/services/db/settings", () => ({
   setSetting: vi.fn(() => Promise.resolve()),
@@ -216,4 +216,17 @@ describe("uiStore", () => {
     expect(useUIStore.getState().backgroundMode).toBe("flat");
   });
 
+  it("defaults uiStyle to classic and persists changes", () => {
+    expect(useUIStore.getInitialState().uiStyle).toBe("classic");
+    useUIStore.getState().setUiStyle("cards");
+    expect(useUIStore.getState().uiStyle).toBe("cards");
+    expect(setSetting).toHaveBeenCalledWith("ui_style", "cards");
+  });
+
+  it("isUiStyle accepts only known styles", () => {
+    expect(isUiStyle("classic")).toBe(true);
+    expect(isUiStyle("cards")).toBe(true);
+    expect(isUiStyle("bogus")).toBe(false);
+    expect(isUiStyle(null)).toBe(false);
+  });
 });

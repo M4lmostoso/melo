@@ -13,6 +13,12 @@ export type DefaultReplyMode = "reply" | "replyAll";
 export type MarkAsReadBehavior = "instant" | "2s" | "manual";
 export type FontScale = "small" | "default" | "large" | "xlarge";
 export type BackgroundMode = "flat" | "aurora" | "spotlight";
+/** Visual style, independent of the accent: "cards" = floating panels + card rows. */
+export type UiStyle = "classic" | "cards";
+
+export function isUiStyle(v: unknown): v is UiStyle {
+  return v === "classic" || v === "cards";
+}
 export type ComposerFontFamily = FontFamilyId;
 export type AppFontFamily = FontFamilyId;
 export type ComposerFontSize =
@@ -83,6 +89,7 @@ interface UIState {
   taskSidebarVisible: boolean;
   sidebarNavConfig: SidebarNavItem[] | null;
   backgroundMode: BackgroundMode;
+  uiStyle: UiStyle;
   isOnline: boolean;
   /** Set by ai/failureMonitor after repeated AI failures while online (banner). */
   aiFailure: AiFailureState | null;
@@ -118,6 +125,7 @@ interface UIState {
   setSidebarNavConfig: (config: SidebarNavItem[]) => void;
   restoreSidebarNavConfig: (config: SidebarNavItem[]) => void;
   setBackgroundMode: (mode: BackgroundMode) => void;
+  setUiStyle: (style: UiStyle) => void;
   setOnline: (online: boolean) => void;
   setAiFailure: (failure: AiFailureState | null) => void;
   setPendingOpsCount: (count: number) => void;
@@ -151,6 +159,7 @@ export const useUIStore = create<UIState>((set) => ({
   taskSidebarVisible: false,
   sidebarNavConfig: null,
   backgroundMode: "flat",
+  uiStyle: "classic",
   isOnline: true,
   aiFailure: null,
   pendingOpsCount: 0,
@@ -258,6 +267,10 @@ export const useUIStore = create<UIState>((set) => ({
   setBackgroundMode: (backgroundMode) => {
     setSetting("background_mode", backgroundMode).catch(() => {});
     set({ backgroundMode });
+  },
+  setUiStyle: (uiStyle) => {
+    setSetting("ui_style", uiStyle).catch(() => {});
+    set({ uiStyle });
   },
   setOnline: (isOnline) => set({ isOnline }),
   setAiFailure: (aiFailure) => set({ aiFailure }),

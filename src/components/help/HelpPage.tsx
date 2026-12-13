@@ -7,6 +7,7 @@ import { HELP_CATEGORIES, getAllCards, getCategoryById } from "@/constants/helpC
 import { HelpSidebar } from "./HelpSidebar";
 import { HelpSearchBar } from "./HelpSearchBar";
 import { HelpCardGrid } from "./HelpCardGrid";
+import { CARD_PANEL } from "@/constants/uiStyle";
 
 export function HelpPage() {
   const { topic } = useParams({ strict: false }) as { topic?: string };
@@ -51,7 +52,7 @@ export function HelpPage() {
   const activeCategory = getCategoryById(activeTopic);
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-bg-primary/50">
+    <div className={`flex-1 flex flex-col min-w-0 overflow-hidden bg-bg-primary/50 ${CARD_PANEL} cards:bg-bg-primary`}>
       {/* Header */}
       <div className="flex items-center gap-3 px-5 py-3 border-b border-border-primary shrink-0 bg-bg-primary/60 backdrop-blur-sm">
         <button

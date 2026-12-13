@@ -72,6 +72,14 @@ describe("ContactSidebar", () => {
     vi.clearAllMocks();
   });
 
+  it("stays scrollable in the cards style (card overflow-hidden must not win)", async () => {
+    const { container } = render(<ContactSidebar {...defaultProps} />);
+    await waitFor(() => expect(screen.getByTitle("Send email")).toBeInTheDocument());
+    const classes = container.firstElementChild!.className.split(/\s+/);
+    expect(classes).toContain("overflow-y-auto");
+    expect(classes).not.toContain("cards:overflow-hidden");
+  });
+
   it("renders quick action buttons (compose, copy, VIP)", async () => {
     render(<ContactSidebar {...defaultProps} />);
 

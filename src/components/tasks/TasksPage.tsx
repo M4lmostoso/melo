@@ -35,6 +35,7 @@ import { TaskQuickAdd } from "./TaskQuickAdd";
 import { TasksDayPanel } from "./TasksDayPanel";
 import { LinkEmailDialog } from "./LinkEmailDialog";
 import { playSound } from "@/services/soundService";
+import { CARD_PANEL } from "@/constants/uiStyle";
 
 
 interface ThreadGroup {
@@ -322,7 +323,7 @@ export function TasksPage() {
   }, []);
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-bg-primary/50">
+    <div className={`flex-1 flex flex-col min-w-0 overflow-hidden bg-bg-primary/50 ${CARD_PANEL} cards:bg-bg-primary`}>
       {/* Header */}
       <div className="flex items-center justify-between px-5 py-3 border-b border-border-primary shrink-0 bg-bg-primary/60 backdrop-blur-sm">
         <div className="flex items-center gap-2">

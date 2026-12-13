@@ -42,7 +42,7 @@ function ResizableEmailLayout() {
       <EmailList width={emailListWidth} listRef={listRef} />
       <div
         onMouseDown={handleMouseDown}
-        className="w-1 cursor-col-resize bg-border-primary hover:bg-accent/50 active:bg-accent transition-colors shrink-0"
+        className="w-1 cursor-col-resize bg-border-primary hover:bg-accent/50 active:bg-accent transition-colors shrink-0 cards:w-2 cards:bg-transparent cards:rounded-full"
       />
       <ReadingPane />
     </div>
@@ -61,7 +61,7 @@ export function MailLayout() {
   }
 
   return (
-    <div className={`flex flex-1 min-w-0 ${readingPanePosition === "bottom" ? "flex-col" : "flex-row"}`}>
+    <div className={`flex flex-1 min-w-0 cards:gap-2 ${readingPanePosition === "bottom" ? "flex-col" : "flex-row"}`}>
       <ErrorBoundary name="EmailList">
         <EmailList />
       </ErrorBoundary>

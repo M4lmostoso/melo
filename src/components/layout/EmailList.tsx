@@ -36,6 +36,7 @@ import { EmailListEmptyState } from "./EmailListEmptyState";
 import { OutgoingQueueView } from "./OutgoingQueueView";
 import { ScheduledEmailListView } from "./ScheduledEmailListView";
 import { splitAddressList } from "@/utils/emailUtils";
+import { CARD_PANEL } from "@/constants/uiStyle";
 
 const PAGE_SIZE = 50;
 
@@ -1012,11 +1013,11 @@ export function EmailList({ width, listRef }: { width?: number; listRef?: React.
   return (
     <div
       ref={listRef}
-      className={`flex flex-col bg-bg-secondary/50 glass-panel ${
+      className={`flex flex-col bg-bg-secondary/50 glass-panel ${CARD_PANEL} cards:bg-bg-secondary ${
         readingPanePosition === "right"
           ? "min-w-[240px] shrink-0"
           : readingPanePosition === "bottom"
-            ? "w-full border-b border-border-primary h-[40%] min-h-[200px]"
+            ? "w-full border-b border-border-primary h-[40%] min-h-[200px] cards:border-b"
             : "w-full flex-1"
       }`}
       style={readingPanePosition === "right" && width ? { width } : undefined}

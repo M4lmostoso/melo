@@ -369,7 +369,7 @@ export function InlineReply({ thread, messages, accountId, noReply, onSent, onFo
   const modeLabel = mode === "reply" ? t("email.inlineReply.reply") : mode === "replyAll" ? t("email.inlineReply.replyAll") : t("email.inlineReply.forward");
 
   return (
-    <div ref={containerRef} className="mx-4 my-3 border border-border-primary rounded-lg overflow-hidden bg-bg-primary">
+    <div ref={containerRef} className="mx-4 my-3 border border-border-primary rounded-lg overflow-hidden bg-bg-primary cards:rounded-xl cards:shadow-(--card-shadow)">
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 bg-bg-secondary border-b border-border-secondary">
         <div className="flex items-center gap-2">

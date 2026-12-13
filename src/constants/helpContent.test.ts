@@ -41,6 +41,18 @@ describe("helpContent", () => {
     }
   });
 
+  it("documents the interface style and the 9 accent presets", () => {
+    const appearance = getCategoryById("appearance")!;
+    const style = appearance.cards.find((c) => c.id === "interface-style");
+    expect(style).toBeDefined();
+    expect(style!.description).toContain("Cards");
+    expect(style!.relatedSettingsTab).toBe("general");
+    expect(style!.description).toContain("thread window");
+    const accents = appearance.cards.find((c) => c.id === "accent-colors")!;
+    expect(accents.summary).toContain("9");
+    expect(accents.description).toContain("Indigo");
+  });
+
   it("no duplicate card IDs across all categories", () => {
     const allCards = getAllCards();
     const ids = allCards.map((c) => c.id);

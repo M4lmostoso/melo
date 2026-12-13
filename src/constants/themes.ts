@@ -11,7 +11,8 @@ export type ColorThemeId =
   | "night_bordeaux"  // Now: Claret
   | "orange"          // Now: Persimmon
   | "golden_bronze"   // Now: Amber (default Melo)
-  | "gunmetal";       // Now: Slate
+  | "gunmetal"        // Now: Slate
+  | "indigo";
 
 interface ThemeColors {
   accent: string;
@@ -197,6 +198,27 @@ export const COLOR_THEMES: ColorTheme[] = [
       accentLowerBar: "#28343E",
       bgSelected: "rgba(123, 150, 171, 0.10)",
       sidebarActive: "#7B96AB",
+    },
+  },
+  {
+    id: "indigo",
+    name: "Indigo",
+    swatch: "#3E3FA8",
+    light: {
+      accent: "#3E3FA8",
+      accentHover: "#2F308A",
+      accentLight: "rgba(62, 63, 168, 0.10)",
+      accentLowerBar: "#3E3FA8",
+      bgSelected: "rgba(62, 63, 168, 0.10)",
+      sidebarActive: "#3E3FA8",
+    },
+    dark: {
+      accent: "#8B8EF0",
+      accentHover: "#A3A5F4",
+      accentLight: "rgba(139, 142, 240, 0.14)",
+      accentLowerBar: "#3E3FA8",
+      bgSelected: "rgba(139, 142, 240, 0.10)",
+      sidebarActive: "#8B8EF0",
     },
   },
 ];

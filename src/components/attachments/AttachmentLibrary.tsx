@@ -27,6 +27,7 @@ import { useMultiSelect } from "@/hooks/useMultiSelect";
 import { useDragOut } from "@/hooks/useDragOut";
 import { toAttachmentRef, openAttachmentWithDefaultApp } from "@/services/attachments/attachmentActions";
 import { openAttachmentPreviewWindow } from "@/services/attachments/previewWindow";
+import { CARD_PANEL } from "@/constants/uiStyle";
 
 type ViewMode = "grid" | "list";
 
@@ -289,7 +290,7 @@ export function AttachmentLibrary() {
   const searchRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden">
+    <div className={`flex-1 flex flex-col h-full overflow-hidden ${CARD_PANEL} cards:bg-bg-primary`}>
       {/* Header */}
       <div className="shrink-0 px-4 py-3 border-b border-border-primary">
         <div className="flex items-center gap-3 flex-wrap">

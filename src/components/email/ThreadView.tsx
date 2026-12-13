@@ -32,6 +32,7 @@ import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { MessageSkeleton } from "@/components/ui/Skeleton";
 import { RawMessageModal } from "./RawMessageModal";
 import { t } from "@/i18n";
+import { CARD_PANEL } from "@/constants/uiStyle";
 
 const INITIAL_MESSAGES_TO_SHOW = 20;
 
@@ -703,8 +704,8 @@ const handlePrint = useCallback(async () => {
   const sidebarName = contactSidebarTarget ? contactSidebarTarget.name : primarySenderName;
 
   return (
-    <div className="flex h-full @container relative select-none">
-      <div className="flex flex-col flex-1 min-w-0">
+    <div className="flex h-full @container relative select-none cards:gap-2">
+      <div className={`flex flex-col flex-1 min-w-0 ${CARD_PANEL} cards:bg-bg-primary`}>
         {/* Unified action bar */}
         <ActionBar
           thread={thread}
@@ -768,7 +769,7 @@ const handlePrint = useCallback(async () => {
         />
 
         {/* Messages */}
-        <div ref={scrollContainerRef} className="flex-1 overflow-y-auto">
+        <div ref={scrollContainerRef} className="flex-1 overflow-y-auto cards:bg-bg-secondary cards:py-1">
           <ErrorBoundary name="MessageList">
             {hiddenCount > 0 && (
               <div className="px-6 py-3 border-b border-border-secondary">

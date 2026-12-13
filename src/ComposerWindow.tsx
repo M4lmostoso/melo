@@ -4,7 +4,8 @@ import { UndoSendToast } from "./components/composer/UndoSendToast";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { useAccountStore } from "./stores/accountStore";
 import { useComposerStore } from "./stores/composerStore";
-import { useUIStore } from "./stores/uiStore";
+import { useUIStore, isUiStyle } from "./stores/uiStore";
+import { useUiStyleClass } from "./hooks/useUiStyleClass";
 // import { runMigrations } from "./services/db/migrations";
 import { getAllAccounts } from "./services/db/accounts";
 import { loadSoul, startSoulWatcher } from "./services/ai/soulService";
@@ -19,6 +20,7 @@ import { closeSelfWindow } from "./services/windowLifecycle";
 
 export default function ComposerWindow() {
   const { setTheme, setFontScale, setAppFontFamily, setColorTheme, setComposerFontFamily, setComposerFontSize } = useUIStore();
+  useUiStyleClass();
   const { setAccounts } = useAccountStore();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +67,12 @@ export default function ComposerWindow() {
           COLOR_THEMES.some((t) => t.id === savedColorTheme)
         ) {
           setColorTheme(savedColorTheme as ColorThemeId);
+        }
+
+        // Restore UI style (classic / cards)
+        const savedUiStyle = await getSetting("ui_style");
+        if (isUiStyle(savedUiStyle)) {
+          useUIStore.setState({ uiStyle: savedUiStyle });
         }
 
         // Restore composer font family
@@ -303,7 +311,10 @@ export default function ComposerWindow() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-bg-primary text-text-primary overflow-hidden">
+    <div
+      data-tauri-drag-region
+      className="flex flex-col h-screen bg-bg-primary text-text-primary overflow-hidden cards:bg-transparent cards:px-2 cards:pb-2 cards:pt-[32px]"
+    >
       <div className="flex-1 flex flex-col min-h-0">
         <ErrorBoundary name="Composer">
           <Composer />

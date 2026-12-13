@@ -37,6 +37,16 @@ describe("themes", () => {
     expect(slate.name).toBe("Slate");
   });
 
+  it("includes the Indigo accent", () => {
+    expect(COLOR_THEMES).toHaveLength(9);
+    const indigo = getThemeById("indigo");
+    expect(indigo.id).toBe("indigo");
+    expect(indigo.name).toBe("Indigo");
+    expect(indigo.swatch).toBe("#3E3FA8");
+    expect(indigo.light.accent).toBe("#3E3FA8");
+    expect(indigo.dark.accent).toBe("#8B8EF0");
+  });
+
   it("getThemeById falls back to golden_bronze for unknown ID", () => {
     const fallback = getThemeById("nonexistent");
     expect(fallback.id).toBe("golden_bronze");

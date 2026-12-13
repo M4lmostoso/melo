@@ -53,6 +53,8 @@
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* "Schede" UI style — <html class="ui-cards">, toggled by useUiStyleClass. */
+@custom-variant cards (&:where(.ui-cards, .ui-cards *));
 
 /*
  * Dark mode overrides — applied when <html class="dark">
@@ -84,6 +86,61 @@
     --glass-border: rgba(255, 255, 255, 0.06);
     --glass-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
     --glass-highlight: transparent;
+}
+
+/*
+ * "Schede" (cards) UI style — neutral surfaces, floating panels.
+ * Accent tokens are NOT redefined here: the chosen accent (set inline on
+ * <html>) applies to both styles. Light/dark selectors are explicit so the
+ * light block never overrides .dark and vice versa.
+ */
+html.ui-cards:not(.dark) {
+    --color-bg-primary: #FFFFFF;
+    --color-bg-secondary: #FAFAF8;
+    --color-bg-tertiary: #F1F0EC;
+    --color-bg-hover: rgba(20, 20, 30, 0.035);
+
+    --color-text-primary: #1B1B1F;
+    --color-text-secondary: #55555E;
+    --color-text-tertiary: #85858F;
+
+    --color-border-primary: rgba(20, 20, 30, 0.09);
+    --color-border-secondary: rgba(20, 20, 30, 0.05);
+
+    --color-sidebar-bg: #FFFFFF;
+    --color-sidebar-text: #1B1B1F;
+    --color-sidebar-hover: rgba(20, 20, 30, 0.04);
+
+    --card-radius: 14px;
+    --card-shadow: 0 1px 2px rgba(20, 20, 40, 0.05), 0 4px 14px rgba(20, 20, 40, 0.04);
+    --glass-shadow: var(--card-shadow);
+    --glass-highlight: 0 0 0 0 transparent;
+}
+
+html.dark.ui-cards {
+    --color-bg-primary: #1F2023;
+    --color-bg-secondary: #232428;
+    --color-bg-tertiary: #2C2D31;
+    --color-bg-hover: rgba(255, 255, 255, 0.04);
+
+    --color-border-primary: rgba(255, 255, 255, 0.08);
+    --color-border-secondary: rgba(255, 255, 255, 0.05);
+
+    --color-sidebar-bg: #1F2023;
+    --color-sidebar-hover: rgba(255, 255, 255, 0.04);
+
+    --card-radius: 14px;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.25);
+    --glass-shadow: var(--card-shadow);
+    --glass-highlight: 0 0 0 0 transparent;
+}
+
+html.ui-cards body {
+    background: #F3F2EE;
+}
+
+html.dark.ui-cards body {
+    background: #141517;
 }
 
 /* Font scale — set on <html> like .dark */
@@ -245,6 +302,15 @@ html.dark.bg-spotlight .animated-bg::after {
     backdrop-filter: blur(var(--glass-blur));
     -webkit-backdrop-filter: blur(var(--glass-blur));
     box-shadow: var(--glass-shadow), var(--glass-highlight);
+}
+
+/* Cards style: a glass wrapper that only hosts its own cards (the reading pane
+   around ThreadView) must not draw a square shadow behind them. Unlayered on
+   purpose — .glass-panel is unlayered too, so a cards: utility can't win. */
+html.ui-cards .glass-panel.cards-bare {
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
 }
 
 .glass-modal {

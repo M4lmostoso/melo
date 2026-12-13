@@ -33,6 +33,7 @@ import { CalendarTab } from "./tabs/CalendarTab";
 import { AboutTab } from "./tabs/AboutTab";
 import { SoundsTab } from "./tabs/SoundsTab";
 import { DatabaseTab } from "./tabs/DatabaseTab";
+import { CARD_PANEL } from "@/constants/uiStyle";
 
 type SettingsTab =
   | "general"
@@ -98,7 +99,7 @@ export function SettingsPage() {
   const activeTabDef = allTabs.find((t) => t.id === activeTab);
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-bg-primary/50">
+    <div className={`flex-1 flex flex-col min-w-0 overflow-hidden bg-bg-primary/50 ${CARD_PANEL} cards:bg-bg-primary`}>
       {/* Header */}
       <div className="flex items-center gap-3 px-5 py-3 border-b border-border-primary shrink-0 bg-bg-primary/60 backdrop-blur-sm">
         <button

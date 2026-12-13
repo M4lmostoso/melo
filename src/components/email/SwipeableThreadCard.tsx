@@ -318,7 +318,10 @@ export function SwipeableThreadCard(props: SwipeableThreadCardProps) {
         transition: collapsed ? "max-height 240ms ease-in" : undefined,
       }}
     >
-      <div style={{ position: "relative" }}>
+      <div
+        style={{ position: "relative" }}
+        className="cards:mx-3 cards:my-1.5 cards:rounded-xl cards:overflow-hidden cards:border cards:border-border-primary cards:shadow-(--card-shadow)"
+      >
 
 {/* Left reveal — Trash */}
          <div
@@ -390,7 +393,7 @@ export function SwipeableThreadCard(props: SwipeableThreadCardProps) {
               setPhase("idle");
             }
           }}
-          className={isDragging ? "swiping-active" : ""}
+          className={`cards:bg-bg-primary ${isDragging ? "swiping-active" : ""}`}
           style={cardStyle}
         >
           <ThreadCard {...props} />

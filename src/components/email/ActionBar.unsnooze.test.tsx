@@ -85,3 +85,22 @@ describe("ActionBar — unsnooze", () => {
     expect(store.removeThread).not.toHaveBeenCalled();
   });
 });
+
+describe("ActionBar — text labels (cards style)", () => {
+  it("renders short labels that only show in cards style when the bar is wide enough", () => {
+    render(<ActionBar thread={thread(["INBOX"])} messages={[]} />);
+    const archive = screen.getByText("Archive");
+    // hidden by default (classic never shows it); cards + container width reveal it
+    expect(archive.className.split(/\s+/)).toContain("hidden");
+    expect(archive.className).toMatch(/cards:@\[\d+rem\]:inline/);
+    expect(screen.getByText("Snooze").className.split(/\s+/)).toContain("hidden");
+  });
+
+  it("keeps the full tooltip as the accessible name when the label is visible", () => {
+    render(<ActionBar thread={thread(["INBOX"])} messages={[]} />);
+    // label span is aria-hidden: the name stays "Archive (e)", not the short "Archive"
+    expect(screen.getByText("Archive").getAttribute("aria-hidden")).toBe("true");
+    expect(screen.getByRole("button", { name: "Archive (e)" })).toBeInTheDocument();
+  });
+});
+

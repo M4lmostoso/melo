@@ -90,6 +90,34 @@ describe("MessageItem", () => {
     expect(wrapper.className).not.toContain("bg-red-500");
   });
 
+  it("cards style keeps the spam tint (no opaque card background on spam)", () => {
+    const { container } = render(
+      <MessageItem message={makeMessage()} isLast={true} blockImages={false} isSpam={true} />,
+    );
+    const classes = container.firstElementChild!.className.split(/\s+/);
+    expect(classes).not.toContain("cards:bg-bg-primary");
+  });
+
+  it("cards style never overrides the left (unread) border color", () => {
+    const { container } = render(
+      <MessageItem message={makeMessage()} isLast={true} blockImages={false} />,
+    );
+    const classes = container.firstElementChild!.className.split(/\s+/);
+    // border-color shorthand would repaint border-l-accent grey
+    expect(classes).not.toContain("cards:border-border-primary");
+    expect(classes).toContain("cards:border-y-border-primary");
+    expect(classes).toContain("cards:border-r-border-primary");
+  });
+
+  it("cards style gives read messages a full card border on the left", () => {
+    const { container } = render(
+      <MessageItem message={makeMessage()} isLast={true} blockImages={false} />,
+    );
+    const classes = container.firstElementChild!.className.split(/\s+/);
+    expect(classes).toContain("border-l-transparent");
+    expect(classes).toContain("cards:border-l-border-primary");
+  });
+
   it("applies focus ring when focused prop is true", () => {
     const { container } = render(
       <MessageItem message={makeMessage()} isLast={false} blockImages={false} focused={true} />,

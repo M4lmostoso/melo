@@ -64,6 +64,7 @@ import {
   Paperclip,
   Tags,
   FolderInput,
+  LayoutGrid,
 } from "lucide-react";
 
 // ---------- Types ----------
@@ -1187,14 +1188,29 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         id: "accent-colors",
         icon: Palette,
         title: "Accent colors",
-        summary: "8 color presets to personalize the app.",
+        summary: "9 color presets to personalize the app.",
         description:
-          "Choose from 8 accent color presets to personalize the look of the app: Amber (default), Ink Black, Prussian Blue, Sage, Iris, Claret, Persimmon, or Slate. Each preset has separate light and dark mode variants that are optimized for readability. The accent color is used for buttons, active states, links, badges, and highlights throughout the app. Accent colors are independent of the light/dark theme.",
+          "Choose from 9 accent color presets to personalize the look of the app: Amber (default), Ink Black, Prussian Blue, Sage, Iris, Claret, Persimmon, Slate, or Indigo. Each preset has separate light and dark mode variants that are optimized for readability. The accent color is used for buttons, active states, links, badges, and highlights throughout the app. Accent colors are independent of the light/dark theme.",
         tips: [
           { text: "Change accent color in Settings > General." },
-          { text: "8 presets: Amber (default), Ink Black, Prussian Blue, Sage, Iris, Claret, Persimmon, Slate." },
+          { text: "9 presets: Amber (default), Ink Black, Prussian Blue, Sage, Iris, Claret, Persimmon, Slate, Indigo." },
           { text: "Each color has optimized light and dark variants." },
           { text: "Accent color is independent of light/dark theme." },
+        ],
+        relatedSettingsTab: "general",
+      },
+      {
+        id: "interface-style",
+        icon: LayoutGrid,
+        title: "Interface style",
+        summary: "Classic look or floating Cards.",
+        description:
+          "Choose how the app is drawn: Classic (the original look, with joined panels) or Cards, where the sidebar, the email list, the reading pane, the contact panel, the Settings, Tasks, Calendar, Attachments and Help pages and the separate thread window become rounded cards floating on a neutral background. In Cards every conversation in the list is its own card (the selected one is marked with an accent bar), every message in a thread is a card, and the main toolbar buttons show a short text label when the reading pane is wide enough, falling back to icons only when space is tight. The style only changes the look: everything the list and the thread show stays the same. It works with any accent color and with light and dark mode — Cards with Indigo gives the full look it was designed with.",
+        tips: [
+          { text: "Change it in Settings > General > Interface style." },
+          { text: "Works with every accent color and with dark mode." },
+          { text: "Toolbar labels appear when the reading pane is wide enough." },
+          { text: "Pair Cards with the Indigo accent for the original design." },
         ],
         relatedSettingsTab: "general",
       },

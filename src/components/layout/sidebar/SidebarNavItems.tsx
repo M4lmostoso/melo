@@ -33,7 +33,7 @@ export function DroppableNavItem({
       onClick={onClick}
       onContextMenu={onContextMenu}
       title={title}
-      className={`flex items-center w-full py-2 text-sm transition-colors press-scale ${collapsed ? "justify-center px-0" : "gap-3 px-3 text-left"
+      className={`flex items-center w-full py-2 text-sm transition-colors press-scale cards:rounded-lg cards:mx-2 cards:w-[calc(100%-1rem)] ${collapsed ? "justify-center px-0" : "gap-3 px-3 text-left"
         } ${isOver
           ? "bg-accent/20 ring-1 ring-accent"
           : isActive
@@ -70,7 +70,7 @@ export function DroppableAccountSubItem({
     <div ref={setNodeRef} className="block w-full">
       <button
         onClick={onClick}
-        className={`flex items-center gap-2 w-full py-2 pl-6 pr-8 text-left text-[0.8125rem] transition-colors ${
+        className={`flex items-center gap-2 w-full py-2 pl-6 pr-8 text-left text-[0.8125rem] transition-colors cards:rounded-lg cards:mx-2 cards:w-[calc(100%-1rem)] ${
           isOver
             ? "bg-accent/20 border-l-2 border-accent pl-[22px]"
             : isActive
@@ -126,7 +126,7 @@ export function ExpandableNavItem({
         ref={setNodeRef}
         onClick={onNavigate}
         title={label}
-        className={`flex items-center justify-center w-full py-2 text-sm transition-colors press-scale ${
+        className={`flex items-center justify-center w-full py-2 text-sm transition-colors press-scale cards:rounded-lg cards:mx-2 cards:w-[calc(100%-1rem)] ${
           highlighted
             ? "bg-accent/20 ring-1 ring-accent"
             : isActive
@@ -144,7 +144,7 @@ export function ExpandableNavItem({
       ref={setNodeRef}
       data-section-header={id}
       style={leftBorderColor ? { borderLeft: `3px solid ${leftBorderColor}` } : undefined}
-      className={`flex items-center w-full text-sm transition-colors ${
+      className={`flex items-center w-full text-sm transition-colors cards:rounded-lg cards:mx-2 cards:w-[calc(100%-1rem)] ${
         highlighted
           ? "bg-accent/20 ring-1 ring-accent"
           : isActive
@@ -200,7 +200,7 @@ export function DroppableLabelItem({
     <div
       ref={setNodeRef}
       onContextMenu={onContextMenu}
-      className={`group flex items-center w-full py-1.5 text-sm transition-colors ${
+      className={`group flex items-center w-full py-1.5 text-sm transition-colors cards:rounded-lg cards:mx-2 cards:w-[calc(100%-1rem)] ${
         collapsed ? "justify-center px-0" : "gap-2 px-3"
       } ${
         isOver

@@ -6,7 +6,8 @@ import { UndoSendToast } from "./components/composer/UndoSendToast";
 import { CommandPalette } from "./components/search/CommandPalette";
 import { ShortcutsHelp } from "./components/search/ShortcutsHelp";
 import { AskInbox } from "./components/search/AskInbox";
-import { useUIStore } from "./stores/uiStore";
+import { useUIStore, isUiStyle } from "./stores/uiStore";
+import { useUiStyleClass } from "./hooks/useUiStyleClass";
 import { useAccountStore } from "./stores/accountStore";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import {
@@ -129,6 +130,12 @@ import {
 } from "./services/ai/embeddingBackfill";
 import { runUrgencyBackfill, runExtinguishBackfill } from "./services/ai/urgencyPipeline";
 
+// macOS draws no TitleBar (Overlay title bar): in the cards style the cards
+// start below the traffic-light band (32px, fixed: the native
+// title bar does not follow the font scale), so the native buttons sit in the
+// draggable gap above them instead of on a card's rounded corner.
+const isMacPlatform = navigator.userAgent.includes("Macintosh");
+
 /**
  * How long startup may hold the splash screen before the main window takes
  * over. Well past a cold start on a large mailbox (~5s here), short enough that
@@ -200,6 +207,7 @@ export default function App() {
   const appFontFamily = useUIStore((s) => s.appFontFamily);
   const colorTheme = useUIStore((s) => s.colorTheme);
   const backgroundMode = useUIStore((s) => s.backgroundMode);
+  useUiStyleClass();
   const sidebarCollapsed = useUIStore((s) => s.sidebarCollapsed);
   const [showAddAccount, setShowAddAccount] = useState(false);
   const [initialized, setInitialized] = useState(false);
@@ -1025,6 +1033,12 @@ export default function App() {
           ui.setBackgroundMode(savedBgMode);
         }
 
+        // Restore UI style (classic / cards)
+        const savedUiStyle = await getSetting("ui_style");
+        if (isUiStyle(savedUiStyle)) {
+          ui.setUiStyle(savedUiStyle);
+        }
+
         // Restore UI language preference
         const savedLanguage = await getSetting("ui_language");
         if (savedLanguage) {
@@ -1538,7 +1552,7 @@ export default function App() {
       <ToastHost />
       <div className="animated-bg" aria-hidden="true" />
       <TitleBar />
-      <div className="flex flex-1 min-w-0 overflow-hidden">
+      <div data-tauri-drag-region className={`flex flex-1 min-w-0 overflow-hidden cards:gap-2 cards:px-2 cards:pb-2 ${isMacPlatform ? "cards:pt-[32px]" : ""}`}>
         <DndProvider>
           <ErrorBoundary name="Sidebar">
             <Sidebar

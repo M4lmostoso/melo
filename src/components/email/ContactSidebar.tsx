@@ -20,6 +20,7 @@ import { navigateToThread } from "@/router/navigate";
 import { formatRelativeDate } from "@/utils/date";
 import { formatFileSize, getFileIcon } from "@/utils/fileTypeHelpers";
 import { AuthBadge } from "./AuthBadge";
+import { CARD_SURFACE } from "@/constants/uiStyle";
 
 interface ContactSidebarProps {
   email: string;
@@ -197,7 +198,7 @@ export function ContactSidebar({ email, name, accountId, onClose }: ContactSideb
   const domain = email.includes("@") ? email.split("@")[1] : null;
 
   return (
-    <div className="w-72 h-full border-l border-border-primary bg-bg-secondary overflow-y-auto shrink-0">
+    <div className={`w-72 h-full border-l border-border-primary bg-bg-secondary overflow-y-auto shrink-0 ${CARD_SURFACE} cards:bg-bg-primary`}>
       <div className="p-4">
         {/* Close button */}
         <div className="flex justify-end -mt-1 -mr-1 mb-1">

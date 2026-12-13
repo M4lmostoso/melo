@@ -5,7 +5,8 @@ import { UndoSendToast } from "./components/composer/UndoSendToast";
 import { TitleBar } from "./components/layout/TitleBar";
 import { useComposerStore } from "./stores/composerStore";
 import { useAccountStore } from "./stores/accountStore";
-import { useUIStore } from "./stores/uiStore";
+import { useUIStore, isUiStyle } from "./stores/uiStore";
+import { useUiStyleClass } from "./hooks/useUiStyleClass";
 import { runMigrations } from "./services/db/migrations";
 import { getAllAccounts } from "./services/db/accounts";
 import { loadSoul, startSoulWatcher } from "./services/ai/soulService";
@@ -22,6 +23,7 @@ const isMac = navigator.userAgent.includes("Macintosh");
 
 export default function ThreadWindow() {
   const { setTheme, setFontScale, setAppFontFamily, setColorTheme } = useUIStore();
+  useUiStyleClass();
   const { setAccounts } = useAccountStore();
   const composerOpen = useComposerStore((s) => s.isOpen);
   const [thread, setThread] = useState<Thread | null>(null);
@@ -86,6 +88,12 @@ export default function ThreadWindow() {
           COLOR_THEMES.some((t) => t.id === savedColorTheme)
         ) {
           setColorTheme(savedColorTheme as ColorThemeId);
+        }
+
+        // Restore UI style (classic / cards)
+        const savedUiStyle = await getSetting("ui_style");
+        if (isUiStyle(savedUiStyle)) {
+          useUIStore.setState({ uiStyle: savedUiStyle });
         }
 
         // Load accounts into store
@@ -231,14 +239,19 @@ export default function ThreadWindow() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-bg-primary text-text-primary">
+    <div className="flex flex-col h-screen bg-bg-primary text-text-primary cards:bg-transparent">
       {/* macOS: reserve a draggable strip for the native traffic-light buttons,
           which the Overlay title bar draws over the top-left of the webview.
           Without it they sit on top of ThreadView's header buttons. */}
-      {isMac && <div className="h-7 shrink-0" data-tauri-drag-region />}
+      {isMac && <div className="h-7 shrink-0 cards:h-[32px]" data-tauri-drag-region />}
       <TitleBar />
-      <ThreadView thread={thread} />
-      {composerOpen && <Composer />}
+      {/* `contents` = no box in classic (layout identical); in the cards style it
+          becomes the padded column holding the thread card and the composer
+          card, leaving the mac strip and the Windows/Linux TitleBar flush. */}
+      <div className="contents cards:flex cards:flex-col cards:flex-1 cards:min-h-0 cards:px-2 cards:pb-2 cards:gap-2">
+        <ThreadView thread={thread} />
+        {composerOpen && <Composer />}
+      </div>
       <UndoSendToast />
     </div>
   );

@@ -148,6 +148,8 @@ export function GeneralTab() {
   const setShowThreadLabels = useUIStore((s) => s.setShowThreadLabels);
   const backgroundMode = useUIStore((s) => s.backgroundMode);
   const setBackgroundMode = useUIStore((s) => s.setBackgroundMode);
+  const uiStyle = useUIStore((s) => s.uiStyle);
+  const setUiStyle = useUIStore((s) => s.setUiStyle);
 
   const gravatarEnabled = useContactsStore((s) => s.gravatarEnabled);
   const [blockRemoteImages, setBlockRemoteImages] = useState(true);
@@ -329,6 +331,16 @@ export function GeneralTab() {
           checked={showThreadLabels}
           onToggle={() => setShowThreadLabels(!showThreadLabels)}
         />
+        <SettingRow label={t("settings.general.uiStyle")}>
+          <select
+            value={uiStyle}
+            onChange={(e) => setUiStyle(e.target.value as "classic" | "cards")}
+            className="w-48 bg-bg-tertiary text-text-primary text-sm px-3 py-1.5 rounded-md border border-border-primary focus:border-accent outline-none"
+          >
+            <option value="classic">{t("settings.general.uiStyleClassic")}</option>
+            <option value="cards">{t("settings.general.uiStyleCards")}</option>
+          </select>
+        </SettingRow>
         <SettingRow label={t("settings.general.backgroundStyle")}>
           <select
             value={backgroundMode}

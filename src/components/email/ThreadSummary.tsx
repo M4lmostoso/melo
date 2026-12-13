@@ -89,7 +89,7 @@ export function ThreadSummary({ threadId, accountId, messages }: ThreadSummaryPr
   if (!available || messages.length < 2) return null;
 
   return (
-    <div className="mx-4 my-2 p-3 rounded-lg bg-accent/5 border border-accent/20">
+    <div className="mx-4 my-2 p-3 rounded-lg bg-accent/5 border border-accent/20 cards:bg-accent-light cards:rounded-xl cards:p-4">
       <button
         onClick={() => setCollapsed(!collapsed)}
         className="flex items-center gap-2 w-full text-left"

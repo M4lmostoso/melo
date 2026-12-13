@@ -13,6 +13,7 @@ import { EventCreateModal } from "./EventCreateModal";
 import { EventDetailModal } from "./EventDetailModal";
 import { CalendarList } from "./CalendarList";
 import { CalendarReauthBanner } from "./CalendarReauthBanner";
+import { CARD_PANEL } from "@/constants/uiStyle";
 
 export function CalendarPage() {
   const activeAccountId = useAccountStore((s) => s.activeAccountId);
@@ -349,7 +350,7 @@ export function CalendarPage() {
 
   if (!hasCalendar) {
     return (
-      <div className="flex-1 flex items-center justify-center text-text-tertiary text-sm">
+      <div className={`flex-1 flex items-center justify-center text-text-tertiary text-sm ${CARD_PANEL} cards:bg-bg-primary`}>
         <div className="text-center">
           <p>{t("calendar.notConfigured")}</p>
           <p className="mt-1 text-xs">{t("calendar.notConfiguredHint")}</p>
@@ -359,7 +360,7 @@ export function CalendarPage() {
   }
 
   return (
-    <div className="flex flex-col flex-1 min-w-0 overflow-hidden bg-bg-primary">
+    <div className={`flex flex-col flex-1 min-w-0 overflow-hidden bg-bg-primary ${CARD_PANEL} cards:bg-bg-primary`}>
       <CalendarToolbar
         currentDate={currentDate}
         view={view}

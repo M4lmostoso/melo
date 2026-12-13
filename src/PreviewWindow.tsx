@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AttachmentPreview } from "./components/email/AttachmentList";
-import { useUIStore } from "./stores/uiStore";
+import { useUIStore, isUiStyle } from "./stores/uiStore";
+import { useUiStyleClass } from "./hooks/useUiStyleClass";
 import { useAccountStore } from "./stores/accountStore";
 import { runMigrations } from "./services/db/migrations";
 import { getAllAccounts } from "./services/db/accounts";
@@ -30,6 +31,7 @@ function closeThisWindow(): void {
  */
 export default function PreviewWindow() {
   const { setTheme, setFontScale, setAppFontFamily, setColorTheme } = useUIStore();
+  useUiStyleClass();
   const { setAccounts } = useAccountStore();
   const [attachment, setAttachment] = useState<DbAttachment | null>(null);
   const [loading, setLoading] = useState(true);
@@ -87,6 +89,12 @@ export default function PreviewWindow() {
           COLOR_THEMES.some((t) => t.id === savedColorTheme)
         ) {
           setColorTheme(savedColorTheme as ColorThemeId);
+        }
+
+        // Restore UI style (classic / cards)
+        const savedUiStyle = await getSetting("ui_style");
+        if (isUiStyle(savedUiStyle)) {
+          useUIStore.setState({ uiStyle: savedUiStyle });
         }
 
         // Accounts + Gmail clients: materializeAttachment fetches from the

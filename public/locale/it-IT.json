@@ -1652,6 +1652,9 @@
       "inboxViewSplit": "Divisa (Categorie)",
       "showThreadLabels": "Mostra etichette nella lista",
       "showThreadLabelsDesc": "Mostra le etichette di ogni conversazione accanto all'anteprima (un pallino in densità compatta)",
+      "uiStyle": "Stile interfaccia",
+      "uiStyleClassic": "Classico",
+      "uiStyleCards": "Schede",
       "backgroundStyle": "Stile sfondo",
       "backgroundFlat": "Piatto (nessuna animazione)",
       "backgroundAurora": "Aurora (bagliore tenue)",
@@ -2136,6 +2139,14 @@
     "save": "Salva"
   },
   "actionBar": {
+    "labels": {
+      "reply": "Rispondi",
+      "replyAll": "Rispondi a tutti",
+      "forward": "Inoltra",
+      "archive": "Archivia",
+      "delete": "Elimina",
+      "snooze": "Posticipa"
+    },
     "openInNewWindow": "Apri in una nuova finestra",
     "reply": "Rispondi (r)",
     "replyAll": "Rispondi a tutti (a)",

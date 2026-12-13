@@ -84,6 +84,7 @@ function TagOff({ size = 14, className }: { size?: number; className?: string })
 }
 import { useOutgoingStore } from "@/stores/outgoingStore";
 import { getOutgoingDbCountByAccount } from "@/services/db/outgoing";
+import { CARD_PANEL } from "@/constants/uiStyle";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -727,11 +728,11 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
   return (
     <aside
       data-tauri-drag-region
-      className={`sidebar no-select flex flex-col bg-sidebar-bg text-sidebar-text border-r border-border-primary transition-all duration-200 glass-panel ${collapsed ? "w-20" : "w-90"
+      className={`sidebar no-select flex flex-col bg-sidebar-bg text-sidebar-text border-r border-border-primary transition-all duration-200 glass-panel ${CARD_PANEL} ${collapsed ? "w-20" : "w-90"
         }`}
     >
       {isMac && (
-        <div className="h-7 shrink-0 flex items-center justify-end pr-1.5" data-tauri-drag-region>
+        <div className="h-7 shrink-0 flex items-center justify-end pr-1.5 cards:h-auto cards:py-1" data-tauri-drag-region>
           <button
             onClick={handleCheckMail}
             disabled={isSyncing}

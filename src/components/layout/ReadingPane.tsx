@@ -6,6 +6,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { ReadingPaneIllustration } from "../ui/illustrations";
 import { ScheduledEmailDetailView } from "./ScheduledEmailDetailView";
 import { t } from "@/i18n";
+import { CARD_PANEL } from "@/constants/uiStyle";
 
 export function ReadingPane() {
   const selectedThreadId = useSelectedThreadId();
@@ -14,7 +15,7 @@ export function ReadingPane() {
 
   if (selectedScheduledEmail) {
     return (
-      <div className="flex-1 bg-bg-primary/50 overflow-hidden glass-panel">
+      <div className={`flex-1 bg-bg-primary/50 overflow-hidden glass-panel ${CARD_PANEL} cards:bg-bg-primary`}>
         <ScheduledEmailDetailView />
       </div>
     );
@@ -22,14 +23,14 @@ export function ReadingPane() {
 
   if (!selectedThread) {
     return (
-      <div data-tauri-drag-region className="flex-1 flex flex-col bg-bg-primary/50 glass-panel">
+      <div data-tauri-drag-region className={`flex-1 flex flex-col bg-bg-primary/50 glass-panel ${CARD_PANEL} cards:bg-bg-primary`}>
         <EmptyState illustration={ReadingPaneIllustration} title={t("layout.titleBar.appName")} subtitle={t("layout.readingPane.selectEmail")} />
       </div>
     );
   }
 
   return (
-    <div className="flex-1 bg-bg-primary/50 overflow-hidden glass-panel">
+    <div className="flex-1 bg-bg-primary/50 overflow-hidden glass-panel cards-bare cards:bg-transparent">
       <ThreadView thread={selectedThread} />
     </div>
   );

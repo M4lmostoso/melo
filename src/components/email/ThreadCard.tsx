@@ -205,7 +205,9 @@ export const ThreadCard = memo(function ThreadCard({ thread, isSelected, onClick
       onContextMenu={handleContextMenu}
       aria-label={`${thread.isRead ? "" : t("threadCard.unreadPrefix")}email from ${senderDisplay}: ${thread.subject ?? t("threadCard.noSubject")}`}
       aria-selected={isSelected}
-      className={`relative w-full text-left border-b border-border-secondary group hover-lift press-scale ${
+      className={`relative w-full text-left border-b border-border-secondary group hover-lift press-scale cards:border-b-0 cards:border-l-[3px] ${
+        isSelected ? "cards:border-l-accent" : "cards:border-l-transparent"
+      } ${
         emailDensity === "compact" ? "pl-4 pr-3 py-1.5" : emailDensity === "spacious" ? "pl-5 pr-4 py-4" : "pl-5 pr-4 py-3"
       } ${
         isDragging
