@@ -85,27 +85,32 @@ export function ContactSidebar({ email, name, accountId, onClose }: ContactSideb
     // Read the row first, THEN refresh: a refresh that finished earlier must
     // not be overwritten by the pre-refresh row.
     (async () => {
-      const c = await getContactByEmail(email);
-      if (cancelled) return;
-      setContact(c);
-      setProfile(c ? toContactProfile(c) : null);
-      setNotes(c?.notes ?? "");
-      if (c?.avatar_url) {
-        setAvatarUrl(c.avatar_url);
-      } else {
-        fetchAndCacheGravatarUrl(email).then((url) => {
-          if (!cancelled) setAvatarUrl(url);
-        });
-      }
+      try {
+        const c = await getContactByEmail(email);
+        if (cancelled) return;
+        setContact(c);
+        setProfile(c ? toContactProfile(c) : null);
+        setNotes(c?.notes ?? "");
+        if (c?.avatar_url) {
+          setAvatarUrl(c.avatar_url);
+        } else {
+          fetchAndCacheGravatarUrl(email).then((url) => {
+            if (!cancelled) setAvatarUrl(url);
+          });
+        }
 
-      // Fill the profile in the background (never rejects; may create the row)
-      const p = await refreshContactProfile(email, name);
-      if (cancelled) return;
-      setProfile(p);
-      const after = await getContactByEmail(email);
-      if (cancelled) return;
-      setContact(after);
-      if (after) setNotes((prev) => prev || (after.notes ?? ""));
+        // Fill the profile in the background (never rejects; creates the row
+        // only when it finds something to store)
+        const p = await refreshContactProfile(email, name);
+        if (cancelled) return;
+        setProfile(p);
+        const after = await getContactByEmail(email);
+        if (cancelled) return;
+        setContact(after);
+        if (after) setNotes((prev) => prev || (after.notes ?? ""));
+      } catch (err) {
+        console.warn("[contact-sidebar] profile load failed:", err);
+      }
     })();
 
     getContactStats(email).then((s) => { if (!cancelled) setStats(s); });

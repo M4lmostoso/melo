@@ -34,9 +34,10 @@ const SEARCH_INPUT =
 /**
  * Layout: rendered as a fragment so every piece is a direct flex child of the
  * sidebar root (`h-full flex flex-col overflow-y-auto`). Nothing here clips:
- * the open body is `flex-1 min-h-[11rem] overflow-y-auto` — it grows into the
- * leftover height, and when the content above is tall its min-height keeps it
- * at ~4 rows so the root (not the body) scrolls.
+ * the open body is `flex-1 overflow-y-auto` plus a per-card min-height
+ * (`MIN_H`: notes 11rem, threads 12.5rem, search cards 14rem) — it grows into
+ * the leftover height, and when the content above is tall its min-height keeps
+ * four full rows visible so the root (not the body) scrolls.
  */
 export function ContactCards(props: ContactCardsProps) {
   const {

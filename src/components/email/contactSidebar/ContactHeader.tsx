@@ -39,6 +39,7 @@ export function ContactHeader({
   const [companyVal, setCompanyVal] = useState("");
   const [phoneVal, setPhoneVal] = useState("");
   const [saving, setSaving] = useState(false);
+  const phoneBtnRef = useRef<HTMLButtonElement>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -96,7 +97,8 @@ export function ContactHeader({
         if (next !== (prev ?? "")) await saveManualProfileField(email, field, next || null);
       }
       const newPhone = phoneVal.trim();
-      if (newPhone) {
+      const newDigits = newPhone.replace(/\D/g, "");
+      if (newPhone && !phones.some((p) => p.value.replace(/\D/g, "") === newDigits)) {
         await saveManualProfileField(email, "phones", [
           ...phones,
           { value: newPhone, type: null, source: "manual" },
@@ -137,7 +139,7 @@ export function ContactHeader({
         {editing ? (
           <div className="w-full space-y-1 mb-0.5">
             <input autoFocus type="text" value={nameVal} onChange={(e) => setNameVal(e.target.value)}
-              onKeyDown={editKeys} disabled={saving} placeholder={t("email.contactSidebar.saveName")} className={inputCls} />
+              onKeyDown={editKeys} disabled={saving} placeholder={t("email.contactSidebar.name")} className={inputCls} />
             <input type="text" value={roleVal} onChange={(e) => setRoleVal(e.target.value)}
               onKeyDown={editKeys} disabled={saving} placeholder={t("email.contactSidebar.jobTitle")} className={inputCls} />
             <input type="text" value={companyVal} onChange={(e) => setCompanyVal(e.target.value)}
@@ -196,6 +198,7 @@ export function ContactHeader({
           <Star size={16} fill={isVip ? "currentColor" : "none"} />
         </button>
         <button
+          ref={phoneBtnRef}
           onClick={() => setPhoneOpen((o) => !o)}
           disabled={phones.length === 0}
           title={phones.length === 0 ? t("email.contactSidebar.noPhones") : t("email.contactSidebar.phone")}
@@ -204,7 +207,12 @@ export function ContactHeader({
           <Phone size={16} />
         </button>
         {phoneOpen && phones.length > 0 && (
-          <PhonePopover phones={phones} onClose={() => setPhoneOpen(false)} onSave={savePhones} />
+          <PhonePopover
+            phones={phones}
+            anchorRef={phoneBtnRef}
+            onClose={() => setPhoneOpen(false)}
+            onSave={savePhones}
+          />
         )}
       </div>
 

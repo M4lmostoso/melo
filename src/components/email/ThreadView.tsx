@@ -846,7 +846,10 @@ const handlePrint = useCallback(async () => {
             onClick={toggleContactSidebar}
           />
           <div className="absolute right-0 top-0 bottom-0 z-20 shadow-xl @[640px]:relative @[640px]:z-auto @[640px]:shadow-none">
+            {/* key: switching contact (e.g. a colleague click) must remount, or an
+                open editor would save the previous contact's values onto the new one */}
             <ContactSidebar
+              key={sidebarEmail}
               email={sidebarEmail}
               name={sidebarName}
               accountId={threadAccountId}

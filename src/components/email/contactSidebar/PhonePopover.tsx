@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { t } from "@/i18n";
 import type { ContactPhone } from "@/services/contacts/signatureParse";
 
 interface PhonePopoverProps {
   phones: ContactPhone[];
+  /** The toggle button: a press on it is not an outside click (it closes via its own toggle). */
+  anchorRef?: React.RefObject<HTMLElement | null>;
   onClose: () => void;
   onSave: (phones: ContactPhone[]) => void | Promise<void>;
 }
 
-export function PhonePopover({ phones, onClose, onSave }: PhonePopoverProps) {
+const digitsOf = (v: string) => v.replace(/\D/g, "");
+
+export function PhonePopover({ phones, anchorRef, onClose, onSave }: PhonePopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -26,7 +30,9 @@ export function PhonePopover({ phones, onClose, onSave }: PhonePopoverProps) {
       onClose();
     };
     const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+      const target = e.target as Node;
+      if (anchorRef?.current?.contains(target)) return;
+      if (ref.current && !ref.current.contains(target)) onClose();
     };
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("mousedown", onDown);
@@ -35,7 +41,7 @@ export function PhonePopover({ phones, onClose, onSave }: PhonePopoverProps) {
       document.removeEventListener("mousedown", onDown);
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [onClose]);
+  }, [onClose, anchorRef]);
 
   const copy = (value: string) => {
     navigator.clipboard.writeText(value);
@@ -44,19 +50,34 @@ export function PhonePopover({ phones, onClose, onSave }: PhonePopoverProps) {
     timerRef.current = setTimeout(() => setCopied(null), 1500);
   };
 
-  const add = async () => {
-    const value = draft.trim();
-    if (!value) return;
-    if (saving) return;
+  const save = async (list: ContactPhone[]) => {
+    if (saving) return false;
     setSaving(true);
     try {
-      await onSave([...phones, { value, type: null, source: "manual" }]);
-      setDraft("");
+      await onSave(list);
+      return true;
     } catch (err) {
       console.error("[contact-header] save failed", err);
+      return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  const add = async () => {
+    const value = draft.trim();
+    if (!value) return;
+    const digits = digitsOf(value);
+    // Same digits already listed: nothing to add.
+    if (phones.some((p) => digitsOf(p.value) === digits)) {
+      setDraft("");
+      return;
+    }
+    if (await save([...phones, { value, type: null, source: "manual" }])) setDraft("");
+  };
+
+  const remove = (index: number) => {
+    void save(phones.filter((_, i) => i !== index));
   };
 
   return (
@@ -64,22 +85,31 @@ export function PhonePopover({ phones, onClose, onSave }: PhonePopoverProps) {
       ref={ref}
       className="absolute left-1/2 -translate-x-1/2 top-full mt-1 z-20 w-56 rounded-lg border border-border-primary bg-bg-primary shadow-lg p-1.5 text-left"
     >
-      {phones.map((p) => (
-        <button
-          key={p.value}
-          onClick={() => copy(p.value)}
-          title={copied === p.value ? t("email.contactSidebar.phoneCopied") : undefined}
-          className="w-full flex items-center justify-between gap-2 px-2 py-1.5 text-xs rounded hover:bg-bg-hover transition-colors"
-        >
-          <span className="text-text-primary truncate">{p.value}</span>
-          {copied === p.value ? (
-            <Check size={12} className="text-success shrink-0" />
-          ) : p.type ? (
-            <span className="text-text-tertiary text-[0.625rem] shrink-0">
-              {t(`email.contactSidebar.phoneTypes.${p.type}`)}
-            </span>
-          ) : null}
-        </button>
+      {phones.map((p, i) => (
+        <div key={`${i}:${p.value}`} className="flex items-center gap-0.5">
+          <button
+            onClick={() => copy(p.value)}
+            title={copied === p.value ? t("email.contactSidebar.phoneCopied") : undefined}
+            className="flex-1 min-w-0 flex items-center justify-between gap-2 px-2 py-1.5 text-xs rounded hover:bg-bg-hover transition-colors"
+          >
+            <span className="text-text-primary truncate">{p.value}</span>
+            {copied === p.value ? (
+              <Check size={12} className="text-success shrink-0" />
+            ) : p.type ? (
+              <span className="text-text-tertiary text-[0.625rem] shrink-0">
+                {t(`email.contactSidebar.phoneTypes.${p.type}`)}
+              </span>
+            ) : null}
+          </button>
+          <button
+            onClick={() => remove(i)}
+            disabled={saving}
+            title={t("email.contactSidebar.removePhone")}
+            className="shrink-0 p-1 text-text-tertiary hover:text-danger rounded hover:bg-bg-hover transition-colors"
+          >
+            <X size={12} />
+          </button>
+        </div>
       ))}
       <input
         type="text"

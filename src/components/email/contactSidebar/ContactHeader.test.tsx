@@ -138,4 +138,44 @@ describe("ContactHeader", () => {
       "mario@acme.it", "phones", [{ value: "+39 02 1234", type: null, source: "manual" }],
     ));
   });
+
+  it("labels the name input 'Name', not the save action", () => {
+    setup(base);
+    fireEvent.click(screen.getByTitle("Edit profile"));
+    expect(screen.getByPlaceholderText("Name")).toBeTruthy();
+  });
+
+  it("the phone button closes its own popover", () => {
+    setup({ ...base, phones: [{ value: "+39 333 1", type: "mobile", source: "signature" }] });
+    const btn = screen.getByTitle("Phone");
+    fireEvent.click(btn);
+    expect(screen.getByText("+39 333 1")).toBeTruthy();
+    fireEvent.mouseDown(btn);
+    fireEvent.click(btn);
+    expect(screen.queryByText("+39 333 1")).toBeNull();
+  });
+
+  it("removes a phone from the popover and saves the rest as manual", async () => {
+    setup({
+      ...base,
+      phones: [
+        { value: "+39 333 1", type: "mobile", source: "signature" },
+        { value: "+39 02 999", type: "work", source: "signature" },
+      ],
+    });
+    fireEvent.click(screen.getByTitle("Phone"));
+    fireEvent.click(screen.getAllByTitle("Remove number")[0]!);
+    await waitFor(() => expect(saveManualProfileField).toHaveBeenCalledWith(
+      "mario@acme.it", "phones", [{ value: "+39 02 999", type: "work", source: "signature" }],
+    ));
+  });
+
+  it("does not add a number already listed (same digits)", () => {
+    setup({ ...base, phones: [{ value: "+39 333 1234", type: "mobile", source: "signature" }] });
+    fireEvent.click(screen.getByTitle("Phone"));
+    const input = screen.getAllByPlaceholderText("Add number")[0]!;
+    fireEvent.change(input, { target: { value: "+39-333-1234" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(saveManualProfileField).not.toHaveBeenCalled();
+  });
 });

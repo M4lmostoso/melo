@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ContactSidebar } from "./ContactSidebar";
+import threadViewSource from "./ThreadView.tsx?raw";
 import type { DbContact, ContactAttachment, SameDomainContact } from "@/services/db/contacts";
 
 const mockContact: DbContact = {
@@ -300,5 +301,37 @@ describe("ContactSidebar", () => {
     resolveRead(mockContact);
 
     expect(await screen.findByText("CTO · Acme")).toBeInTheDocument();
+  });
+
+  it("keeps 'Add to Contacts' when the refresh found nothing to store (no row created)", async () => {
+    vi.mocked(getContactByEmail).mockResolvedValue(null);
+    vi.mocked(refreshContactProfile).mockResolvedValueOnce({
+      displayName: null, company: null, jobTitle: null, phones: [], manualFields: [],
+    });
+    render(<ContactSidebar {...defaultProps} />);
+    await waitFor(() => expect(getContactByEmail).toHaveBeenCalledTimes(2));
+    expect(screen.getByText("Add to Contacts")).toBeInTheDocument();
+    vi.mocked(getContactByEmail).mockImplementation(() => Promise.resolve(null));
+  });
+
+  it("logs instead of rejecting when the contact read fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.mocked(getContactByEmail).mockRejectedValueOnce(new Error("db"));
+    render(<ContactSidebar {...defaultProps} />);
+    await waitFor(() => expect(warn).toHaveBeenCalledWith("[contact-sidebar] profile load failed:", expect.any(Error)));
+    warn.mockRestore();
+  });
+
+  it("is keyed by email in ThreadView, so a contact switch drops the open editor", async () => {
+    expect(threadViewSource).toMatch(/<ContactSidebar\s+key=\{sidebarEmail\}/);
+    vi.mocked(getContactByEmail).mockResolvedValue(mockContact);
+    const { rerender } = render(<ContactSidebar key="alice@company.com" {...defaultProps} />);
+    fireEvent.click(await screen.findByTitle("Edit profile"));
+    expect(screen.getByPlaceholderText("Company")).toBeInTheDocument();
+    rerender(
+      <ContactSidebar key="bob@company.com" {...defaultProps} email="bob@company.com" name="Bob" />,
+    );
+    expect(screen.queryByPlaceholderText("Company")).not.toBeInTheDocument();
+    vi.mocked(getContactByEmail).mockImplementation(() => Promise.resolve(null));
   });
 });
