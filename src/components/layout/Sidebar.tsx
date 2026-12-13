@@ -62,7 +62,7 @@ function smartFolderName(id: string, fallback: string): string {
 }
 import { useTaskStore } from "@/stores/taskStore";
 import { triggerSync } from "@/services/gmail/syncManager";
-import { DroppableNavItem, DroppableAccountSubItem, ExpandableNavItem, DroppableLabelItem } from "./sidebar/SidebarNavItems";
+import { DroppableNavItem, DroppableAccountSubItem, ExpandableNavItem, DroppableLabelItem, NavIconBadge } from "./sidebar/SidebarNavItems";
 
 function TagOff({ size = 14, className }: { size?: number; className?: string }) {
   return (
@@ -648,6 +648,10 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
     [accounts],
   );
   const hasGlobal = globalAccounts.length >= 2;
+  const globalInboxUnread = globalAccounts.reduce(
+    (sum, a) => sum + (globalUnreadCounts[a.id]?.["INBOX"] ?? 0),
+    0,
+  );
 
   // The global "Ricevute" folder is shown only where a PEC account is in context:
   // in the unified view (any global account is PEC) and under a PEC single account.
@@ -773,15 +777,14 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
               onToggleExpand={() => toggleGlobalItem("unified-inbox")}
               dragHighlight={dragOverSection === "unified-inbox"}
             >
-              <Inbox size={18} className="shrink-0" />
+              <NavIconBadge show={collapsed} count={globalInboxUnread}>
+                <Inbox size={18} className="shrink-0" />
+              </NavIconBadge>
               {!collapsed && (
                 <>
                   <span className="flex-1 truncate">{t("sidebar.nav.inbox")}</span>
                   {(() => {
-                    const total = globalAccounts.reduce(
-                      (sum, a) => sum + (globalUnreadCounts[a.id]?.["INBOX"] ?? 0),
-                      0,
-                    );
+                    const total = globalInboxUnread;
                     return total > 0 ? (
                       <span className="text-[0.625rem] bg-accent/15 text-accent px-1.5 min-w-[1.25rem] h-[1.125rem] rounded-full inline-flex items-center justify-center tabular-nums">
                         {total}
@@ -856,7 +859,13 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
                       onToggleExpand={() => toggleGlobalItem(`global-${gi.id}`)}
                       dragHighlight={dragOverSection === `global-${gi.id}`}
                     >
-                      <GIcon size={18} className="shrink-0" />
+                      <NavIconBadge
+                        show={collapsed}
+                        count={globalTaskOverdue > 0 ? globalTaskOverdue : globalTotal}
+                        tone={globalTaskOverdue > 0 ? "amber" : "accent"}
+                      >
+                        <GIcon size={18} className="shrink-0" />
+                      </NavIconBadge>
                       {!collapsed && (
                         <>
                           <span className="flex-1 truncate">{gi.label}</span>
@@ -929,7 +938,9 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
                         onNavigate={() => { setActiveAccount(null); navigateToLabel("outgoing"); }}
                         onToggleExpand={() => toggleGlobalItem("global-outgoing")}
                       >
-                        <Rocket size={18} className="shrink-0 text-amber-500" />
+                        <NavIconBadge show={collapsed} count={outgoingTotal} tone="amber">
+                          <Rocket size={18} className="shrink-0 text-amber-500" />
+                        </NavIconBadge>
                         {!collapsed && (
                           <>
                             <span className="flex-1 truncate">{t("sidebar.nav.outgoing")}</span>
@@ -1005,7 +1016,9 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
                     onToggleExpand={() => toggleGlobalItem(`global-smart-${folder.id}`)}
                     leftBorderColor={folder.color ?? undefined}
                   >
-                    <GIcon size={18} className="shrink-0" style={folder.color ? { color: folder.color } : undefined} />
+                    <NavIconBadge show={collapsed} count={count}>
+                      <GIcon size={18} className="shrink-0" style={folder.color ? { color: folder.color } : undefined} />
+                    </NavIconBadge>
                     {!collapsed && (
                       <>
                         <span className="flex-1 truncate">{smartFolderName(folder.id, folder.name)}</span>
@@ -1133,14 +1146,24 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
               >
                 {() => (
                   <>
-                    {isSyncingFolder === item.id ? (
-                      <Loader2
-                        size={18}
-                        className="shrink-0 animate-spin text-accent"
-                      />
-                    ) : (
-                      <Icon size={18} className="shrink-0" />
-                    )}
+                    <NavIconBadge
+                      show={collapsed}
+                      count={
+                        item.id === "tasks"
+                          ? (taskOverdueTotal > 0 ? taskOverdueTotal : taskIncompleteCount)
+                          : unreadCount
+                      }
+                      tone={item.id === "tasks" && taskOverdueTotal > 0 ? "amber" : "accent"}
+                    >
+                      {isSyncingFolder === item.id ? (
+                        <Loader2
+                          size={18}
+                          className="shrink-0 animate-spin text-accent"
+                        />
+                      ) : (
+                        <Icon size={18} className="shrink-0" />
+                      )}
+                    </NavIconBadge>
                     {!collapsed && (
                       <span className="flex-1 truncate">{item.label}</span>
                     )}
@@ -1261,11 +1284,13 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
                       : "hover:bg-sidebar-hover text-sidebar-text"
                     }`}
                 >
-                  <Icon
-                    size={18}
-                    className="shrink-0"
-                    style={folder.color ? { color: folder.color } : undefined}
-                  />
+                  <NavIconBadge show={collapsed} count={count}>
+                    <Icon
+                      size={18}
+                      className="shrink-0"
+                      style={folder.color ? { color: folder.color } : undefined}
+                    />
+                  </NavIconBadge>
                   {!collapsed && (
                     <>
                       <span className="flex-1 truncate">{smartFolderName(folder.id, folder.name)}</span>

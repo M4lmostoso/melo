@@ -7,6 +7,7 @@ import { useActiveLabel } from "@/hooks/useRouteNavigation";
 import { ACCOUNT_COLOR_PRESETS } from "@/constants/accountColors";
 import { SidebarImapFolderTree } from "./SidebarImapFolderTree";
 import { UnfetchableMessagesModal } from "./UnfetchableMessagesModal";
+import { NavIconBadge } from "./sidebar/SidebarNavItems";
 
 const ACCOUNT_FOLDERS: { id: string; label: string; labelId: string; icon: typeof Inbox }[] = [
   { id: "inbox", label: t("sidebar.nav.inbox"), labelId: "INBOX", icon: Inbox },
@@ -56,30 +57,29 @@ export function AccountSection({
             ? `Sync error: ${syncState?.error ?? "Unknown error"}`
             : (account.label ?? account.displayName ?? account.email)
         }
-        className="relative flex items-center justify-center w-full py-2"
+        className="flex items-center justify-center w-full py-2"
       >
-        <span
-          className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold text-white shrink-0 ${isSyncing ? "opacity-70" : ""}`}
-          style={{ backgroundColor: color }}
-        >
-          {(account.label ?? account.displayName ?? account.email)[0]?.toUpperCase()}
-        </span>
-        {isSyncing && (
-          <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <Loader2 size={20} className="animate-spin text-white/80" />
+        <NavIconBadge show={!isError && !isSyncing} count={inboxUnread}>
+          <span className="relative inline-flex shrink-0">
+            <span
+              className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold text-white shrink-0 ${isSyncing ? "opacity-70" : ""}`}
+              style={{ backgroundColor: color }}
+            >
+              {(account.label ?? account.displayName ?? account.email)[0]?.toUpperCase()}
+            </span>
+            {isSyncing && (
+              <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                <Loader2 size={20} className="animate-spin text-white/80" />
+              </span>
+            )}
+            {isError && !isSyncing && (
+              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-danger border border-sidebar-bg" />
+            )}
+            {!isError && !isSyncing && (unfetchableCount > 0 || isStale) && (
+              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-500 border border-sidebar-bg" />
+            )}
           </span>
-        )}
-        {isError && !isSyncing && (
-          <span className="absolute bottom-1 right-1.5 w-2.5 h-2.5 rounded-full bg-danger border border-sidebar-bg" />
-        )}
-        {!isError && !isSyncing && (unfetchableCount > 0 || isStale) && (
-          <span className="absolute bottom-1 right-1.5 w-2.5 h-2.5 rounded-full bg-amber-500 border border-sidebar-bg" />
-        )}
-        {inboxUnread > 0 && !isError && !isSyncing && unfetchableCount === 0 && !isStale && (
-          <span className="absolute top-1 right-2 text-[0.5rem] bg-accent text-white px-1 rounded-full leading-normal">
-            {inboxUnread > 99 ? "99+" : inboxUnread}
-          </span>
-        )}
+        </NavIconBadge>
       </button>
     );
   }

@@ -276,3 +276,35 @@ export function DroppableLabelItem({
     </div>
   );
 }
+
+/**
+ * Wraps a nav icon and, when `show` is true (the collapsed sidebar), overlays
+ * the count as a small pill on the icon's top-right corner — the expanded row
+ * shows the same number as a trailing badge instead.
+ */
+export function NavIconBadge({
+  show,
+  count,
+  tone = "accent",
+  children,
+}: {
+  show: boolean;
+  count: number;
+  tone?: "accent" | "amber";
+  children: React.ReactNode;
+}) {
+  if (!show || count <= 0) return <>{children}</>;
+  return (
+    <span className="relative inline-flex shrink-0">
+      {children}
+      <span
+        data-testid="nav-icon-badge"
+        className={`absolute -top-1.5 -right-2.5 text-[0.5625rem] font-semibold text-white px-1 min-w-[1rem] h-[0.875rem] rounded-full inline-flex items-center justify-center tabular-nums leading-none border border-sidebar-bg ${
+          tone === "amber" ? "bg-amber-500" : "bg-accent"
+        }`}
+      >
+        {count > 99 ? "99+" : count}
+      </span>
+    </span>
+  );
+}
