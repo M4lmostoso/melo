@@ -346,7 +346,7 @@ export function TasksPage() {
             </span>
           )}
           {overdueCount > 0 && !isTrash && (
-            <span className="text-xs text-warning bg-warning/10 px-2 py-0.5 rounded-full font-medium">
+            <span className="text-xs text-danger bg-danger/10 px-2 py-0.5 rounded-full font-medium">
               {overdueCount} {t("tasks.overdue")}
             </span>
           )}

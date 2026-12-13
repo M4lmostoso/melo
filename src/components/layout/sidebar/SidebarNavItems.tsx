@@ -63,7 +63,7 @@ export function DroppableAccountSubItem({
   color: string;
   displayName: string;
   badge?: number;
-  badgeColor?: "accent" | "amber";
+  badgeColor?: "accent" | "danger";
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: droppableId });
   return (
@@ -84,7 +84,7 @@ export function DroppableAccountSubItem({
         <span className="flex-1 truncate">{displayName}</span>
         {badge != null && badge > 0 && (
           <span className={`text-[0.625rem] px-1.5 min-w-[1.25rem] h-[1.125rem] rounded-full inline-flex items-center justify-center tabular-nums ${
-            badgeColor === "amber" ? "bg-amber-500/15 text-amber-500" : "bg-accent/15 text-accent"
+            badgeColor === "danger" ? "bg-danger/15 text-danger" : "bg-accent/15 text-accent"
           }`}>
             {badge}
           </span>
@@ -290,20 +290,30 @@ export function NavIconBadge({
 }: {
   show: boolean;
   count: number;
-  tone?: "accent" | "amber";
+  tone?: "accent" | "amber" | "danger";
   children: React.ReactNode;
 }) {
   if (!show || count <= 0) return <>{children}</>;
   return (
     <span className="relative inline-flex shrink-0">
       {children}
+      {/* Same tinted look as the expanded sidebar's counters; the sidebar-bg base
+          keeps the icon underneath from showing through the translucent tint. */}
       <span
         data-testid="nav-icon-badge"
-        className={`absolute -top-1.5 -right-2.5 text-[0.5625rem] font-semibold text-white px-1 min-w-[1rem] h-[0.875rem] rounded-full inline-flex items-center justify-center tabular-nums leading-none border border-sidebar-bg ${
-          tone === "amber" ? "bg-amber-500" : "bg-accent"
-        }`}
+        className="absolute -top-1.5 -right-2.5 rounded-full bg-sidebar-bg border border-sidebar-bg inline-flex"
       >
-        {count > 99 ? "99+" : count}
+        <span
+          className={`text-[0.5625rem] font-semibold px-1 min-w-[1rem] h-[0.875rem] rounded-full inline-flex items-center justify-center tabular-nums leading-none ${
+            tone === "danger"
+              ? "bg-danger/15 text-danger"
+              : tone === "amber"
+                ? "bg-amber-500/15 text-amber-500"
+                : "bg-accent/15 text-accent"
+          }`}
+        >
+          {count > 99 ? "99+" : count}
+        </span>
       </span>
     </span>
   );

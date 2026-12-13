@@ -82,7 +82,7 @@ export function TaskGroup({
       <div
         className={`flex items-center gap-2 px-3 py-2 cursor-pointer select-none transition-colors ${
           overdueAlert
-            ? "bg-warning/5 border-b border-warning/20"
+            ? "bg-danger/5 border-b border-danger/20"
             : "bg-bg-secondary/60 border-b border-border-secondary"
         } hover:bg-bg-hover`}
         onClick={() => setCollapsed(!collapsed)}
@@ -101,19 +101,19 @@ export function TaskGroup({
         {isGeneral ? (
           <CheckCircle2 size={13} className="text-text-tertiary shrink-0" />
         ) : (
-          <Mail size={13} className={overdueAlert ? "text-warning shrink-0" : "text-text-tertiary shrink-0"} />
+          <Mail size={13} className={overdueAlert ? "text-danger shrink-0" : "text-text-tertiary shrink-0"} />
         )}
 
         <span
           className={`flex-1 min-w-0 text-xs font-medium truncate ${
-            overdueAlert ? "text-warning" : "text-text-primary"
+            overdueAlert ? "text-danger" : "text-text-primary"
           }`}
         >
           {displaySubject}
         </span>
 
         {overdueAlert && (
-          <span className="flex items-center gap-0.5 text-[0.6rem] text-warning shrink-0 font-semibold uppercase tracking-wide">
+          <span className="flex items-center gap-0.5 text-[0.6rem] text-danger shrink-0 font-semibold uppercase tracking-wide">
             <AlertTriangle size={10} />
             {t("tasks.group.overdueBadge")}
           </span>

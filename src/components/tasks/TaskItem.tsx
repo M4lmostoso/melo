@@ -194,7 +194,7 @@ export function TaskItem({
   }, [commitDate]);
 
   const dueDateClass = overdue
-    ? "text-warning bg-warning/10 font-medium"
+    ? "text-danger bg-danger/10 font-medium"
     : task.due_date && (task.due_date - Math.floor(Date.now() / 1000)) < 86400
     ? "text-amber-500 bg-amber-500/10"
     : "text-text-tertiary bg-bg-tertiary";
@@ -353,7 +353,7 @@ export function TaskItem({
                   className={`inline-flex items-center gap-1 text-[0.6875rem] px-1.5 py-0.5 rounded transition-opacity hover:opacity-80 ${dueDateClass}`}
                   title={onDueDateChange ? t("tasks.item.editTask") : undefined}
                 >
-                  {overdue && <AlertTriangle size={10} className="text-warning" />}
+                  {overdue && <AlertTriangle size={10} className="text-danger" />}
                   <Calendar size={10} />
                   {formatDueDate(task.due_date)}
                 </button>

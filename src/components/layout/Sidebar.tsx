@@ -862,7 +862,7 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
                       <NavIconBadge
                         show={collapsed}
                         count={globalTaskOverdue > 0 ? globalTaskOverdue : globalTotal}
-                        tone={globalTaskOverdue > 0 ? "amber" : "accent"}
+                        tone={globalTaskOverdue > 0 ? "danger" : "accent"}
                       >
                         <GIcon size={18} className="shrink-0" />
                       </NavIconBadge>
@@ -870,7 +870,7 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
                         <>
                           <span className="flex-1 truncate">{gi.label}</span>
                           {globalTaskOverdue > 0 ? (
-                            <span className="text-[0.625rem] bg-amber-500/15 text-amber-500 px-1.5 min-w-[1.25rem] h-[1.125rem] rounded-full inline-flex items-center justify-center tabular-nums">
+                            <span className="text-[0.625rem] bg-danger/15 text-danger px-1.5 min-w-[1.25rem] h-[1.125rem] rounded-full inline-flex items-center justify-center tabular-nums">
                               {globalTaskOverdue}
                             </span>
                           ) : globalTotal > 0 ? (
@@ -918,7 +918,7 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
                                 color={color}
                                 displayName={displayName}
                                 badge={unreadOverdue > 0 ? unreadOverdue : unread > 0 ? unread : undefined}
-                                badgeColor={unreadOverdue > 0 ? "amber" : "accent"}
+                                badgeColor={unreadOverdue > 0 ? "danger" : "accent"}
                               />
                             );
                           })}
@@ -1153,7 +1153,7 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
                           ? (taskOverdueTotal > 0 ? taskOverdueTotal : taskIncompleteCount)
                           : unreadCount
                       }
-                      tone={item.id === "tasks" && taskOverdueTotal > 0 ? "amber" : "accent"}
+                      tone={item.id === "tasks" && taskOverdueTotal > 0 ? "danger" : "accent"}
                     >
                       {isSyncingFolder === item.id ? (
                         <Loader2
@@ -1169,7 +1169,7 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
                     )}
                     {item.id === "tasks" && !collapsed && (
                       taskOverdueTotal > 0 ? (
-                        <span className="text-[0.625rem] bg-amber-500/15 text-amber-500 px-1.5 min-w-[1.25rem] h-[1.125rem] rounded-full inline-flex items-center justify-center tabular-nums">
+                        <span className="text-[0.625rem] bg-danger/15 text-danger px-1.5 min-w-[1.25rem] h-[1.125rem] rounded-full inline-flex items-center justify-center tabular-nums">
                           {taskOverdueTotal}
                         </span>
                       ) : taskIncompleteCount > 0 ? (

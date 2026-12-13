@@ -10,6 +10,8 @@ import {
   SIG_INDEX_ATTR,
   hasTransparentBorder,
   indexSignatureImages,
+  listImageSrcs,
+  markTransparentImages,
   W2A_FILTER_SVG,
   SIG_SIZE_CHECK_JS,
 } from "./signatureImages";
@@ -270,5 +272,26 @@ describe("SIG_ALPHA_LISTENER_JS", () => {
     const imgs = document.querySelectorAll("img");
     expect(imgs[0]?.classList).not.toContain(SIG_ALPHA_CLASS);
     expect(imgs[1]?.classList).toContain(SIG_ALPHA_CLASS);
+  });
+});
+
+describe("markTransparentImages / listImageSrcs", () => {
+  const html = '<p>Mario</p><img src="data:image/png;base64,AAA"><img src="data:image/png;base64,BBB">';
+
+  it("lists every image src in order", () => {
+    expect(listImageSrcs(html)).toEqual(["data:image/png;base64,AAA", "data:image/png;base64,BBB"]);
+    expect(listImageSrcs("<p>no images</p>")).toEqual([]);
+  });
+
+  it("marks only the images the predicate accepts", () => {
+    const out = markTransparentImages(html, (src) => src.endsWith("AAA"));
+    const doc = new DOMParser().parseFromString(out, "text/html");
+    const imgs = doc.querySelectorAll("img");
+    expect(imgs[0].classList.contains(SIG_ALPHA_CLASS)).toBe(true);
+    expect(imgs[1].classList.contains(SIG_ALPHA_CLASS)).toBe(false);
+  });
+
+  it("returns the html untouched when nothing matches", () => {
+    expect(markTransparentImages(html, () => false)).toBe(html);
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -75,7 +75,8 @@ import {
 import { readFileAsBase64 } from "@/utils/fileUtils";
 import { interpolateVariables } from "@/utils/templateVariables";
 import { sanitizeHtml } from "@/utils/sanitize";
-import { wrapSignature, W2A_FILTER_SVG } from "@/utils/signatureImages";
+import { wrapSignature, listImageSrcs, markTransparentImages, W2A_FILTER_SVG } from "@/utils/signatureImages";
+import { detectTransparentBackground, isKnownTransparent, isLocalImageSrc } from "@/utils/signatureAlpha";
 import { t } from "@/i18n";
 import { fetchForwardAttachments } from "@/services/email/forwardAttachments";
 import { CARD_SURFACE } from "@/constants/uiStyle";
@@ -215,6 +216,32 @@ export function Composer() {
   const composerFontFamily = useUIStore((s) => s.composerFontFamily);
   const composerFontSize = useUIStore((s) => s.composerFontSize);
   const signatureWhiteTransparent = useUIStore((s) => s.signatureWhiteTransparent);
+
+  // Signature preview: images whose background is already transparent skip the
+  // white → transparent filter (same rule as the reader, SIG_ALPHA_CLASS).
+  const [sigAlphaTick, setSigAlphaTick] = useState(0);
+  const signaturePreviewBase = useMemo(
+    () => (signatureHtml ? sanitizeHtml(signatureHtml) : ""),
+    [signatureHtml],
+  );
+  useEffect(() => {
+    if (!signatureWhiteTransparent || !signaturePreviewBase) return;
+    let cancelled = false;
+    const srcs = listImageSrcs(signaturePreviewBase).filter((src) => isLocalImageSrc(src) && !isKnownTransparent(src));
+    if (srcs.length === 0) return;
+    Promise.all(srcs.map((src) => detectTransparentBackground(src))).then((res) => {
+      if (!cancelled && res.some(Boolean)) setSigAlphaTick((n) => n + 1);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [signaturePreviewBase, signatureWhiteTransparent]);
+  const signaturePreviewHtml = useMemo(
+    () => (signatureWhiteTransparent ? markTransparentImages(signaturePreviewBase, isKnownTransparent) : signaturePreviewBase),
+    // sigAlphaTick: re-read the detection cache once it has answered
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [signaturePreviewBase, signatureWhiteTransparent, sigAlphaTick],
+  );
 
   const handleAddressDrop = useCallback(
     (targetFieldId: string, email: string, sourceFieldId: string) => {
@@ -1246,7 +1273,7 @@ const getFullHtml = useCallback(() => {
                 )}
                 <div
                   className={signatureWhiteTransparent ? "melo-w2a" : undefined}
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(signatureHtml) }}
+                  dangerouslySetInnerHTML={{ __html: signaturePreviewHtml }}
                 />
               </div>
             )}

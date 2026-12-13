@@ -85,6 +85,32 @@ export function indexSignatureImages(
   return { html: doc.body.innerHTML, srcs };
 }
 
+/** Every image src in `html`, document order (duplicates kept). */
+export function listImageSrcs(html: string): string[] {
+  if (!html.includes("<img")) return [];
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
+  return Array.from(doc.body.querySelectorAll("img"), (img) => img.getAttribute("src") ?? "");
+}
+
+/**
+ * Marks SIG_ALPHA_CLASS on every image whose src `isTransparent` accepts. Used by
+ * the composer's signature preview, which is not sandboxed: the parent window
+ * renders it, so the cached detection result applies directly.
+ */
+export function markTransparentImages(html: string, isTransparent: (src: string) => boolean): string {
+  if (!html.includes("<img")) return html;
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
+  let changed = false;
+  doc.body.querySelectorAll("img").forEach((img) => {
+    const src = img.getAttribute("src") ?? "";
+    if (src && isTransparent(src)) {
+      img.classList.add(SIG_ALPHA_CLASS);
+      changed = true;
+    }
+  });
+  return changed ? doc.body.innerHTML : html;
+}
+
 /** Inside the iframe (needs its NONCE): marks the images the parent found transparent. */
 export const SIG_ALPHA_LISTENER_JS =
   `window.addEventListener('message',function(e){var m=e.data;` +
