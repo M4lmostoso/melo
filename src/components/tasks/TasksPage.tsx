@@ -11,6 +11,7 @@ import {
 import { TasksEmptyIllustration } from "@/components/ui/illustrations";
 import { t } from "@/i18n";
 import { useAccountStore } from "@/stores/accountStore";
+import { useShortcutStore } from "@/stores/shortcutStore";
 import { useTaskStore, type TaskFilterStatus, type TaskDirectionFilter } from "@/stores/taskStore";
 import {
   getTasksWithSubjects,
@@ -107,6 +108,9 @@ export function TasksPage() {
   const filterDirection = useTaskStore((s) => s.filterDirection);
   const setFilterDirection = useTaskStore((s) => s.setFilterDirection);
   const searchQuery = useTaskStore((s) => s.searchQuery);
+  // The extract shortcut is remappable: show the user's binding, not a hardcoded "t".
+  const extractTaskKey = useShortcutStore((s) => s.keyMap["action.createTaskFromEmail"]) || "t";
+  const [emptyHintBefore = "", emptyHintAfter = ""] = t("tasks.emptyAddHint").split("{key}");
   const setSearchQuery = useTaskStore((s) => s.setSearchQuery);
 
   const [selectedDate, setSelectedDate] = useState<Date>(() => {
@@ -456,7 +460,17 @@ export function TasksPage() {
                 <TasksEmptyIllustration size={120} className="mb-3 opacity-80" />
                 <p className="text-sm font-medium text-text-tertiary mb-1">{t("tasks.emptyTitle")}</p>
                 <p className="text-xs text-text-tertiary">
-                  {searchQuery ? t("tasks.emptySearchHint") : t("tasks.emptyAddHint")}
+                  {searchQuery ? (
+                    t("tasks.emptySearchHint")
+                  ) : (
+                    <>
+                      {emptyHintBefore}
+                      <kbd className="mx-0.5 px-1.5 py-0.5 text-[0.625rem] font-mono bg-bg-tertiary border border-border-primary rounded">
+                        {extractTaskKey}
+                      </kbd>
+                      {emptyHintAfter}
+                    </>
+                  )}
                 </p>
               </>
             )}

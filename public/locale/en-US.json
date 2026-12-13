@@ -1,7 +1,16 @@
 {
   "app": {
     "loadingInbox": "Loading your inbox...",
-    "startupSlow": "Still working on “{stage}” — this is taking longer than usual."
+    "startupSlow": "Still working on “{stage}” — this is taking longer than usual.",
+    "sync": {
+      "syncing": "Syncing…",
+      "labels": "Syncing labels…",
+      "messages": "Syncing: {current}/{total} messages",
+      "threads": "Building threads… ({current}/{total})",
+      "complete": "Sync complete",
+      "failed": "Sync failed ({account})",
+      "failedWithError": "Sync failed ({account}): {error}"
+    }
   },
   "date": {
     "today": "Today",
@@ -459,7 +468,7 @@
     "clearSelection": "Clear selection",
     "emptyTitle": "No tasks",
     "emptySearchHint": "Try a different search term",
-    "emptyAddHint": "Add a task above or press 't' on any email thread",
+    "emptyAddHint": "Add a task above, or press {key} on any email thread",
     "quickAddPlaceholder": "Add a task...",
     "noTasksInThread": "No tasks linked to this thread",
     "openTasksPage": "Open tasks page",
@@ -502,6 +511,7 @@
       "goToTasks": "Go to tasks",
       "extractTasks": "Extract tasks with AI",
       "noTasksForThread": "No tasks linked to this thread",
+      "emptyHint": "Add one below, or press {key} to extract them with AI",
       "addTask": "Add task",
       "addTaskToThread": "Add task to this thread...",
       "incoming": "Incoming",

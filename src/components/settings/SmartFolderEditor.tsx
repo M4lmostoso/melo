@@ -154,7 +154,7 @@ export function SmartFolderEditor() {
                 className="w-full px-3 py-1 bg-bg-tertiary border border-border-primary rounded text-xs text-text-primary outline-none focus:border-accent"
               />
               <p className="text-[0.625rem] text-text-tertiary mt-0.5">
-                Search, MailOpen, Paperclip, Star, FolderSearch, Inbox, Clock, Tag
+                Search, MailOpen, Paperclip, MailPaperclip, Star, FolderSearch, Inbox, Clock, Tag
               </p>
             </div>
             <div className="flex-1">

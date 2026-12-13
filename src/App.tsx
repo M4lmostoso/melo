@@ -216,6 +216,9 @@ export default function App() {
   const [startupStage, setStartupStage] = useState<string | null>(null);
   const [startupSlow, setStartupSlow] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  // Kept apart from the (translated) text: the pill used to detect errors with
+  // startsWith("Sync failed"), which a localized message would never match.
+  const [syncFailed, setSyncFailed] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
   const [showAskInbox, setShowAskInbox] = useState(false);
@@ -1314,18 +1317,22 @@ export default function App() {
         setAccountSyncPhase(accountId, "syncing");
         if (progress) {
           if (progress.phase === "messages") {
+            setSyncFailed(false);
             setSyncStatus(
-              `Syncing: ${progress.current}/${progress.total} messages`,
+              t("app.sync.messages", { current: progress.current, total: progress.total }),
             );
           } else if (progress.phase === "labels") {
-            setSyncStatus("Syncing labels...");
+            setSyncFailed(false);
+            setSyncStatus(t("app.sync.labels"));
           } else if (progress.phase === "threads") {
+            setSyncFailed(false);
             setSyncStatus(
-              `Building threads... (${progress.current}/${progress.total})`,
+              t("app.sync.threads", { current: progress.current, total: progress.total }),
             );
           }
         } else {
-          setSyncStatus("Syncing...");
+          setSyncFailed(false);
+          setSyncStatus(t("app.sync.syncing"));
         }
       } else if (status === "done") {
         setAccountSyncPhase(accountId, "idle");
@@ -1351,7 +1358,8 @@ export default function App() {
           // storedCount === undefined means Gmail or initial sync — always show it.
           // storedCount === 0 means idle delta sync — skip the toast to avoid noise every 60s.
           if (storedCount === undefined || storedCount > 0) {
-            setSyncStatus("Sync complete");
+            setSyncFailed(false);
+            setSyncStatus(t("app.sync.complete"));
             setTimeout(() => setSyncStatus(null), 2_000);
           } else {
             setSyncStatus(null);
@@ -1386,10 +1394,11 @@ export default function App() {
           .getState()
           .accounts.find((a) => a.id === accountId);
         const acctLabel = acct ? acct.email : accountId;
+        setSyncFailed(true);
         setSyncStatus(
           error
-            ? `Sync failed (${acctLabel}): ${formatSyncError(error)}`
-            : `Sync failed (${acctLabel})`,
+            ? t("app.sync.failedWithError", { account: acctLabel, error: formatSyncError(error) })
+            : t("app.sync.failed", { account: acctLabel }),
         );
         // Still dispatch sync-done so the UI refreshes with any partially stored data
         window.dispatchEvent(new Event("melo-sync-done"));
@@ -1584,11 +1593,11 @@ export default function App() {
       {syncStatus && (
         <div
           className={`fixed bottom-4 right-4 glass-panel text-white text-xs px-3.5 py-1.5 rounded-lg z-40 shadow-lg w-fit animate-[slideUp_200ms_ease-out,fadeIn_200ms_ease-out] ${
-            syncStatus.startsWith("Sync failed")
+            syncFailed
               ? "bg-danger/90"
               : ""
           }`}
-          style={syncStatus.startsWith("Sync failed") ? undefined : { backgroundColor: "color-mix(in srgb, var(--color-accent-lower-bar) 90%, transparent)" }}
+          style={syncFailed ? undefined : { backgroundColor: "color-mix(in srgb, var(--color-accent-lower-bar) 90%, transparent)" }}
         >
           {syncStatus}
         </div>

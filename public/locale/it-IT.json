@@ -1,7 +1,16 @@
 {
   "app": {
     "loadingInbox": "Caricamento della posta...",
-    "startupSlow": "Ancora in “{stage}” — sta impiegando più del solito."
+    "startupSlow": "Ancora in “{stage}” — sta impiegando più del solito.",
+    "sync": {
+      "syncing": "Sincronizzazione…",
+      "labels": "Sincronizzazione etichette…",
+      "messages": "Sincronizzazione: {current}/{total} messaggi",
+      "threads": "Creazione conversazioni… ({current}/{total})",
+      "complete": "Sincronizzazione completata",
+      "failed": "Sincronizzazione non riuscita ({account})",
+      "failedWithError": "Sincronizzazione non riuscita ({account}): {error}"
+    }
   },
   "date": {
     "today": "Oggi",
@@ -459,7 +468,7 @@
     "clearSelection": "Deseleziona tutto",
     "emptyTitle": "Nessuna attività",
     "emptySearchHint": "Prova un termine di ricerca diverso",
-    "emptyAddHint": "Aggiungi un'attività sopra o premi 't' su qualsiasi thread email",
+    "emptyAddHint": "Aggiungi un'attività sopra, oppure premi {key} su qualsiasi thread email",
     "quickAddPlaceholder": "Aggiungi un'attività...",
     "noTasksInThread": "Nessuna attività collegata a questo thread",
     "openTasksPage": "Apri pagina attività",
@@ -502,6 +511,7 @@
       "goToTasks": "Vai alle attività",
       "extractTasks": "Estrai attività con AI",
       "noTasksForThread": "Nessuna attività collegata a questo thread",
+      "emptyHint": "Aggiungine una qui sotto, oppure premi {key} per estrarle con l'AI",
       "addTask": "Aggiungi attività",
       "addTaskToThread": "Aggiungi attività a questo thread...",
       "incoming": "In arrivo",

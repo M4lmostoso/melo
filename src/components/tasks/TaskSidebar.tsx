@@ -14,6 +14,7 @@ import {
 import { t } from "@/i18n";
 import { useTaskStore } from "@/stores/taskStore";
 import { useUIStore } from "@/stores/uiStore";
+import { useShortcutStore } from "@/stores/shortcutStore";
 import {
   getTasksForThread,
   getDeletedTasksForThread,
@@ -36,6 +37,7 @@ import { TaskQuickAdd } from "./TaskQuickAdd";
 import { navigateToLabel } from "@/router/navigate";
 import type { DbMessage } from "@/services/db/messages";
 import { CARD_PANEL } from "@/constants/uiStyle";
+import { TasksEmptyIllustration } from "@/components/ui/illustrations";
 
 interface TaskSidebarProps {
   accountId: string;
@@ -50,6 +52,9 @@ const DIRECTION_LABELS: Record<TaskDirection, { label: string; icon: React.React
 
 export function TaskSidebar({ accountId, threadId, messages = [] }: TaskSidebarProps) {
   const threadTasks = useTaskStore((s) => s.threadTasks);
+  // The extract shortcut is remappable: show the user's binding, not a hardcoded "t".
+  const extractTaskKey = useShortcutStore((s) => s.keyMap["action.createTaskFromEmail"]) || "t";
+  const [emptyHintBefore = "", emptyHintAfter = ""] = t("tasks.sidebar.emptyHint").split("{key}");
   const setThreadTasks = useTaskStore((s) => s.setThreadTasks);
   const toggleTaskSidebar = useUIStore((s) => s.toggleTaskSidebar);
   const isMonitored = useTaskStore((s) => s.aiMonitoredThreads.has(threadId));
@@ -420,9 +425,19 @@ export function TaskSidebar({ accountId, threadId, messages = [] }: TaskSidebarP
       {/* Task list */}
       <div className="flex-1 overflow-y-auto py-1">
         {threadTasks.length === 0 ? (
-          <p className="text-xs text-text-tertiary text-center py-6">
-            {t("tasks.sidebar.noTasksForThread")}
-          </p>
+          <div className="flex flex-col items-center justify-center min-h-full py-6 px-4 text-center">
+            <TasksEmptyIllustration size={80} className="mb-2 opacity-80" />
+            <p className="text-sm font-medium text-text-tertiary mb-1">
+              {t("tasks.sidebar.noTasksForThread")}
+            </p>
+            <p className="text-xs text-text-tertiary">
+              {emptyHintBefore}
+              <kbd className="mx-0.5 px-1.5 py-0.5 text-[0.625rem] font-mono bg-bg-tertiary border border-border-primary rounded">
+                {extractTaskKey}
+              </kbd>
+              {emptyHintAfter}
+            </p>
+          </div>
         ) : (
           <div className="space-y-0.5">
             {threadTasks.map((task) => (
