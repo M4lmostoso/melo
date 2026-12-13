@@ -4,6 +4,51 @@
 
 ---
 
+## [0.2.0](https://github.com/M4lmostoso/melo/compare/v0.1.16...v0.2.0) (2026-12-13)
+
+
+### ⚠ BREAKING CHANGES
+
+* add signature white-to-transparent conversion filter for dark theme
+
+### Features
+
+* add block sender feature with settings manager and context menu integration ([0581a2c](https://github.com/M4lmostoso/melo/commit/0581a2c9c198efa3ff8a2e90d52f71f7b23c8172))
+* add cards interface style option and theme support ([652b04a](https://github.com/M4lmostoso/melo/commit/652b04af8cd95e02f0d3efc5491512ab7ba7d423))
+* add comprehensive snooze features with early return on reply and unsnooze support ([2c725f2](https://github.com/M4lmostoso/melo/commit/2c725f2256f9b06ebe983115aad31e1df953a334))
+* add horizontal overflow scrolling to action bar and improve contact sidebar cards layout ([986d7fa](https://github.com/M4lmostoso/melo/commit/986d7fa6604a83f01e2aeaf69ce41de05b4bc136))
+* add recent move targets and account switching shortcuts ([14aae2b](https://github.com/M4lmostoso/melo/commit/14aae2be7a072a7faceb399126737bb06069b271))
+* add sender avatars and account avatar editor ([5e4a319](https://github.com/M4lmostoso/melo/commit/5e4a319166d11808de057ffdfc611312b8994280))
+* add signature white-to-transparent conversion filter for dark theme ([de3b05c](https://github.com/M4lmostoso/melo/commit/de3b05cbfad412547ab722d11aad7846fb86ddb7))
+* add undo support for common email actions with customizable timeout window ([4070ca3](https://github.com/M4lmostoso/melo/commit/4070ca37c67613021313848cc5813eca133cda42))
+* **contacts:** bottom cards accordion for contact sidebar ([1a6ec8e](https://github.com/M4lmostoso/melo/commit/1a6ec8ef00aa39af3a938b2319f9e0d580276708))
+* **contacts:** contact sidebar header component and phone popover ([8c4767b](https://github.com/M4lmostoso/melo/commit/8c4767bb653fcacfb458cacdce0e2a15a49e6c82))
+* **contacts:** import Google phones and organisations ([b05a75d](https://github.com/M4lmostoso/melo/commit/b05a75dbd9bfe71295bad5a63df15cb2e2187fa7))
+* **contacts:** participants indexer and conversations query ([3ba30ac](https://github.com/M4lmostoso/melo/commit/3ba30ac8ab3f95512d446efc2c3785705b69ea7d))
+* **contacts:** profile DB layer, manual-field protection, attachment search ([cd38584](https://github.com/M4lmostoso/melo/commit/cd38584e97a816547c166797097baa76f4bf81cd))
+* **contacts:** profile extraction pipeline (signature phones + AI company/role) ([4ab220f](https://github.com/M4lmostoso/melo/commit/4ab220ffaa0bc82a5ed4cf2d2de8b41391451df1))
+* **contacts:** signature block and phone extraction ([f7fbfe5](https://github.com/M4lmostoso/melo/commit/f7fbfe5267401af0648e7ebfd494d12ad80bc371))
+* **contacts:** wire header and cards into contact sidebar ([1cb5689](https://github.com/M4lmostoso/melo/commit/1cb56896468cf458c7c000012bf8b20aad24a876))
+* **db:** contact profile columns and message participants table ([da9a4d8](https://github.com/M4lmostoso/melo/commit/da9a4d8c6981456eea627c0175cfce55ef62dabe))
+* extend automatic email filters to IMAP sync with notification silencing ([3ebbcf0](https://github.com/M4lmostoso/melo/commit/3ebbcf01d7d5be5b2c3cedbd42574ccc972d588b))
+* **utils:** add titleCaseName for contact display names ([fb4fe68](https://github.com/M4lmostoso/melo/commit/fb4fe685bac583697f3f65d0ba1e4881e2d96d37))
+
+
+### Bug Fixes
+
+* **contact-sidebar:** remount per contact, removable phones, popover toggle ([c62998d](https://github.com/M4lmostoso/melo/commit/c62998d9b4426f33568c04630ebf8c098601ec61))
+* **contacts:** card min-heights fit four full rows ([bbc6a54](https://github.com/M4lmostoso/melo/commit/bbc6a545c2524f78f18ece8d484ba14520086f20))
+* **contacts:** cards fallback, pinned search inputs, i18n no-subject ([e5e67e0](https://github.com/M4lmostoso/melo/commit/e5e67e04a117ac1fd30c6668254f4710f60c560c))
+* **contacts:** header Escape isolation, save error handling, add-phone in edit panel ([13dbd1d](https://github.com/M4lmostoso/melo/commit/13dbd1d9b5b2cb6b933a5f92174f467d24f5af2a))
+* **contacts:** never clear profile data from a signature-less reply ([f3cb485](https://github.com/M4lmostoso/melo/commit/f3cb485bc89c58c8c7f388959889fe42eaaf0e30))
+* **contacts:** participants index survives VACUUM, re-threading and deletes ([2e4b546](https://github.com/M4lmostoso/melo/commit/2e4b546ba8fbf45006c082ff8b2b9162b43c8595))
+* **contacts:** sequence profile refresh after row read, re-read row after refresh ([4bd2838](https://github.com/M4lmostoso/melo/commit/4bd28387698d0a33534d71da37012b397fbe16e4))
+* **contacts:** stop phone label leaking onto later numbers on the same line ([d0cef37](https://github.com/M4lmostoso/melo/commit/d0cef37d6ed2d72ec1c27e39888995a992396a09))
+* **contacts:** two-phase signature query and non-rejecting refresh ([ec4227a](https://github.com/M4lmostoso/melo/commit/ec4227a31acb6249025aab5a314a7f8be4a3fddc))
+* end snooze when applying labels mapped to IMAP folders ([4d3dcd0](https://github.com/M4lmostoso/melo/commit/4d3dcd0baf4230c332c93f28054c695d365681e6))
+* ensure calendar attachments have proper .ics extension when forwarding ([a6c98a5](https://github.com/M4lmostoso/melo/commit/a6c98a536dd85e50e91fc01f40ef629eff60ddda))
+* **utils:** keep initials, acronyms and mixed-case words in contact names ([31765b8](https://github.com/M4lmostoso/melo/commit/31765b8d1ad61eadf0607abdd2e8e816971fba57))
+
 ## [0.1.16](https://github.com/M4lmostoso/melo/compare/v0.1.15...v0.1.16) (2026-12-09)
 
 
