@@ -32,7 +32,7 @@ describe("refreshContactProfile", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    select.mockResolvedValue([{ body_text: BODY }]);
+    select.mockImplementation(async (sql: string) => (sql.includes("SELECT account_id") ? [{ account_id: "a", id: "m1", date: 1 }] : [{ body_text: BODY }]));
     vi.mocked(getDb).mockResolvedValue({ select } as never);
     vi.mocked(ensureContactRow).mockResolvedValue(row());
     vi.mocked(isAiAvailable).mockResolvedValue(true);
@@ -89,5 +89,23 @@ describe("refreshContactProfile", () => {
     await refreshContactProfile("mario@acme.it", "Mario");
     expect(extractCompanyAndRole).not.toHaveBeenCalled();
     for (const c of vi.mocked(saveExtractedProfile).mock.calls) expect("displayName" in c[1]).toBe(false);
+  });
+
+  it("phase A selects only leading columns with LIMIT 20", async () => {
+    await refreshContactProfile("mario@acme.it", "Mario");
+    const sql = String(select.mock.calls[0][0]);
+    expect(sql).toContain("SELECT account_id, id, date FROM messages WHERE from_address = $1");
+    expect(sql).toContain("LIMIT 20");
+    expect(sql).not.toMatch(/body_|is_draft|is_trashed|imap_folder|gmail_label_ids/);
+    expect(String(select.mock.calls[1][0])).toContain("is_trashed = 0");
+  });
+
+  it("never rejects when ensureContactRow throws", async () => {
+    vi.mocked(ensureContactRow).mockRejectedValue(new Error("db"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const p = await refreshContactProfile("mario@acme.it", "Mario");
+    expect(p.phones).toEqual([]);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
