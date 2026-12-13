@@ -1,10 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   markSignatureImages,
   tagDeclaredSignatures,
   wrapSignature,
   SIG_IMG_CLASS,
   SIG_CANDIDATE_CLASS,
+  SIG_ALPHA_CLASS,
   W2A_FILTER_SVG,
   SIG_SIZE_CHECK_JS,
 } from "./signatureImages";
@@ -199,5 +200,79 @@ describe("SIG_SIZE_CHECK_JS", () => {
     natural.h = 60;
     img.dispatchEvent(new Event("load"));
     expect(img.classList).toContain(SIG_IMG_CLASS);
+  });
+});
+
+describe("SIG_SIZE_CHECK_JS — already transparent background", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Fake 2D canvas whose pixels are produced by `alphaAt(x, y, w, h)`. */
+  function mockCanvas(alphaAt: (x: number, y: number, w: number, h: number) => number) {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (this: HTMLCanvasElement) {
+      const w = this.width;
+      const h = this.height;
+      return {
+        drawImage: () => {},
+        getImageData: () => {
+          const data = new Uint8ClampedArray(w * h * 4);
+          for (let y = 0; y < h; y++)
+            for (let x = 0; x < w; x++) data[(y * w + x) * 4 + 3] = alphaAt(x, y, w, h);
+          return { data };
+        },
+      } as unknown as CanvasRenderingContext2D;
+    } as unknown as typeof HTMLCanvasElement.prototype.getContext);
+  }
+
+  function img(cls: string, natural = { w: 600, h: 300 }): HTMLImageElement {
+    document.body.innerHTML = `<img class="${cls}" src="x.png">`;
+    const el = document.body.querySelector("img") as HTMLImageElement;
+    Object.defineProperty(el, "naturalWidth", { configurable: true, get: () => natural.w });
+    Object.defineProperty(el, "naturalHeight", { configurable: true, get: () => natural.h });
+    Object.defineProperty(el, "complete", { configurable: true, get: () => true });
+    return el;
+  }
+  const run = () => new Function(SIG_SIZE_CHECK_JS)();
+
+  it("marks a transparent-background logo (declared signature) so the filter skips it", () => {
+    // Transparent border, opaque content in the middle (white-filled lettering).
+    mockCanvas((x, y, w, h) => (x > 5 && y > 5 && x < w - 6 && y < h - 6 ? 255 : 0));
+    const el = img(SIG_IMG_CLASS);
+    run();
+    expect(el.classList).toContain(SIG_ALPHA_CLASS);
+  });
+
+  it("marks a transparent-background candidate and still promotes it", () => {
+    mockCanvas(() => 0);
+    const el = img(SIG_CANDIDATE_CLASS);
+    run();
+    expect(el.classList).toContain(SIG_IMG_CLASS);
+    expect(el.classList).toContain(SIG_ALPHA_CLASS);
+  });
+
+  it("leaves an opaque white-background logo to the filter", () => {
+    mockCanvas(() => 255);
+    const el = img(SIG_IMG_CLASS);
+    run();
+    expect(el.classList).not.toContain(SIG_ALPHA_CLASS);
+  });
+
+  it("a logo with a few transparent border pixels is not transparent", () => {
+    mockCanvas((x, y) => (x < 10 && y === 0 ? 0 : 255));
+    const el = img(SIG_IMG_CLASS);
+    run();
+    expect(el.classList).not.toContain(SIG_ALPHA_CLASS);
+  });
+
+  it("keeps the filter when the pixels cannot be read (cross-origin taint)", () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => ({
+      drawImage: () => {},
+      getImageData: () => {
+        throw new DOMException("tainted", "SecurityError");
+      },
+    })) as unknown as typeof HTMLCanvasElement.prototype.getContext);
+    const el = img(SIG_IMG_CLASS);
+    run();
+    expect(el.classList).toContain(SIG_IMG_CLASS);
+    expect(el.classList).not.toContain(SIG_ALPHA_CLASS);
   });
 });

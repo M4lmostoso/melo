@@ -26,6 +26,12 @@ import { sanitizeHtml } from "./sanitize";
 export const W2A_FILTER_ID = "melo-w2a";
 export const SIG_IMG_CLASS = "melo-sig-img";
 export const SIG_CANDIDATE_CLASS = "melo-sig-cand";
+/**
+ * Set in the iframe on signature images whose background is ALREADY transparent:
+ * the filter is skipped for them. It would only damage them — a transparent logo
+ * with white-filled lettering (the user's Opus GESTIO logo) lost its white fill.
+ */
+export const SIG_ALPHA_CLASS = "melo-sig-alpha";
 /** Added before sanitisation: DOMPurify drops `id`, so Outlook's id="Signature…" would be lost. */
 export const SIG_DECLARED_CLASS = "melo-sig-declared";
 /** Wrapper Melo puts around the signatures it inserts. */
@@ -57,6 +63,11 @@ export const W2A_FILTER_SVG =
  * Never the rendered size: a narrow pane shrinks a screenshot below the threshold.
  * The load listener is always attached: a lazy image can report complete=true
  * before its size is known.
+ *
+ * Every signature image (declared or candidate) is also checked for an already
+ * transparent background: more than half of its border pixels with alpha < 16 →
+ * SIG_ALPHA_CLASS, and the CSS leaves it alone. Pixels that cannot be read (a
+ * cross-origin image taints the canvas, no 2D context) keep the filter.
  */
 export const SIG_SIZE_CHECK_JS =
   `(function(){` +
@@ -66,7 +77,15 @@ export const SIG_SIZE_CHECK_JS =
   `if(w>0&&!(h>0))h=w*nh/nw;if(h>0&&!(w>0))w=h*nw/nh;if(!(w>0)){w=nw;h=nh}` +
   `w=Math.min(w,nw);h=Math.min(h,nh);` +
   `if(w<=${SIG_MAX_WIDTH}&&h<=${SIG_MAX_HEIGHT})i.classList.add('${SIG_IMG_CLASS}')}` +
-  `document.querySelectorAll('img.${SIG_CANDIDATE_CLASS}').forEach(function(i){i.addEventListener('load',function(){chk(i)});if(i.complete)chk(i)})` +
+  `function alpha(i){var nw=i.naturalWidth,nh=i.naturalHeight;if(!(nw>0&&nh>0))return;` +
+  `try{var s=Math.min(1,200/Math.max(nw,nh)),w=Math.max(1,Math.round(nw*s)),h=Math.max(1,Math.round(nh*s));` +
+  `var c=document.createElement('canvas');c.width=w;c.height=h;var x=c.getContext('2d');if(!x)return;` +
+  `x.drawImage(i,0,0,w,h);var d=x.getImageData(0,0,w,h).data,t=0,n=0;` +
+  `function at(px,py){n++;if(d[(py*w+px)*4+3]<16)t++}` +
+  `for(var a=0;a<w;a++){at(a,0);if(h>1)at(a,h-1)}for(var b=1;b<h-1;b++){at(0,b);if(w>1)at(w-1,b)}` +
+  `if(n>0&&t*2>n)i.classList.add('${SIG_ALPHA_CLASS}')}catch(e){}}` +
+  `function run(i){if(i.classList.contains('${SIG_CANDIDATE_CLASS}'))chk(i);alpha(i)}` +
+  `document.querySelectorAll('img.${SIG_CANDIDATE_CLASS},img.${SIG_IMG_CLASS}').forEach(function(i){i.addEventListener('load',function(){run(i)});if(i.complete)run(i)})` +
   `})();`;
 
 const SEGMENT_CLASSES = ["q-quote", "fw-blk", "fw-body", "gmail_quote"];

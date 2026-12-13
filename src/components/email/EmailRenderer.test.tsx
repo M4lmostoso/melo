@@ -69,7 +69,7 @@ describe("EmailRenderer", () => {
       const doc = srcdocFor("dark", true);
       expect(doc).toContain('id="melo-w2a"');
       expect(doc).toMatch(/<img[^>]*class="[^"]*melo-sig-img/);
-      expect(doc).toMatch(/img\.melo-sig-img\s*\{\s*filter:\s*url\(#melo-w2a\)\s+invert\(1\)\s+hue-rotate\(180deg\)/);
+      expect(doc).toMatch(/img\.melo-sig-img:not\(\.melo-sig-alpha\)\s*\{\s*filter:\s*url\(#melo-w2a\)\s+invert\(1\)\s+hue-rotate\(180deg\)/);
     });
 
     it("toggle off or light theme: srcdoc unchanged", () => {

@@ -18,6 +18,7 @@ import type { MessageScanResult, LinkAnalysis } from "@/utils/phishingDetector";
 import {
   markSignatureImages,
   tagDeclaredSignatures,
+  SIG_ALPHA_CLASS,
   SIG_IMG_CLASS,
   SIG_SIZE_CHECK_JS,
   W2A_FILTER_ID,
@@ -213,7 +214,7 @@ export function EmailRenderer({
       min-height: 0 !important;
     }
     img { max-width: 100%; height: auto; ${htmlDark ? "filter: invert(1) hue-rotate(180deg);" : ""} }${htmlDark && sigW2a ? `
-    img.${SIG_IMG_CLASS} { filter: url(#${W2A_FILTER_ID}) invert(1) hue-rotate(180deg); }` : ""}
+    img.${SIG_IMG_CLASS}:not(.${SIG_ALPHA_CLASS}) { filter: url(#${W2A_FILTER_ID}) invert(1) hue-rotate(180deg); }` : ""}
     video, canvas, svg image { ${htmlDark ? "filter: invert(1) hue-rotate(180deg);" : ""} }
     a { color: ${plainTextDark ? "#60a5fa" : "#3b82f6"}; }
     a[data-link] { cursor: pointer; }
