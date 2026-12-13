@@ -249,6 +249,7 @@ export function AccountsTab() {
   // Account id pending resync confirmation — resync is destructive (wipes all local
   // data for the account before re-downloading), so it must require an explicit confirm.
   const [resyncConfirmId, setResyncConfirmId] = useState<string | null>(null);
+  const [removeConfirmId, setRemoveConfirmId] = useState<string | null>(null);
   const [contactsProgress, setContactsProgress] = useState<{ current: number; total: number | undefined } | null>(null);
   const [editingImapAccountId, setEditingImapAccountId] = useState<string | null>(null);
   const [editingGmailAccount, setEditingGmailAccount] = useState<{
@@ -476,7 +477,7 @@ export function AccountsTab() {
                               </button>
                             )}
                             <button
-                              onClick={() => handleRemoveAccount(account.id)}
+                              onClick={() => setRemoveConfirmId(account.id)}
                               className="text-xs text-danger hover:text-danger/80 transition-colors"
                             >
                               {t("settings.accounts.removeAccount")}
@@ -636,6 +637,21 @@ export function AccountsTab() {
         title={t("settings.accounts.resyncConfirmTitle")}
         message={t("settings.accounts.resyncConfirmMessage")}
         confirmLabel={t("settings.accounts.resyncConfirmButton")}
+        variant="danger"
+      />
+      <ConfirmDialog
+        isOpen={removeConfirmId !== null}
+        onClose={() => setRemoveConfirmId(null)}
+        onConfirm={() => {
+          const id = removeConfirmId;
+          setRemoveConfirmId(null);
+          if (id) handleRemoveAccount(id);
+        }}
+        title={t("settings.accounts.removeConfirmTitle", {
+          email: accounts.find((a) => a.id === removeConfirmId)?.email ?? "",
+        })}
+        message={t("settings.accounts.removeConfirmMessage")}
+        confirmLabel={t("settings.accounts.removeConfirmButton")}
         variant="danger"
       />
     </>

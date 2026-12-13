@@ -272,7 +272,7 @@ export function EventDetailModal({ event, calendars, accountId, onClose, onUpdat
                     <User size={12} className="text-text-tertiary shrink-0" />
                     <span className="flex-1 min-w-0 truncate">{a.displayName ?? a.email}</span>
                     {status === "accepted" && <Check size={11} className="text-emerald-500 shrink-0" />}
-                    {status === "declined" && <X size={11} className="text-danger shrink-0" />}
+                    {status === "declined" && <X size={11} className="text-text-tertiary shrink-0" />}
                     {status === "tentative" && <HelpCircle size={11} className="text-amber-400 shrink-0" />}
                   </div>
                 );

@@ -398,12 +398,12 @@ export function AttachmentLibrary() {
 
       {/* Download error banner — exact reason, no per-row height growth */}
       {downloadErrors.size > 0 && (
-        <div className="shrink-0 px-4 py-2 bg-red-500/10 border-b border-red-500/20 flex items-start justify-between gap-2">
+        <div className="shrink-0 px-4 py-2 bg-danger/10 border-b border-danger/20 flex items-start justify-between gap-2">
           <div className="flex flex-col gap-0.5 min-w-0">
             {[...downloadErrors.entries()].map(([id, msg]) => {
               const att = attachments.find((a) => a.id === id);
               return (
-                <span key={id} className="text-xs text-red-500 truncate" title={msg}>
+                <span key={id} className="text-xs text-danger truncate" title={msg}>
                   {att?.filename ? `${att.filename}: ` : ""}{msg}
                 </span>
               );
@@ -411,7 +411,7 @@ export function AttachmentLibrary() {
           </div>
           <button
             onClick={() => setDownloadErrors(new Map())}
-            className="text-red-400 hover:text-red-500 text-base leading-none shrink-0"
+            className="text-danger/80 hover:text-danger text-base leading-none shrink-0"
             title={t("common.close")}
           >
             ×

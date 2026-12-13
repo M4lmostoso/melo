@@ -108,7 +108,7 @@ export function AttachmentGridItem({
           title={hasError ? downloadError : pct > 0 ? `${pct}%` : t("attachments.library.actionPreparing")}
         >
           <div
-            className={`h-full transition-[width] duration-300 ease-out ${hasError ? "bg-red-500" : "bg-accent"}`}
+            className={`h-full transition-[width] duration-300 ease-out ${hasError ? "bg-danger" : "bg-accent"}`}
             style={{ width: hasError ? "100%" : `${pct}%` }}
           />
           {!hasError && pct === 0 && (

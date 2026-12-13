@@ -308,7 +308,7 @@ export function TaskSidebar({ accountId, threadId, messages = [] }: TaskSidebarP
             (task) => !task.is_completed && task.due_date !== null && task.due_date < now,
           );
           return (
-            <div className={`flex items-center gap-1.5 px-4 pb-2 ${hasOverdue ? "text-red-400" : "text-accent"}`}>
+            <div className={`flex items-center gap-1.5 px-4 pb-2 ${hasOverdue ? "text-warning" : "text-accent"}`}>
               {hasOverdue ? (
                 <AlertTriangle size={11} className="shrink-0 animate-pulse" />
               ) : (

@@ -8,7 +8,7 @@ const PRIORITY_FLAG_COLORS: Record<TaskPriority, string> = {
   low: "text-blue-400",
   medium: "text-amber-400",
   high: "text-orange-500",
-  urgent: "text-red-500",
+  urgent: "text-danger",
 };
 
 interface TaskQuickAddProps {

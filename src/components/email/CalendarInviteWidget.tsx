@@ -72,7 +72,7 @@ function replyHeadline(responder: ReplyResponder | null, partstat: RsvpPartstat 
 
 const RSVP_COLORS: Record<RsvpPartstat, string> = {
   ACCEPTED: "text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20",
-  DECLINED: "text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20",
+  DECLINED: "text-text-secondary bg-bg-tertiary",
   TENTATIVE: "text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-900/20",
 };
 
@@ -158,13 +158,13 @@ export function CalendarInviteWidget({ attachment, messageId, threadId, account 
 
   if (loadState === "cancelled") {
     return (
-      <div className="mb-4 rounded-xl border border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-950/30 px-4 py-3 flex items-start gap-3">
-        <AlertCircle size={16} className="text-red-500 mt-0.5 flex-shrink-0" />
+      <div className="mb-4 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 flex items-start gap-3">
+        <AlertCircle size={16} className="text-warning mt-0.5 flex-shrink-0" />
         <div className="min-w-0">
-          <div className="font-semibold text-red-700 dark:text-red-400 text-sm">
+          <div className="font-semibold text-warning text-sm">
             {t("calendarInvite.eventCancelled")}
           </div>
-          <div className="text-xs text-red-600 dark:text-red-500 mt-0.5 truncate">
+          <div className="text-xs text-text-secondary mt-0.5 truncate">
             {event.summary ?? "Meeting"}
           </div>
         </div>
@@ -272,12 +272,12 @@ export function CalendarInviteWidget({ attachment, messageId, threadId, account 
               loading={responding === "DECLINED"}
               disabled={!!responding}
               onClick={() => handleRsvp("DECLINED")}
-              activeClass="bg-red-500 hover:bg-red-600 text-white"
+              activeClass="bg-text-secondary hover:bg-text-primary text-bg-primary"
             />
           </div>
         </div>
         {rsvpError && (
-          <div className="text-xs text-red-600 dark:text-red-400">{rsvpError}</div>
+          <div className="text-xs text-danger">{rsvpError}</div>
         )}
       </div>
     </div>

@@ -26,7 +26,7 @@ export function Button({
     primary: "text-white bg-accent hover:bg-accent-hover",
     secondary: "text-text-secondary hover:text-text-primary hover:bg-bg-hover",
     ghost: "text-text-tertiary hover:text-text-primary hover:bg-bg-hover",
-    danger: "text-white bg-danger hover:bg-red-700",
+    danger: "text-white bg-danger hover:bg-danger-hover",
   };
 
   const sizes = iconOnly

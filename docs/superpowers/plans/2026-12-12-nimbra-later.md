@@ -16,12 +16,12 @@ Ordine proposto: dal più piccolo e sicuro al più grande. Ogni punto si chiude 
 - **phishing**: resta rosso, perché è un avviso di sicurezza. Da confermare.
 
 **Passi:**
-- [ ] Inventario: una tabella file → uso → categoria (azione distruttiva / errore / avviso / stato) per i circa 190 usi. Da `grep -rnoE "(text|bg|border|ring)-(danger|red-[0-9]+)" src/components`.
-- [ ] Token: sostituire i 37 `red-*` scritti a mano con `danger` o `warning`; aggiungere `--color-danger-hover` in `globals.css` (chiaro e scuro) e usarlo nel `Button` al posto di `hover:bg-red-700`.
-- [ ] Spostare su `warning` gli usi della categoria "stato/avviso" (attività scadute in `TaskItem`/`TaskGroup`, badge dell'invito in `CalendarInviteWidget`, ecc.).
-- [ ] Azioni distruttive senza rosso: controllare che ogni conferma di eliminazione definitiva, svuota cestino, rimuovi account usi `variant="danger"`. Le azioni annullabili (archivia, cestina con Z) **non** sono rosse.
-- [ ] Una regola nel CLAUDE.md (sezione Styling), da proporre e far approvare prima di scriverla.
-- [ ] Test: nessuno di unità ha senso sui colori; controllo con un `grep` in CI? Da decidere. Altrimenti prova a mano in chiaro e scuro.
+- [x] Inventario: una tabella file → uso → categoria (azione distruttiva / errore / avviso / stato) per i circa 190 usi. Da `grep -rnoE "(text|bg|border|ring)-(danger|red-[0-9]+)" src/components`.
+- [x] Token: sostituire i 37 `red-*` scritti a mano con `danger` o `warning`; aggiungere `--color-danger-hover` in `globals.css` (chiaro e scuro) e usarlo nel `Button` al posto di `hover:bg-red-700`.
+- [x] Spostare su `warning` gli usi della categoria "stato/avviso" (attività scadute in `TaskItem`/`TaskGroup`, badge dell'invito in `CalendarInviteWidget`, ecc.).
+- [x] Azioni distruttive senza rosso (le conferme esistenti erano già `danger`; aggiunta la conferma, prima assente, a Rimuovi account): controllare che ogni conferma di eliminazione definitiva, svuota cestino, rimuovi account usi `variant="danger"`. Le azioni annullabili (archivia, cestina con Z) **non** sono rosse.
+- [x] Una regola nel CLAUDE.md (sezione Styling), da proporre e far approvare prima di scriverla.
+- [x] Test: `src/styles/semanticColors.test.ts` fallisce se in `src/` ricompare un `red-*` scritto a mano. Resta la prova a mano in chiaro e scuro.
 
 **Rischio:** basso, solo aspetto. Attenzione al contrasto dell'ambra su sfondo chiaro (testo piccolo).
 
@@ -70,22 +70,3 @@ Ordine proposto: dal più piccolo e sicuro al più grande. Ogni punto si chiude 
   - un file di un'altra versione viene rifiutato con un messaggio chiaro.
 
 **Rischio:** medio. Il pericolo vero è far uscire un segreto o importare stato interno che confonde i backfill: per questo la lista bianca e il test sulle esclusioni.
-
----
-
-## 4. Temi completi
-
-**Oggi:** chiaro/scuro con 37 variabili `--color-*` in `globals.css`, più 8 preset che cambiano solo l'accento (`constants/themes.ts`). Il tema viene applicato in quattro punti separati (`App.tsx`, `ComposerWindow.tsx`, `ThreadWindow.tsx`, `PreviewWindow.tsx`). Nei componenti ci sono circa 150 colori scritti a mano (`#xxxxxx`, `bg-white`, `bg-gray-*`, `zinc-*`) che un tema non raggiungerebbe. Le email HTML nell'iframe usano già i colori del tema (`EmailRenderer`), ma solo l'accento.
-
-**Decisione da prendere prima:** quante palette e quali (Nimbra ne ha 6: Nord, One, Mono…, ognuna chiara e scura). Proposta: partire con 3 (Melo attuale, una fredda tipo Nord, una Mono) per verificare il sistema, poi aggiungere le altre. Gli accenti attuali restano come scelta separata o diventano parte della palette? Proposta: la palette definisce tutto, accento compreso; gli 8 accenti restano solo per la palette "Melo".
-
-**Passi:**
-- [ ] **Prima i colori scritti a mano:** sostituire i circa 150 colori nei componenti con token. Senza questo passo ogni tema avrebbe macchie del tema chiaro. Si può fare a blocchi per cartella, con prova a mano dopo ognuno.
-- [ ] **Applicazione unica:** `applyTheme({ mode, palette, accent })` in un modulo solo, usato dalle quattro finestre (oggi il codice è ripetuto).
-- [ ] **Formato della palette:** un oggetto con tutti i token (sfondi, testi, bordi, accento, `danger`/`warning`/`success`, sidebar), in versione chiara e scura. Applicato con variabili CSS su `<html>`, come l'accento oggi.
-- [ ] **Controllo del contrasto:** un test che, per ogni palette e modalità, calcola il contrasto WCAG di testo primario/secondario sugli sfondi e di `danger` sui pulsanti (almeno 4.5:1 per il testo normale).
-- [ ] **Iframe delle email:** passare all'`EmailRenderer` anche sfondo e testo della palette, non solo l'accento, e verificare le email "scure" già impaginate.
-- [ ] **Impostazioni:** scelta della palette in Generali → Aspetto, con anteprima.
-- [ ] **Backup:** la palette scelta entra nel registro del punto 3.
-
-**Rischio:** alto per quantità di file toccati, basso per i dati. Va fatto dopo il punto 1 (che sistema `danger`/`warning`) e conviene dopo il punto 3 (così la palette entra nel backup dal primo giorno).

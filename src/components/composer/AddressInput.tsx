@@ -204,7 +204,7 @@ function AddressInput({
             {chipLabel(addr, storedNames)}
             <button
               onClick={() => onChange(addresses.filter((a) => a !== addr))}
-              className="hover:text-danger text-[0.625rem] leading-none"
+              className="hover:text-text-primary text-[0.625rem] leading-none"
             >
               ×
             </button>
