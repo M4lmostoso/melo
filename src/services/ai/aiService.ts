@@ -619,14 +619,23 @@ export async function extractCompanyAndRole(
     skipSoul: true,
     skipLanguage: true,
   });
-  const match = raw.match(/\{[\s\S]*?\}/);
-  if (!match) throw new Error("Unparseable contact profile answer");
-  let parsed: { company?: unknown; job_title?: unknown };
-  try {
-    parsed = JSON.parse(match[0]);
-  } catch {
-    throw new Error("Unparseable contact profile answer");
+  // Each '{' (first to last) up to the LAST '}': a lazy match broke on a '{'
+  // in a preamble or a '}' inside the company name, and a parse failure
+  // re-ran the AI on every open.
+  const end = raw.lastIndexOf("}");
+  let parsed: { company?: unknown; job_title?: unknown } | null = null;
+  for (let start = raw.indexOf("{"); start >= 0 && start < end; start = raw.indexOf("{", start + 1)) {
+    try {
+      const v: unknown = JSON.parse(raw.slice(start, end + 1));
+      if (v && typeof v === "object" && !Array.isArray(v)) {
+        parsed = v as { company?: unknown; job_title?: unknown };
+        break;
+      }
+    } catch {
+      // try the next '{'
+    }
   }
+  if (!parsed) throw new Error("Unparseable contact profile answer");
   const clean = (v: unknown): string | null =>
     typeof v === "string" && v.trim() ? v.trim() : null;
   return { company: clean(parsed.company), jobTitle: clean(parsed.job_title) };

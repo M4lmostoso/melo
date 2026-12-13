@@ -498,4 +498,12 @@ export const MIGRATIONS_IMAP = [
       END;
     `,
   },
+  {
+    version: 79,
+    description:
+      "Contact sidebar: google_fields remembers which profile fields (company / job_title) Google Contacts wrote, so the signature AI never overwrites them (precedence manual > Google > signature > AI).",
+    sql: `
+      ALTER TABLE contacts ADD COLUMN google_fields TEXT;
+    `,
+  },
 ];

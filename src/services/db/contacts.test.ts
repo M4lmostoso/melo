@@ -13,7 +13,7 @@ import {
   getAllContacts, updateContact, deleteContact,
   updateContactNotes, getAttachmentsFromContact,
   getContactsFromSameDomain, getLatestAuthResult,
-  applyContactNames, mergePhones, toContactProfile, ensureContactRow,
+  applyContactNames, mergePhones, importContact, toContactProfile, ensureContactRow,
   saveExtractedProfile, saveManualProfileField, searchContactAttachments,
   getAllContactsFromSameDomain,
   type DbContact,
@@ -203,7 +203,7 @@ describe("contacts service", () => {
     const row = (o: Partial<DbContact> = {}): DbContact => ({
       id: "c1", email: "a@x.it", display_name: null, avatar_url: null,
       frequency: 3, last_contacted_at: null, notes: null,
-      company: null, job_title: null, phones: null, manual_fields: null,
+      company: null, job_title: null, phones: null, manual_fields: null, google_fields: null,
       extracted_sig_hash: null, extracted_at: null, ...o,
     });
 
@@ -229,6 +229,37 @@ describe("contacts service", () => {
       const p = toContactProfile(row({ phones: "not json", manual_fields: "{" }));
       expect(p.phones).toEqual([]);
       expect(p.manualFields).toEqual([]);
+    });
+
+    it("toContactProfile drops malformed phones and unknown manual fields", () => {
+      const p = toContactProfile(row({
+        phones: '[{"value":"+39 1234567","type":null,"source":"manual"},"x",null,{"value":5},{"type":"work"}]',
+        manual_fields: '["company","bogus",3,"phones"]',
+      }));
+      expect(p.phones.map((x) => x.value)).toEqual(["+39 1234567"]);
+      expect(p.manualFields).toEqual(["company", "phones"]);
+    });
+
+    it("importContact keeps a manually typed display name", async () => {
+      await importContact("a@x.it", "Google Name");
+      const [sql] = mockDb.execute.mock.calls[0] as [string];
+      expect(sql).toMatch(/display_name = CASE WHEN COALESCE\(manual_fields, ''\) LIKE '%"display_name"%'\s+THEN display_name ELSE COALESCE\(\$3, display_name\) END/);
+    });
+
+    it("importContact records the fields Google wrote in google_fields", async () => {
+      mockDb.select.mockResolvedValue([row({ manual_fields: '["job_title"]' })]);
+      await importContact("a@x.it", "A", { company: "Acme", jobTitle: "CEO" });
+      const g = mockDb.execute.mock.calls.find((c) => String(c[0]).includes("google_fields"));
+      expect(g).toBeDefined();
+      expect((g![1] as unknown[])[0]).toBe('["company"]');
+      mockDb.select.mockReset();
+    });
+
+    it("importContact leaves google_fields alone when nothing new was written", async () => {
+      mockDb.select.mockResolvedValue([row({ google_fields: '["company"]' })]);
+      await importContact("a@x.it", "A", { company: "Acme" });
+      expect(mockDb.execute.mock.calls.some((c) => String(c[0]).includes("google_fields"))).toBe(false);
+      mockDb.select.mockReset();
     });
 
     it("toContactProfile parses valid JSON", () => {

@@ -7,6 +7,7 @@ const CURSOR_KEY = "participants_index_cursor";
 const DONE_KEY = "participants_index_backfill_done";
 const CLAIM_STALE_MS = 10 * 60 * 1000;
 const DEFAULT_BATCH = 500;
+const BATCH_PAUSE_MS = 75;
 
 export type ParticipantRole = "from" | "to" | "cc";
 
@@ -122,7 +123,8 @@ async function runOnce(batchSize: number): Promise<{ indexed: number; done: bool
         done = true;
         break;
       }
-      await new Promise((r) => setTimeout(r, 0));
+      // Breathe between batches: the backfill shares the SQL pool with sync and UI.
+      await new Promise((r) => setTimeout(r, BATCH_PAUSE_MS));
     }
     if (done) await setSetting(DONE_KEY, "1");
   } finally {

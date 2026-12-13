@@ -32,6 +32,7 @@ import {
   generateReply,
   categorizeThreads as categorize,
   testConnection,
+  extractCompanyAndRole,
 } from "./aiService";
 import { getActiveProvider } from "./providerManager";
 import { SIGNATURE_APPENDED_RULE } from "./prompts";
@@ -328,5 +329,21 @@ describe("generateComposerFeedback", () => {
     const { userContent } = mockComplete.mock.calls[0]![0] as { userContent: string };
     expect(userContent).toContain("<toolbar_action>Made it shorter</toolbar_action>");
     expect(userContent).not.toContain("<previous_draft>");
+  });
+});
+
+describe("extractCompanyAndRole", () => {
+  beforeEach(() => mockComplete.mockReset());
+
+  it("parses past a '{' in the preamble and a '}' inside the company", async () => {
+    mockComplete.mockResolvedValue(
+      'Here is the {result}:\n{"company": "Acme {Italia}", "job_title": "CEO"}',
+    );
+    expect(await extractCompanyAndRole("sig")).toEqual({ company: "Acme {Italia}", jobTitle: "CEO" });
+  });
+
+  it("throws on an answer with no JSON object", async () => {
+    mockComplete.mockResolvedValue("no idea");
+    await expect(extractCompanyAndRole("sig")).rejects.toThrow("Unparseable");
   });
 });

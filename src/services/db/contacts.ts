@@ -22,6 +22,8 @@ export interface DbContact {
   phones: string | null;
   /** JSON array of ProfileField */
   manual_fields: string | null;
+  /** JSON array of ProfileField last written by Google Contacts ("company" / "job_title") */
+  google_fields: string | null;
   extracted_sig_hash: string | null;
   extracted_at: number | null;
 }
@@ -36,14 +38,31 @@ export interface ContactProfile {
   manualFields: ProfileField[];
 }
 
-function parseJsonArray<T>(raw: string | null | undefined): T[] {
+function parseJsonArray(raw: string | null | undefined): unknown[] {
   if (!raw) return [];
   try {
     const v = JSON.parse(raw);
-    return Array.isArray(v) ? (v as T[]) : [];
+    return Array.isArray(v) ? v : [];
   } catch {
     return [];
   }
+}
+
+const PROFILE_FIELDS: readonly ProfileField[] = ["display_name", "company", "job_title", "phones"];
+
+/** Parse a JSON array of profile field names, dropping anything unknown. */
+export function parseProfileFields(raw: string | null | undefined): ProfileField[] {
+  return parseJsonArray(raw).filter(
+    (f): f is ProfileField => typeof f === "string" && PROFILE_FIELDS.includes(f as ProfileField),
+  );
+}
+
+/** Parse the stored phones JSON, keeping only entries with a string value. */
+function parsePhones(raw: string | null | undefined): ContactPhone[] {
+  return parseJsonArray(raw).filter(
+    (p): p is ContactPhone =>
+      typeof p === "object" && p !== null && typeof (p as { value?: unknown }).value === "string",
+  );
 }
 
 export function toContactProfile(c: DbContact): ContactProfile {
@@ -51,8 +70,8 @@ export function toContactProfile(c: DbContact): ContactProfile {
     displayName: c.display_name ?? null,
     company: c.company ?? null,
     jobTitle: c.job_title ?? null,
-    phones: parseJsonArray<ContactPhone>(c.phones),
-    manualFields: parseJsonArray<ProfileField>(c.manual_fields),
+    phones: parsePhones(c.phones),
+    manualFields: parseProfileFields(c.manual_fields),
   };
 }
 
@@ -273,12 +292,14 @@ export async function importContact(
     `INSERT INTO contacts (id, email, display_name, frequency, last_contacted_at)
      VALUES ($1, $2, $3, 0, NULL)
      ON CONFLICT(email) DO UPDATE SET
-       display_name = COALESCE($3, display_name),
+       display_name = CASE WHEN COALESCE(manual_fields, '') LIKE '%"display_name"%'
+         THEN display_name ELSE COALESCE($3, display_name) END,
        updated_at = unixepoch()`,
     [id, normalizeEmail(email), displayName],
   );
   if (extras && (extras.phones?.length || extras.company || extras.jobTitle)) {
     const row = await ensureContactRow(email, displayName);
+    const manual = parseProfileFields(row.manual_fields);
     const patch: { company?: string | null; jobTitle?: string | null; phones?: ContactPhone[] } = {};
     if (extras.company) patch.company = extras.company;
     if (extras.jobTitle) patch.jobTitle = extras.jobTitle;
@@ -286,6 +307,18 @@ export async function importContact(
       patch.phones = mergePhones(toContactProfile(row).phones, extras.phones, "google");
     }
     await saveExtractedProfile(email, patch, null);
+    // Remember which fields Google owns, so the signature AI never overwrites them.
+    const google = parseProfileFields(row.google_fields);
+    const written: ProfileField[] = [];
+    if (patch.company && !manual.includes("company")) written.push("company");
+    if (patch.jobTitle && !manual.includes("job_title")) written.push("job_title");
+    const next = [...new Set([...google, ...written])];
+    if (next.length !== google.length) {
+      await db.execute(
+        "UPDATE contacts SET google_fields = $1 WHERE email = $2",
+        [JSON.stringify(next), normalizeEmail(email)],
+      );
+    }
   }
 }
 
@@ -344,7 +377,7 @@ export async function getRecentThreadsWithContact(
      WHERE m.from_address = $1
      ORDER BY t.last_message_at DESC
      LIMIT $2`,
-    [normalizeEmail(email), 20],
+    [normalizeEmail(email), limit],
   );
 }
 
@@ -539,7 +572,7 @@ export async function saveManualProfileField(
 ): Promise<void> {
   const db = await getDb();
   const contact = await ensureContactRow(email, null);
-  const manual = parseJsonArray<ProfileField>(contact.manual_fields);
+  const manual = parseProfileFields(contact.manual_fields);
   if (!manual.includes(field)) manual.push(field);
   const stored =
     field === "phones"
@@ -567,7 +600,7 @@ export async function saveExtractedProfile(
 ): Promise<void> {
   const db = await getDb();
   const contact = await ensureContactRow(email, null);
-  const manual = parseJsonArray<ProfileField>(contact.manual_fields);
+  const manual = parseProfileFields(contact.manual_fields);
   const sets: string[] = [];
   const params: unknown[] = [];
   const add = (col: ProfileField, v: unknown) => {

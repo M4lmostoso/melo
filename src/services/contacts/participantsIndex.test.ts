@@ -55,6 +55,15 @@ describe("runParticipantsIndexer", () => {
     expect(store.has("participants_index_claim")).toBe(false);
   });
 
+  it("pauses 75 ms between batches", async () => {
+    const spy = vi.spyOn(globalThis, "setTimeout");
+    select.mockResolvedValueOnce([msg(1), msg(2)]).mockResolvedValueOnce([]);
+    await runParticipantsIndexer({ batchSize: 2 });
+    expect(spy.mock.calls.some((c) => c[1] === 75)).toBe(true);
+    expect(spy.mock.calls.some((c) => c[1] === 0)).toBe(false);
+    spy.mockRestore();
+  });
+
   it("does not run while a fresh claim is held, but takes a stale one", async () => {
     store.set("participants_index_claim", String(Date.now() - 1000));
     const res = await runParticipantsIndexer();
@@ -102,9 +111,9 @@ describe("getRecentThreadsWithContact", () => {
     expect(select.mock.calls[0][1]).toEqual(["mario@acme.it", 20]);
   });
 
-  it("falls back to the from-address SQL otherwise, limit 20", async () => {
+  it("falls back to the from-address SQL otherwise, honouring the limit", async () => {
     await getRecentThreadsWithContact("mario@acme.it", 50);
     expect(select.mock.calls[0][0]).toContain("m.from_address");
-    expect(select.mock.calls[0][1]).toEqual(["mario@acme.it", 20]);
+    expect(select.mock.calls[0][1]).toEqual(["mario@acme.it", 50]);
   });
 });
