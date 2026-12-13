@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { MIGRATIONS_IMAP } from "./migrations/imap";
 
 // Mirror of splitStatements from migrations.ts for testing
 function splitStatements(sql: string): string[] {
@@ -102,5 +103,20 @@ describe("splitStatements", () => {
     const sql = "CREATE TABLE backend (id INT); CREATE TABLE foo (id INT);";
     const result = splitStatements(sql);
     expect(result).toHaveLength(2);
+  });
+});
+
+describe("migration 77", () => {
+  const m = MIGRATIONS_IMAP.find((x) => x.version === 77);
+
+  it("adds contact profile columns and the participants table", () => {
+    expect(m).toBeDefined();
+    expect(m!.sql).toContain("CREATE TABLE IF NOT EXISTS message_participants");
+    expect(m!.sql).toContain("ADD COLUMN manual_fields");
+    for (const c of ["company", "job_title", "phones", "extracted_sig_hash", "extracted_at"]) {
+      expect(m!.sql).toContain(`ADD COLUMN ${c}`);
+    }
+    expect(m!.sql).toContain("PRIMARY KEY (account_id, message_id, email, role)");
+    expect(m!.sql).toContain("idx_participants_email_date");
   });
 });

@@ -452,4 +452,29 @@ export const MIGRATIONS_IMAP = [
       );
     `,
   },
+  {
+    version: 77,
+    description:
+      "Contact sidebar: profile columns on contacts (company, job title, phones, manual_fields, signature-extraction hash/time) and message_participants, an index of who took part in each message (from/to/cc) for the Conversations and Others-at-domain cards.",
+    sql: `
+      ALTER TABLE contacts ADD COLUMN company TEXT;
+      ALTER TABLE contacts ADD COLUMN job_title TEXT;
+      ALTER TABLE contacts ADD COLUMN phones TEXT;
+      ALTER TABLE contacts ADD COLUMN manual_fields TEXT;
+      ALTER TABLE contacts ADD COLUMN extracted_sig_hash TEXT;
+      ALTER TABLE contacts ADD COLUMN extracted_at INTEGER;
+
+      CREATE TABLE IF NOT EXISTS message_participants (
+        account_id TEXT NOT NULL,
+        message_id TEXT NOT NULL,
+        thread_id TEXT NOT NULL,
+        email TEXT NOT NULL,
+        role TEXT NOT NULL,
+        date INTEGER NOT NULL,
+        PRIMARY KEY (account_id, message_id, email, role)
+      );
+      CREATE INDEX IF NOT EXISTS idx_participants_email_date
+        ON message_participants (email, date DESC);
+    `,
+  },
 ];
