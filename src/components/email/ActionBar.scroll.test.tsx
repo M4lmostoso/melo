@@ -32,6 +32,8 @@ vi.mock("@/services/snooze/snoozeManager", () => ({
 }));
 vi.mock("./SnoozeDialog", () => ({ SnoozeDialog: () => null }));
 vi.mock("./FollowUpDialog", () => ({ FollowUpDialog: () => null }));
+// Tooltips without key hints: the hint hook reads stores these tests only stub in part.
+vi.mock("@/hooks/useShortcutHint", () => ({ useShortcutHints: () => () => null }));
 
 import { ActionBar } from "./ActionBar";
 
@@ -69,10 +71,10 @@ describe("ActionBar — overflow scrolling", () => {
     expect(scroller.className).toContain("scrollbar-hidden");
     expect(scroller.className).toContain("min-w-0");
     expect(scroller.className).toContain("[&>*]:shrink-0");
-    expect(scroller.contains(screen.getByTitle("Archive (e)"))).toBe(true);
+    expect(scroller.contains(screen.getByTitle("Archive"))).toBe(true);
     expect(scroller.contains(screen.getByTitle("Print"))).toBe(true);
-    expect(scroller.contains(screen.getByTitle("Forward (f)"))).toBe(false);
-    expect(scroller.contains(screen.getByTitle("Reply (r)"))).toBe(false);
+    expect(scroller.contains(screen.getByTitle("Forward"))).toBe(false);
+    expect(scroller.contains(screen.getByTitle("Reply"))).toBe(false);
   });
 
   it("keeps the cards-style button look on the scrolled buttons", () => {

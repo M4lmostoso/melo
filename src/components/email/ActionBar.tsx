@@ -15,6 +15,8 @@ import type { DbMessage } from "@/services/db/messages";
 import { insertFollowUpReminder, getFollowUpForThread, cancelFollowUpForThread } from "@/services/db/followUpReminders";
 import { Button } from "@/components/ui/Button";
 import { t } from "@/i18n";
+import { useShortcutHints } from "@/hooks/useShortcutHint";
+import { withShortcut } from "@/services/shortcuts/shortcutAvailability";
 import { useToastStore } from "@/stores/toastStore";
 import {
   describeUnsubscribeResult,
@@ -70,6 +72,7 @@ function ActionLabel({ tier, children }: { tier: 1 | 2; children: string }) {
 }
 
 export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply", contactSidebarVisible, taskSidebarVisible, onReply, onReplyAll, onForward, onPrint, onExport, onPopOut, onToggleContactSidebar, onToggleTaskSidebar }: ActionBarProps) {
+  const hint = useShortcutHints();
   const updateThread = useThreadStore((s) => s.updateThread);
   const removeThread = useThreadStore((s) => s.removeThread);
   const selectedMessageId = useThreadStore((s) => s.selectedMessageId);
@@ -297,7 +300,7 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
               icon={defaultReplyMode === "replyAll" ? <ReplyAll size={15} /> : <Reply size={15} />}
               onClick={() => (defaultReplyMode === "replyAll" ? onReplyAll : onReply)?.()}
               disabled={noReply}
-              title={noReply ? t("actionBar.noReply") : defaultReplyMode === "replyAll" ? t("actionBar.replyAllSwitched") : t("actionBar.reply")}
+              title={noReply ? t("actionBar.noReply") : withShortcut(defaultReplyMode === "replyAll" ? t("actionBar.replyAllSwitched") : t("actionBar.reply"), hint("action.reply"))}
               className="disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
             >
               <ActionLabel tier={1}>{defaultReplyMode === "replyAll" ? t("actionBar.labels.replyAll") : t("actionBar.labels.reply")}</ActionLabel>
@@ -308,7 +311,7 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
               icon={defaultReplyMode === "replyAll" ? <Reply size={15} /> : <ReplyAll size={15} />}
               onClick={() => (defaultReplyMode === "replyAll" ? onReply : onReplyAll)?.()}
               disabled={noReply}
-              title={noReply ? t("actionBar.noReply") : defaultReplyMode === "replyAll" ? t("actionBar.replySwitched") : t("actionBar.replyAll")}
+              title={noReply ? t("actionBar.noReply") : defaultReplyMode === "replyAll" ? t("actionBar.replySwitched") : withShortcut(t("actionBar.replyAll"), hint("action.replyAll"))}
               className="disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-secondary"
             >
               <ActionLabel tier={1}>{defaultReplyMode === "replyAll" ? t("actionBar.labels.reply") : t("actionBar.labels.replyAll")}</ActionLabel>
@@ -318,7 +321,7 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
               iconOnly
               icon={<Forward size={15} />}
               onClick={() => onForward?.()}
-              title={t("actionBar.forward")}
+              title={withShortcut(t("actionBar.forward"), hint("action.forward"))}
             >
               <ActionLabel tier={1}>{t("actionBar.labels.forward")}</ActionLabel>
             </Button>
@@ -336,21 +339,21 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
           className="flex flex-1 min-w-0 items-center gap-1 [&>*]:shrink-0 overflow-x-auto overflow-y-hidden scrollbar-hidden cards:gap-1.5 cards:[&>button]:rounded-full cards:[&>button]:border cards:[&>button]:border-border-primary"
         >
         {/* Core actions group */}
-        <Button variant="secondary" iconOnly icon={<Archive size={15} />} onClick={handleArchive} title={t("actionBar.archive")}>
+        <Button variant="secondary" iconOnly icon={<Archive size={15} />} onClick={handleArchive} title={withShortcut(t("actionBar.archive"), hint("action.archive"))}>
           <ActionLabel tier={1}>{t("actionBar.labels.archive")}</ActionLabel>
         </Button>
-        <Button variant="secondary" iconOnly icon={<Trash2 size={15} />} onClick={handleDelete} title={t("actionBar.deleteThread")}>
+        <Button variant="secondary" iconOnly icon={<Trash2 size={15} />} onClick={handleDelete} title={withShortcut(t("actionBar.deleteThread"), hint("action.delete"))}>
           <ActionLabel tier={2}>{t("actionBar.labels.delete")}</ActionLabel>
         </Button>
         {messages && messages.length > 0 && (
-          <Button variant="secondary" iconOnly icon={<Trash size={15} />} onClick={handleDeleteMessage} title={t("actionBar.deleteMessage")} />
+          <Button variant="secondary" iconOnly icon={<Trash size={15} />} onClick={handleDeleteMessage} title={withShortcut(t("actionBar.deleteMessage"), hint("action.deleteMessage"))} />
         )}
         <Button
           variant="secondary"
           iconOnly
           icon={thread.isRead ? <Mail size={15} /> : <MailOpen size={15} />}
           onClick={handleToggleRead}
-          title={thread.isRead ? t("actionBar.markUnread") : t("actionBar.markRead")}
+          title={thread.isRead ? withShortcut(t("actionBar.markUnread"), hint("action.markUnread")) : withShortcut(t("actionBar.markRead"), hint("action.markRead"))}
         >
           <ActionLabel tier={2}>{thread.isRead ? t("actionBar.markUnread") : t("actionBar.markRead")}</ActionLabel>
         </Button>
@@ -359,10 +362,10 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
           iconOnly
           icon={<Star size={15} className={thread.isStarred ? "fill-current" : ""} />}
           onClick={handleToggleStar}
-          title={thread.isStarred ? t("actionBar.unstar") : t("actionBar.star")}
+          title={withShortcut(thread.isStarred ? t("actionBar.unstar") : t("actionBar.star"), hint("action.star"))}
           className={thread.isStarred ? "text-warning" : ""}
         />
-        <Button variant="secondary" iconOnly icon={<Clock size={15} />} onClick={() => setShowSnooze(true)} title={t("actionBar.snooze")}>
+        <Button variant="secondary" iconOnly icon={<Clock size={15} />} onClick={() => setShowSnooze(true)} title={withShortcut(t("actionBar.snooze"), hint("action.snooze"))}>
           <ActionLabel tier={2}>{t("actionBar.labels.snooze")}</ActionLabel>
         </Button>
         {isSnoozed && (
@@ -379,7 +382,7 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
           iconOnly
           icon={<Ban size={15} />}
           onClick={handleSpam}
-          title={isSpamView ? t("actionBar.notSpam") : t("actionBar.reportSpam")}
+          title={withShortcut(isSpamView ? t("actionBar.notSpam") : t("actionBar.reportSpam"), hint("action.spam"))}
         />
         <Button
           variant="secondary"
@@ -389,14 +392,14 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
             if (!activeAccountId) return;
             window.dispatchEvent(new CustomEvent("melo-move-to-folder", { detail: { threadIds: [thread.id] } }));
           }}
-          title={t("actionBar.moveToFolder")}
+          title={withShortcut(t("actionBar.moveToFolder"), hint("action.moveToFolder"))}
         />
         <Button
           variant="secondary"
           iconOnly
           icon={<Pin size={15} className={thread.isPinned ? "fill-current" : ""} />}
           onClick={handleTogglePin}
-          title={thread.isPinned ? t("actionBar.unpin") : t("actionBar.pin")}
+          title={withShortcut(thread.isPinned ? t("actionBar.unpin") : t("actionBar.pin"), hint("action.pin"))}
           className={thread.isPinned ? "text-accent" : ""}
         />
         <Button
@@ -404,7 +407,7 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
           iconOnly
           icon={<VolumeX size={15} className={thread.isMuted ? "fill-current" : ""} />}
           onClick={handleToggleMute}
-          title={thread.isMuted ? t("actionBar.unmute") : t("actionBar.mute")}
+          title={withShortcut(thread.isMuted ? t("actionBar.unmute") : t("actionBar.mute"), hint("action.mute"))}
           className={thread.isMuted ? "text-warning" : ""}
         />
         {hasFollowUp ? (
@@ -431,7 +434,7 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
             iconOnly
             icon={<MailMinus size={15} />}
             onClick={handleUnsubscribe}
-            title={unsubscribeStatus === "loading" ? t("actionBar.unsubscribing") : unsubscribeStatus === "done" ? t("actionBar.unsubscribed") : unsubscribeTarget?.bodyLink ? t("actionBar.unsubscribeBodyLink") : t("actionBar.unsubscribe")}
+            title={unsubscribeStatus === "loading" ? t("actionBar.unsubscribing") : unsubscribeStatus === "done" ? t("actionBar.unsubscribed") : withShortcut(unsubscribeTarget?.bodyLink ? t("actionBar.unsubscribeBodyLink") : t("actionBar.unsubscribe"), hint("action.unsubscribe"))}
             className={unsubscribeStatus === "done" ? "text-success" : ""}
           />
         )}
@@ -440,7 +443,7 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
         <div data-tauri-drag-region className="ml-auto" />
 
         {/* Utility group */}
-        <Button variant="secondary" iconOnly icon={<Printer size={15} strokeWidth={1.5} />} onClick={onPrint} title="Print" />
+        <Button variant="secondary" iconOnly icon={<Printer size={15} strokeWidth={1.5} />} onClick={onPrint} title={t("actionBar.print")} />
         <Button variant="secondary" iconOnly icon={<Download size={15} strokeWidth={1.5} />} onClick={onExport} title={t("actionBar.exportEml")} />
         <Button variant="secondary" iconOnly icon={<ExternalLink size={15} strokeWidth={1.5} />} onClick={onPopOut} title={t("actionBar.openInNewWindow")} />
         <Button
@@ -448,14 +451,14 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
           iconOnly
           icon={<ListTodo size={15} className={taskSidebarVisible ? "text-accent" : ""} />}
           onClick={onToggleTaskSidebar}
-          title={taskSidebarVisible ? "Hide task panel" : "Show task panel"}
+          title={taskSidebarVisible ? t("actionBar.hideTaskPanel") : t("actionBar.showTaskPanel")}
         />
         <Button
           variant="secondary"
           iconOnly
           icon={contactSidebarVisible ? <PanelRightClose size={15} /> : <PanelRightOpen size={15} />}
           onClick={onToggleContactSidebar}
-          title={contactSidebarVisible ? "Hide contact sidebar" : "Show contact sidebar"}
+          title={contactSidebarVisible ? t("actionBar.hideContactSidebar") : t("actionBar.showContactSidebar")}
         />
         </div>
       </div>

@@ -5,6 +5,8 @@ import { getSetting, setSetting } from "@/services/db/settings";
 interface ShortcutState {
   /** Map of shortcut ID -> current key binding */
   keyMap: Record<string, string>;
+  /** This window runs the global key handler (main window yes, ThreadWindow no). */
+  globalShortcutsActive: boolean;
   /** Load custom bindings from DB, merging with defaults */
   loadKeyMap: () => Promise<void>;
   /** Update a single shortcut binding */
@@ -31,6 +33,7 @@ function persistKeyMap(customKeys: Record<string, string>) {
 
 export const useShortcutStore = create<ShortcutState>((set, get) => ({
   keyMap: getDefaultKeyMap(),
+  globalShortcutsActive: false,
 
   loadKeyMap: async () => {
     const defaults = getDefaultKeyMap();

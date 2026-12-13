@@ -34,6 +34,7 @@ vi.mock("@/stores/accountStore", () => ({
 }));
 vi.mock("@/stores/shortcutStore", () => ({
   useShortcutStore: {
+    setState: vi.fn(),
     getState: () => ({
       keyMap: {
         "app.askInbox": "i",

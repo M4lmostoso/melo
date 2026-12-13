@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 import { useContextMenuStore } from "@/stores/contextMenuStore";
 import { t } from "@/i18n";
+import { useShortcutHints } from "@/hooks/useShortcutHint";
 import { useThreadStore } from "@/stores/threadStore";
 import { useAccountStore } from "@/stores/accountStore";
 import { useToastStore } from "@/stores/toastStore";
@@ -65,6 +66,12 @@ export function ContextMenuPortal() {
   const closeMenu = useContextMenuStore((s) => s.closeMenu);
   const [snoozeTarget, setSnoozeTarget] = useState<{ threadIds: string[]; accountId: string } | null>(null);
   const [blockTarget, setBlockTarget] = useState<BlockSenderTarget | null>(null);
+  // The snooze shortcut (h) opens the same dialog as the context menu.
+  useEffect(() => {
+    const onSnooze = (e: Event) => setSnoozeTarget((e as CustomEvent<{ threadIds: string[]; accountId: string }>).detail);
+    window.addEventListener("melo-snooze", onSnooze);
+    return () => window.removeEventListener("melo-snooze", onSnooze);
+  }, []);
   const blockDialog = blockTarget && (
     <BlockSenderDialog target={blockTarget} onClose={() => setBlockTarget(null)} />
   );
@@ -217,6 +224,7 @@ function ThreadMenu({
   onSnooze: (target: { threadIds: string[]; accountId: string }) => void;
   onBlockSender: (target: BlockSenderTarget) => void;
 }) {
+  const hint = useShortcutHints();
   const threadId = data["threadId"] as string;
   const storeThreads = useThreadStore((s) => s.threads);
   const searchResults = useThreadStore((s) => s.searchResults);
@@ -516,7 +524,7 @@ function ThreadMenu({
       id: "reply",
       label: t("contextMenu.reply"),
       icon: Reply,
-      shortcut: "r",
+      shortcut: hint("action.reply") ?? undefined,
       disabled: isMulti,
       action: handleReply,
     },
@@ -524,7 +532,7 @@ function ThreadMenu({
       id: "reply-all",
       label: t("contextMenu.replyAll"),
       icon: ReplyAll,
-      shortcut: "a",
+      shortcut: hint("action.replyAll") ?? undefined,
       disabled: isMulti,
       action: handleReplyAll,
     },
@@ -532,7 +540,7 @@ function ThreadMenu({
       id: "forward",
       label: t("contextMenu.forward"),
       icon: Forward,
-      shortcut: "f",
+      shortcut: hint("action.forward") ?? undefined,
       disabled: isMulti,
       action: handleForward,
     },
@@ -541,14 +549,14 @@ function ThreadMenu({
       id: "archive",
       label: t("contextMenu.archive"),
       icon: Archive,
-      shortcut: "e",
+      shortcut: hint("action.archive") ?? undefined,
       action: handleArchive,
     },
     {
       id: "delete",
       label: isTrashView ? t("contextMenu.deletePermanently") : t("contextMenu.deleteThread"),
       icon: Trash2,
-      shortcut: "#",
+      shortcut: hint("action.delete") ?? undefined,
       danger: isTrashView,
       action: handleDelete,
     },
@@ -562,7 +570,7 @@ function ThreadMenu({
       id: "toggle-star",
       label: isStarred ? t("contextMenu.unstar") : t("contextMenu.star"),
       icon: Star,
-      shortcut: "s",
+      shortcut: hint("action.star") ?? undefined,
       action: handleToggleStar,
     },
     { id: "sep-2", label: "", separator: true },
@@ -570,7 +578,7 @@ function ThreadMenu({
       id: "snooze",
       label: t("contextMenu.snooze"),
       icon: Clock,
-      shortcut: "h",
+      shortcut: hint("action.snooze") ?? undefined,
       action: handleSnooze,
     },
     ...(allSnoozed
@@ -580,14 +588,14 @@ function ThreadMenu({
       id: "toggle-pin",
       label: isPinned ? t("contextMenu.unpin") : t("contextMenu.pin"),
       icon: Pin,
-      shortcut: "p",
+      shortcut: hint("action.pin") ?? undefined,
       action: handleTogglePin,
     },
     {
       id: "toggle-mute",
       label: isMuted ? t("contextMenu.unmute") : t("contextMenu.mute"),
       icon: VolumeX,
-      shortcut: "m",
+      shortcut: hint("action.mute") ?? undefined,
       action: handleToggleMute,
     },
     ...(!isMulti
@@ -609,7 +617,7 @@ function ThreadMenu({
       id: "spam",
       label: isSpamView ? t("contextMenu.notSpam") : t("contextMenu.reportSpam"),
       icon: Ban,
-      shortcut: "!",
+      shortcut: hint("action.spam") ?? undefined,
       action: handleSpam,
     },
     { id: "sep-3", label: "", separator: true },
@@ -626,7 +634,7 @@ function ThreadMenu({
       id: "move-to-folder",
       label: t("contextMenu.moveToFolder"),
       icon: FolderInput,
-      shortcut: "v",
+      shortcut: hint("action.moveToFolder") ?? undefined,
       action: () => {
         window.dispatchEvent(new CustomEvent("melo-move-to-folder", { detail: { threadIds: [...targetIds] } }));
       },
@@ -705,6 +713,7 @@ function MessageMenu({
   onClose: () => void;
   onBlockSender: (target: BlockSenderTarget) => void;
 }) {
+  const hint = useShortcutHints();
   const openComposer = useComposerStore((s) => s.openComposer);
 
   const messageId = data["messageId"] as string;
@@ -817,21 +826,21 @@ function MessageMenu({
       id: "reply",
       label: t("contextMenu.reply"),
       icon: Reply,
-      shortcut: "r",
+      shortcut: hint("action.reply") ?? undefined,
       action: handleReply,
     },
     {
       id: "reply-all",
       label: t("contextMenu.replyAll"),
       icon: ReplyAll,
-      shortcut: "a",
+      shortcut: hint("action.replyAll") ?? undefined,
       action: handleReplyAll,
     },
     {
       id: "forward",
       label: t("contextMenu.forward"),
       icon: Forward,
-      shortcut: "f",
+      shortcut: hint("action.forward") ?? undefined,
       action: handleForward,
     },
     { id: "sep-1", label: "", separator: true },
@@ -873,7 +882,7 @@ function MessageMenu({
       id: "delete-message",
       label: isTrashView ? t("contextMenu.deletePermanently") : t("contextMenu.deleteMessage"),
       icon: Trash,
-      shortcut: "d",
+      shortcut: hint("action.deleteMessage") ?? undefined,
       danger: isTrashView,
       action: handleDeleteMessage,
     },
@@ -891,6 +900,7 @@ function ScheduledEmailMenu({
   data: Record<string, unknown>;
   onClose: () => void;
 }) {
+  const hint = useShortcutHints();
   const email = data["email"] as DbScheduledEmail;
   const accounts = useAccountStore((s) => s.accounts);
   const openComposer = useComposerStore((s) => s.openComposer);
@@ -928,10 +938,10 @@ function ScheduledEmailMenu({
   }, [email, onClose]);
 
   const items: ContextMenuItem[] = [
-    { id: "edit", label: t("layout.scheduledPanel.edit"), icon: Edit2, shortcut: "Ctrl+M", action: handleEdit },
-    { id: "reschedule", label: t("layout.scheduledPanel.editSchedule"), icon: RotateCcw, shortcut: "Ctrl+P", action: () => setShowReschedule(true) },
+    { id: "edit", label: t("layout.scheduledPanel.edit"), icon: Edit2, shortcut: hint("action.scheduled.edit") ?? undefined, action: handleEdit },
+    { id: "reschedule", label: t("layout.scheduledPanel.editSchedule"), icon: RotateCcw, shortcut: hint("action.scheduled.reschedule") ?? undefined, action: () => setShowReschedule(true) },
     { id: "sep", label: "", separator: true },
-    { id: "cancel", label: t("layout.scheduledPanel.cancelSchedule"), icon: Trash2, shortcut: "d", danger: true, action: () => void handleCancel() },
+    { id: "cancel", label: t("layout.scheduledPanel.cancelSchedule"), icon: Trash2, shortcut: hint("action.scheduled.cancel") ?? undefined, danger: true, action: () => void handleCancel() },
   ];
 
   return (

@@ -32,6 +32,10 @@ vi.mock("@/services/snooze/snoozeManager", () => ({
 }));
 vi.mock("./SnoozeDialog", () => ({ SnoozeDialog: () => null }));
 vi.mock("./FollowUpDialog", () => ({ FollowUpDialog: () => null }));
+// The hint hook reads stores these tests only stub in part: give Archive its key, nothing else.
+vi.mock("@/hooks/useShortcutHint", () => ({
+  useShortcutHints: () => (id: string) => (id === "action.archive" ? "e" : null),
+}));
 
 import { ActionBar } from "./ActionBar";
 import { unsnoozeThread } from "@/services/snooze/snoozeManager";
@@ -98,9 +102,9 @@ describe("ActionBar — text labels (cards style)", () => {
 
   it("keeps the full tooltip as the accessible name when the label is visible", () => {
     render(<ActionBar thread={thread(["INBOX"])} messages={[]} />);
-    // label span is aria-hidden: the name stays "Archive (e)", not the short "Archive"
+    // label span is aria-hidden: the name stays the tooltip "Archive · e" (with its key hint), not the short "Archive"
     expect(screen.getByText("Archive").getAttribute("aria-hidden")).toBe("true");
-    expect(screen.getByRole("button", { name: "Archive (e)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Archive · e" })).toBeInTheDocument();
   });
 });
 

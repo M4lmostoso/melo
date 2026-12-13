@@ -11,7 +11,8 @@ import {
 import { TasksEmptyIllustration } from "@/components/ui/illustrations";
 import { t } from "@/i18n";
 import { useAccountStore } from "@/stores/accountStore";
-import { useShortcutStore } from "@/stores/shortcutStore";
+import { useShortcutKey } from "@/hooks/useShortcutHint";
+import { KBD_CLASS } from "@/components/ui/ShortcutHint";
 import { useTaskStore, type TaskFilterStatus, type TaskDirectionFilter } from "@/stores/taskStore";
 import {
   getTasksWithSubjects,
@@ -108,8 +109,9 @@ export function TasksPage() {
   const filterDirection = useTaskStore((s) => s.filterDirection);
   const setFilterDirection = useTaskStore((s) => s.setFilterDirection);
   const searchQuery = useTaskStore((s) => s.searchQuery);
-  // The extract shortcut is remappable: show the user's binding, not a hardcoded "t".
-  const extractTaskKey = useShortcutStore((s) => s.keyMap["action.createTaskFromEmail"]) || "t";
+  // The extract shortcut is remappable: show the user's binding, not a hardcoded "t";
+  // null in a window without global shortcuts (ThreadWindow), where t does nothing.
+  const extractTaskKey = useShortcutKey("action.createTaskFromEmail");
   const [emptyHintBefore = "", emptyHintAfter = ""] = t("tasks.emptyAddHint").split("{key}");
   const setSearchQuery = useTaskStore((s) => s.setSearchQuery);
 
@@ -462,14 +464,14 @@ export function TasksPage() {
                 <p className="text-xs text-text-tertiary">
                   {searchQuery ? (
                     t("tasks.emptySearchHint")
-                  ) : (
+                  ) : extractTaskKey ? (
                     <>
                       {emptyHintBefore}
-                      <kbd className="mx-0.5 px-1.5 py-0.5 text-[0.625rem] font-mono bg-bg-tertiary border border-border-primary rounded">
-                        {extractTaskKey}
-                      </kbd>
+                      <kbd className={`mx-0.5 ${KBD_CLASS}`}>{extractTaskKey}</kbd>
                       {emptyHintAfter}
                     </>
+                  ) : (
+                    t("tasks.emptyAddHintNoKey")
                   )}
                 </p>
               </>

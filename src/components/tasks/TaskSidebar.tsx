@@ -14,7 +14,8 @@ import {
 import { t } from "@/i18n";
 import { useTaskStore } from "@/stores/taskStore";
 import { useUIStore } from "@/stores/uiStore";
-import { useShortcutStore } from "@/stores/shortcutStore";
+import { useShortcutKey } from "@/hooks/useShortcutHint";
+import { KBD_CLASS } from "@/components/ui/ShortcutHint";
 import {
   getTasksForThread,
   getDeletedTasksForThread,
@@ -52,8 +53,9 @@ const DIRECTION_LABELS: Record<TaskDirection, { label: string; icon: React.React
 
 export function TaskSidebar({ accountId, threadId, messages = [] }: TaskSidebarProps) {
   const threadTasks = useTaskStore((s) => s.threadTasks);
-  // The extract shortcut is remappable: show the user's binding, not a hardcoded "t".
-  const extractTaskKey = useShortcutStore((s) => s.keyMap["action.createTaskFromEmail"]) || "t";
+  // The extract shortcut is remappable: show the user's binding, not a hardcoded "t";
+  // null in a window without global shortcuts (ThreadWindow), where t does nothing.
+  const extractTaskKey = useShortcutKey("action.createTaskFromEmail");
   const [emptyHintBefore = "", emptyHintAfter = ""] = t("tasks.sidebar.emptyHint").split("{key}");
   const setThreadTasks = useTaskStore((s) => s.setThreadTasks);
   const toggleTaskSidebar = useUIStore((s) => s.toggleTaskSidebar);
@@ -431,11 +433,15 @@ export function TaskSidebar({ accountId, threadId, messages = [] }: TaskSidebarP
               {t("tasks.sidebar.noTasksForThread")}
             </p>
             <p className="text-xs text-text-tertiary">
-              {emptyHintBefore}
-              <kbd className="mx-0.5 px-1.5 py-0.5 text-[0.625rem] font-mono bg-bg-tertiary border border-border-primary rounded">
-                {extractTaskKey}
-              </kbd>
-              {emptyHintAfter}
+              {extractTaskKey ? (
+                <>
+                  {emptyHintBefore}
+                  <kbd className={`mx-0.5 ${KBD_CLASS}`}>{extractTaskKey}</kbd>
+                  {emptyHintAfter}
+                </>
+              ) : (
+                t("tasks.sidebar.emptyHintNoKey")
+              )}
             </p>
           </div>
         ) : (
