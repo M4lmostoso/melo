@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import {
   markSignatureImages,
   tagDeclaredSignatures,
@@ -6,6 +6,10 @@ import {
   SIG_IMG_CLASS,
   SIG_CANDIDATE_CLASS,
   SIG_ALPHA_CLASS,
+  SIG_ALPHA_LISTENER_JS,
+  SIG_INDEX_ATTR,
+  hasTransparentBorder,
+  indexSignatureImages,
   W2A_FILTER_SVG,
   SIG_SIZE_CHECK_JS,
 } from "./signatureImages";
@@ -203,76 +207,68 @@ describe("SIG_SIZE_CHECK_JS", () => {
   });
 });
 
-describe("SIG_SIZE_CHECK_JS — already transparent background", () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  /** Fake 2D canvas whose pixels are produced by `alphaAt(x, y, w, h)`. */
-  function mockCanvas(alphaAt: (x: number, y: number, w: number, h: number) => number) {
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (this: HTMLCanvasElement) {
-      const w = this.width;
-      const h = this.height;
-      return {
-        drawImage: () => {},
-        getImageData: () => {
-          const data = new Uint8ClampedArray(w * h * 4);
-          for (let y = 0; y < h; y++)
-            for (let x = 0; x < w; x++) data[(y * w + x) * 4 + 3] = alphaAt(x, y, w, h);
-          return { data };
-        },
-      } as unknown as CanvasRenderingContext2D;
-    } as unknown as typeof HTMLCanvasElement.prototype.getContext);
+describe("hasTransparentBorder", () => {
+  function pixels(w: number, h: number, alphaAt: (x: number, y: number) => number): Uint8ClampedArray {
+    const d = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d[(y * w + x) * 4 + 3] = alphaAt(x, y);
+    return d;
   }
 
-  function img(cls: string, natural = { w: 600, h: 300 }): HTMLImageElement {
-    document.body.innerHTML = `<img class="${cls}" src="x.png">`;
-    const el = document.body.querySelector("img") as HTMLImageElement;
-    Object.defineProperty(el, "naturalWidth", { configurable: true, get: () => natural.w });
-    Object.defineProperty(el, "naturalHeight", { configurable: true, get: () => natural.h });
-    Object.defineProperty(el, "complete", { configurable: true, get: () => true });
-    return el;
-  }
-  const run = () => new Function(SIG_SIZE_CHECK_JS)();
-
-  it("marks a transparent-background logo (declared signature) so the filter skips it", () => {
-    // Transparent border, opaque content in the middle (white-filled lettering).
-    mockCanvas((x, y, w, h) => (x > 5 && y > 5 && x < w - 6 && y < h - 6 ? 255 : 0));
-    const el = img(SIG_IMG_CLASS);
-    run();
-    expect(el.classList).toContain(SIG_ALPHA_CLASS);
+  it("transparent border, opaque lettering inside → transparent (the Opus GESTIO logo)", () => {
+    const d = pixels(200, 100, (x, y) => (x > 5 && y > 5 && x < 194 && y < 94 ? 255 : 0));
+    expect(hasTransparentBorder(d, 200, 100)).toBe(true);
   });
 
-  it("marks a transparent-background candidate and still promotes it", () => {
-    mockCanvas(() => 0);
-    const el = img(SIG_CANDIDATE_CLASS);
-    run();
-    expect(el.classList).toContain(SIG_IMG_CLASS);
-    expect(el.classList).toContain(SIG_ALPHA_CLASS);
+  it("opaque white background → not transparent", () => {
+    expect(hasTransparentBorder(pixels(200, 100, () => 255), 200, 100)).toBe(false);
   });
 
-  it("leaves an opaque white-background logo to the filter", () => {
-    mockCanvas(() => 255);
-    const el = img(SIG_IMG_CLASS);
-    run();
-    expect(el.classList).not.toContain(SIG_ALPHA_CLASS);
+  it("a few transparent border pixels are not enough", () => {
+    const d = pixels(200, 100, (x, y) => (x < 10 && y === 0 ? 0 : 255));
+    expect(hasTransparentBorder(d, 200, 100)).toBe(false);
   });
 
-  it("a logo with a few transparent border pixels is not transparent", () => {
-    mockCanvas((x, y) => (x < 10 && y === 0 ? 0 : 255));
-    const el = img(SIG_IMG_CLASS);
-    run();
-    expect(el.classList).not.toContain(SIG_ALPHA_CLASS);
+  it("empty image → false", () => {
+    expect(hasTransparentBorder(new Uint8ClampedArray(0), 0, 0)).toBe(false);
+  });
+});
+
+describe("indexSignatureImages", () => {
+  const html =
+    `<p>Ciao</p><img src="data:image/png;base64,AAA" class="${SIG_IMG_CLASS}">` +
+    `<img src="asset://localhost/b.png" class="${SIG_CANDIDATE_CLASS}"><img src="photo.jpg">`;
+
+  it("indexes sure and candidate signature images and returns their srcs", () => {
+    const { html: out, srcs } = indexSignatureImages(html, () => false);
+    expect(srcs).toEqual(["data:image/png;base64,AAA", "asset://localhost/b.png"]);
+    const doc = new DOMParser().parseFromString(`<body>${out}</body>`, "text/html");
+    const imgs = doc.querySelectorAll("img");
+    expect(imgs[0]?.getAttribute(SIG_INDEX_ATTR)).toBe("0");
+    expect(imgs[1]?.getAttribute(SIG_INDEX_ATTR)).toBe("1");
+    expect(imgs[2]?.hasAttribute(SIG_INDEX_ATTR)).toBe(false);
+    expect(out).not.toContain(SIG_ALPHA_CLASS);
   });
 
-  it("keeps the filter when the pixels cannot be read (cross-origin taint)", () => {
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => ({
-      drawImage: () => {},
-      getImageData: () => {
-        throw new DOMException("tainted", "SecurityError");
-      },
-    })) as unknown as typeof HTMLCanvasElement.prototype.getContext);
-    const el = img(SIG_IMG_CLASS);
-    run();
-    expect(el.classList).toContain(SIG_IMG_CLASS);
-    expect(el.classList).not.toContain(SIG_ALPHA_CLASS);
+  it("marks images already known to be transparent", () => {
+    const { html: out } = indexSignatureImages(html, (src) => src.startsWith("asset:"));
+    expect(classesOf(out, `img[${SIG_INDEX_ATTR}="1"]`)).toContain(SIG_ALPHA_CLASS);
+    expect(classesOf(out, `img[${SIG_INDEX_ATTR}="0"]`)).not.toContain(SIG_ALPHA_CLASS);
+  });
+
+  it("returns the input untouched without signature images", () => {
+    const plain = `<p>x</p><img src="a.png">`;
+    expect(indexSignatureImages(plain, () => true)).toEqual({ html: plain, srcs: [] });
+  });
+});
+
+describe("SIG_ALPHA_LISTENER_JS", () => {
+  it("marks the indexed images when the parent posts its nonce", async () => {
+    document.body.innerHTML = `<img ${SIG_INDEX_ATTR}="0"><img ${SIG_INDEX_ATTR}="1">`;
+    new Function("NONCE", SIG_ALPHA_LISTENER_JS)("n1");
+    window.dispatchEvent(new MessageEvent("message", { data: { type: "sigAlpha", nonce: "bad", idx: [0] } }));
+    window.dispatchEvent(new MessageEvent("message", { data: { type: "sigAlpha", nonce: "n1", idx: [1, "0"] } }));
+    const imgs = document.querySelectorAll("img");
+    expect(imgs[0]?.classList).not.toContain(SIG_ALPHA_CLASS);
+    expect(imgs[1]?.classList).toContain(SIG_ALPHA_CLASS);
   });
 });

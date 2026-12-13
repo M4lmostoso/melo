@@ -18,12 +18,15 @@ import type { MessageScanResult, LinkAnalysis } from "@/utils/phishingDetector";
 import {
   markSignatureImages,
   tagDeclaredSignatures,
+  indexSignatureImages,
   SIG_ALPHA_CLASS,
+  SIG_ALPHA_LISTENER_JS,
   SIG_IMG_CLASS,
   SIG_SIZE_CHECK_JS,
   W2A_FILTER_ID,
   W2A_FILTER_SVG,
 } from "@/utils/signatureImages";
+import { detectTransparentBackground, isKnownTransparent, isLocalImageSrc } from "@/utils/signatureAlpha";
 
 interface EmailRendererProps {
   html: string | null;
@@ -121,7 +124,7 @@ export function EmailRenderer({
 
   const isPlainText = !sanitizedBody;
 
-  const bodyHtml = useMemo(() => {
+  const { bodyHtml, sigSrcs } = useMemo(() => {
     let body = sanitizedBody
       ? transformHtml(sanitizedBody)
       : transformPlainText(text ?? "");
@@ -168,7 +171,13 @@ export function EmailRenderer({
       body = body.replace(/<img\b(?![^>]*\bloading=)/gi, '<img loading="lazy" decoding="async"');
     }
 
-    return body;
+    // After the cid: rewrite, so the srcs are the ones the iframe will load.
+    let srcs: string[] = [];
+    if (sigW2a && sanitizedBody) {
+      ({ html: body, srcs } = indexSignatureImages(body, isKnownTransparent));
+    }
+
+    return { bodyHtml: body, sigSrcs: srcs };
   }, [sanitizedBody, text, shouldBlock, cidMap, cidFailed, sigW2a]);
 
   const blocked = useMemo(() => {
@@ -243,7 +252,8 @@ export function EmailRenderer({
     });
     window.addEventListener('message', function(e) {
       if (e.data && e.data.type === 'getHeight' && e.data.nonce === NONCE) sendHeight();
-    });
+    });${htmlDark && sigW2a ? `
+    ${SIG_ALPHA_LISTENER_JS}` : ""}
     var lastH = 0;
     function sendHeight() {
       var h = Math.max(
@@ -335,6 +345,9 @@ export function EmailRenderer({
     // ResizeObserver message arrived before the listener was ready
     const onLoad = () => {
       iframe.contentWindow?.postMessage({ type: "getHeight", nonce: instanceNonce }, "*");
+      if (sigAlphaRef.current.length > 0) {
+        iframe.contentWindow?.postMessage({ type: "sigAlpha", nonce: instanceNonce, idx: sigAlphaRef.current }, "*");
+      }
     };
     iframe.addEventListener("load", onLoad);
 
@@ -345,6 +358,33 @@ export function EmailRenderer({
       iframe.removeEventListener("load", onLoad);
     };
   }, [srcdoc]);
+
+  // Signature images whose background is already transparent skip the white →
+  // transparent filter. Pixels are read here (the sandboxed iframe can't); results
+  // already cached were applied in the markup by indexSignatureImages.
+  const sigAlphaRef = useRef<number[]>([]);
+  useEffect(() => {
+    sigAlphaRef.current = [];
+    if (sigSrcs.length === 0) return;
+    let cancelled = false;
+    const idx: number[] = [];
+    Promise.all(
+      sigSrcs.map((src, i) =>
+        isLocalImageSrc(src) && !isKnownTransparent(src)
+          ? detectTransparentBackground(src).then((yes) => {
+              if (yes) idx.push(i);
+            })
+          : Promise.resolve(),
+      ),
+    ).then(() => {
+      if (cancelled || idx.length === 0) return;
+      sigAlphaRef.current = idx;
+      iframeRef.current?.contentWindow?.postMessage({ type: "sigAlpha", nonce: nonceRef.current, idx }, "*");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [sigSrcs]);
 
   const handleLoadImages = useCallback(() => {
     setOverrideShow(true);

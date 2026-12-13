@@ -27,11 +27,70 @@ export const W2A_FILTER_ID = "melo-w2a";
 export const SIG_IMG_CLASS = "melo-sig-img";
 export const SIG_CANDIDATE_CLASS = "melo-sig-cand";
 /**
- * Set in the iframe on signature images whose background is ALREADY transparent:
- * the filter is skipped for them. It would only damage them — a transparent logo
- * with white-filled lettering (the user's Opus GESTIO logo) lost its white fill.
+ * Signature images whose background is ALREADY transparent: the filter is skipped
+ * for them. It would only damage them — a transparent logo with white-filled
+ * lettering (the user's Opus GESTIO logo) lost the white fill of its letters.
+ *
+ * The check cannot run inside the message iframe: it is sandboxed with a null
+ * origin, so every image (data: and asset:// included) taints its canvas. The
+ * parent reads the pixels (`signatureAlpha.ts`; the asset protocol answers with
+ * the window's origin in Access-Control-Allow-Origin), then marks the images in
+ * the markup when already known, or in the live iframe via postMessage
+ * (SIG_ALPHA_LISTENER_JS) by their SIG_INDEX_ATTR.
  */
 export const SIG_ALPHA_CLASS = "melo-sig-alpha";
+export const SIG_INDEX_ATTR = "data-melo-sig";
+
+/** More than half of the border pixels with alpha < 16 = transparent background. */
+export function hasTransparentBorder(data: ArrayLike<number>, w: number, h: number): boolean {
+  if (w <= 0 || h <= 0) return false;
+  let n = 0;
+  let t = 0;
+  const at = (x: number, y: number) => {
+    n++;
+    if ((data[(y * w + x) * 4 + 3] ?? 255) < 16) t++;
+  };
+  for (let x = 0; x < w; x++) {
+    at(x, 0);
+    if (h > 1) at(x, h - 1);
+  }
+  for (let y = 1; y < h - 1; y++) {
+    at(0, y);
+    if (w > 1) at(w - 1, y);
+  }
+  return t * 2 > n;
+}
+
+/**
+ * Gives every signature image (sure or candidate) an index attribute and returns
+ * their final src, in index order. `isTransparent(src)` → true marks the image
+ * SIG_ALPHA_CLASS right away (result already cached), so a re-opened mail does
+ * not flash the filter.
+ */
+export function indexSignatureImages(
+  html: string,
+  isTransparent: (src: string) => boolean,
+): { html: string; srcs: string[] } {
+  if (!html.includes(SIG_IMG_CLASS) && !html.includes(SIG_CANDIDATE_CLASS)) return { html, srcs: [] };
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
+  const imgs = doc.body.querySelectorAll(`img.${SIG_IMG_CLASS}, img.${SIG_CANDIDATE_CLASS}`);
+  if (imgs.length === 0) return { html, srcs: [] };
+  const srcs: string[] = [];
+  imgs.forEach((img, i) => {
+    const src = img.getAttribute("src") ?? "";
+    img.setAttribute(SIG_INDEX_ATTR, String(i));
+    if (src && isTransparent(src)) img.classList.add(SIG_ALPHA_CLASS);
+    srcs.push(src);
+  });
+  return { html: doc.body.innerHTML, srcs };
+}
+
+/** Inside the iframe (needs its NONCE): marks the images the parent found transparent. */
+export const SIG_ALPHA_LISTENER_JS =
+  `window.addEventListener('message',function(e){var m=e.data;` +
+  `if(!m||m.type!=='sigAlpha'||m.nonce!==NONCE||!Array.isArray(m.idx))return;` +
+  `m.idx.forEach(function(n){if(typeof n!=='number')return;` +
+  `var el=document.querySelector('img[${SIG_INDEX_ATTR}="'+n+'"]');if(el)el.classList.add('${SIG_ALPHA_CLASS}')})});`;
 /** Added before sanitisation: DOMPurify drops `id`, so Outlook's id="Signature…" would be lost. */
 export const SIG_DECLARED_CLASS = "melo-sig-declared";
 /** Wrapper Melo puts around the signatures it inserts. */
@@ -63,11 +122,7 @@ export const W2A_FILTER_SVG =
  * Never the rendered size: a narrow pane shrinks a screenshot below the threshold.
  * The load listener is always attached: a lazy image can report complete=true
  * before its size is known.
- *
- * Every signature image (declared or candidate) is also checked for an already
- * transparent background: more than half of its border pixels with alpha < 16 →
- * SIG_ALPHA_CLASS, and the CSS leaves it alone. Pixels that cannot be read (a
- * cross-origin image taints the canvas, no 2D context) keep the filter.
+
  */
 export const SIG_SIZE_CHECK_JS =
   `(function(){` +
@@ -77,15 +132,7 @@ export const SIG_SIZE_CHECK_JS =
   `if(w>0&&!(h>0))h=w*nh/nw;if(h>0&&!(w>0))w=h*nw/nh;if(!(w>0)){w=nw;h=nh}` +
   `w=Math.min(w,nw);h=Math.min(h,nh);` +
   `if(w<=${SIG_MAX_WIDTH}&&h<=${SIG_MAX_HEIGHT})i.classList.add('${SIG_IMG_CLASS}')}` +
-  `function alpha(i){var nw=i.naturalWidth,nh=i.naturalHeight;if(!(nw>0&&nh>0))return;` +
-  `try{var s=Math.min(1,200/Math.max(nw,nh)),w=Math.max(1,Math.round(nw*s)),h=Math.max(1,Math.round(nh*s));` +
-  `var c=document.createElement('canvas');c.width=w;c.height=h;var x=c.getContext('2d');if(!x)return;` +
-  `x.drawImage(i,0,0,w,h);var d=x.getImageData(0,0,w,h).data,t=0,n=0;` +
-  `function at(px,py){n++;if(d[(py*w+px)*4+3]<16)t++}` +
-  `for(var a=0;a<w;a++){at(a,0);if(h>1)at(a,h-1)}for(var b=1;b<h-1;b++){at(0,b);if(w>1)at(w-1,b)}` +
-  `if(n>0&&t*2>n)i.classList.add('${SIG_ALPHA_CLASS}')}catch(e){}}` +
-  `function run(i){if(i.classList.contains('${SIG_CANDIDATE_CLASS}'))chk(i);alpha(i)}` +
-  `document.querySelectorAll('img.${SIG_CANDIDATE_CLASS},img.${SIG_IMG_CLASS}').forEach(function(i){i.addEventListener('load',function(){run(i)});if(i.complete)run(i)})` +
+  `document.querySelectorAll('img.${SIG_CANDIDATE_CLASS}').forEach(function(i){i.addEventListener('load',function(){chk(i)});if(i.complete)chk(i)})` +
   `})();`;
 
 const SEGMENT_CLASSES = ["q-quote", "fw-blk", "fw-body", "gmail_quote"];
