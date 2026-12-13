@@ -27,6 +27,20 @@ describe("extractPhones", () => {
     const r = extractPhones("T. 02 1234567 | M. 333 1234567");
     expect(r.map((p) => p.type)).toEqual(["work", "mobile"]);
   });
+  it("does not leak a label onto later unlabeled numbers", () => {
+    for (const line of [
+      "Tel 02 1234567 | REA MI-1234567",
+      "Tel. 02 1234567 - Reg. Imprese 12345678",
+      "Tel 02 1234567 - ID cliente 8890123",
+    ]) {
+      const r = extractPhones(line);
+      expect(r.map((p) => p.value)).toEqual(["02 1234567"]);
+    }
+  });
+  it("keeps two labeled prefixed phones on one line", () => {
+    const r = extractPhones("Tel. +39 02 1234567 - Cell. +39 333 1234567");
+    expect(r.map((p) => p.type)).toEqual(["work", "mobile"]);
+  });
   it("enforces 6-15 digits", () => {
     expect(extractPhones("Tel 123")).toEqual([]);
   });

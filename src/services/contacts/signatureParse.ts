@@ -61,9 +61,9 @@ export function extractPhones(block: string): ContactPhone[] {
   const seen = new Set<string>();
   for (const line of (block ?? "").split(/\r?\n/)) {
     if (NON_PHONE_LINE_RE.test(line)) continue;
-    const labels: { index: number; kind: LabelKind }[] = [];
+    const labels: { end: number; kind: LabelKind }[] = [];
     for (const m of line.matchAll(LABEL_RE)) {
-      labels.push({ index: (m.index ?? 0) + m[0].length - (m[1] ?? "").length, kind: labelKind(m[1] ?? "") });
+      labels.push({ end: (m.index ?? 0) + m[0].length, kind: labelKind(m[1] ?? "") });
     }
     for (const m of line.matchAll(NUMBER_RE)) {
       const raw = (m[0] ?? "").trim().replace(/[\s\-/.]+$/, "");
@@ -72,7 +72,11 @@ export function extractPhones(block: string): ContactPhone[] {
       if (digits.length < 6 || digits.length > 15) continue;
       const prefixed = /^(\+|00)/.test(raw);
       let label: LabelKind | null = null;
-      for (const l of labels) if (l.index < start) label = l.kind;
+      for (const l of labels) {
+        if (l.end > start) continue;
+        // the label only applies when nothing but separators sits between it and the number
+        label = /\p{L}/u.test(line.slice(l.end, start)) ? null : l.kind;
+      }
       if (label === "fax") continue;
       if (!label && !prefixed) continue;
       if (!prefixed && DATE_RE.test(raw)) continue;
