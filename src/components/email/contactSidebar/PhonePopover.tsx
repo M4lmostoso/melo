@@ -13,17 +13,25 @@ export function PhonePopover({ phones, onClose, onSave }: PhonePopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    // Capture phase + stopPropagation: the global nav.escape handler (window,
+    // bubble) must not also navigate back / close the composer.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    };
     const onDown = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     };
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     document.addEventListener("mousedown", onDown);
     return () => {
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("mousedown", onDown);
       if (timerRef.current) clearTimeout(timerRef.current);
     };
@@ -39,8 +47,16 @@ export function PhonePopover({ phones, onClose, onSave }: PhonePopoverProps) {
   const add = async () => {
     const value = draft.trim();
     if (!value) return;
-    await onSave([...phones, { value, type: null, source: "manual" }]);
-    setDraft("");
+    if (saving) return;
+    setSaving(true);
+    try {
+      await onSave([...phones, { value, type: null, source: "manual" }]);
+      setDraft("");
+    } catch (err) {
+      console.error("[contact-header] save failed", err);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -68,6 +84,7 @@ export function PhonePopover({ phones, onClose, onSave }: PhonePopoverProps) {
       <input
         type="text"
         value={draft}
+        disabled={saving}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") add(); }}
         placeholder={t("email.contactSidebar.addPhone")}

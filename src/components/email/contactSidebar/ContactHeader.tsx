@@ -37,6 +37,8 @@ export function ContactHeader({
   const [nameVal, setNameVal] = useState("");
   const [roleVal, setRoleVal] = useState("");
   const [companyVal, setCompanyVal] = useState("");
+  const [phoneVal, setPhoneVal] = useState("");
+  const [saving, setSaving] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -76,21 +78,37 @@ export function ContactHeader({
     setNameVal(displayName);
     setRoleVal(profile?.jobTitle ?? "");
     setCompanyVal(profile?.company ?? "");
+    setPhoneVal("");
     setPhoneOpen(false);
     setEditing(true);
   };
 
   const saveEdit = async () => {
-    const changes: Array<["display_name" | "job_title" | "company", string, string | null]> = [
-      ["display_name", nameVal.trim(), displayName],
-      ["job_title", roleVal.trim(), profile?.jobTitle ?? ""],
-      ["company", companyVal.trim(), profile?.company ?? ""],
-    ];
-    for (const [field, next, prev] of changes) {
-      if (next !== (prev ?? "")) await saveManualProfileField(email, field, next || null);
+    if (saving) return;
+    setSaving(true);
+    try {
+      const changes: Array<["display_name" | "job_title" | "company", string, string | null]> = [
+        ["display_name", nameVal.trim(), displayName],
+        ["job_title", roleVal.trim(), profile?.jobTitle ?? ""],
+        ["company", companyVal.trim(), profile?.company ?? ""],
+      ];
+      for (const [field, next, prev] of changes) {
+        if (next !== (prev ?? "")) await saveManualProfileField(email, field, next || null);
+      }
+      const newPhone = phoneVal.trim();
+      if (newPhone) {
+        await saveManualProfileField(email, "phones", [
+          ...phones,
+          { value: newPhone, type: null, source: "manual" },
+        ]);
+      }
+      await refresh();
+      setEditing(false);
+    } catch (err) {
+      console.error("[contact-header] save failed", err);
+    } finally {
+      setSaving(false);
     }
-    setEditing(false);
-    await refresh();
   };
 
   const savePhones = async (list: ContactPhone[]) => {
@@ -119,11 +137,13 @@ export function ContactHeader({
         {editing ? (
           <div className="w-full space-y-1 mb-0.5">
             <input autoFocus type="text" value={nameVal} onChange={(e) => setNameVal(e.target.value)}
-              onKeyDown={editKeys} placeholder={t("email.contactSidebar.saveName")} className={inputCls} />
+              onKeyDown={editKeys} disabled={saving} placeholder={t("email.contactSidebar.saveName")} className={inputCls} />
             <input type="text" value={roleVal} onChange={(e) => setRoleVal(e.target.value)}
-              onKeyDown={editKeys} placeholder={t("email.contactSidebar.jobTitle")} className={inputCls} />
+              onKeyDown={editKeys} disabled={saving} placeholder={t("email.contactSidebar.jobTitle")} className={inputCls} />
             <input type="text" value={companyVal} onChange={(e) => setCompanyVal(e.target.value)}
-              onKeyDown={editKeys} placeholder={t("email.contactSidebar.company")} className={inputCls} />
+              onKeyDown={editKeys} disabled={saving} placeholder={t("email.contactSidebar.company")} className={inputCls} />
+            <input type="text" value={phoneVal} onChange={(e) => setPhoneVal(e.target.value)}
+              onKeyDown={editKeys} disabled={saving} placeholder={t("email.contactSidebar.addPhone")} className={inputCls} />
           </div>
         ) : (
           <>

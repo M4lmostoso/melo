@@ -90,4 +90,52 @@ describe("ContactHeader", () => {
     expect(screen.getByText("+39 333 1")).toBeTruthy();
     expect(screen.getByText("Mobile")).toBeTruthy();
   });
+
+  it("Escape in the phone popover closes it without reaching global handlers", () => {
+    setup({ ...base, phones: [{ value: "+39 333 1", type: "mobile", source: "signature" }] });
+    const globalSpy = vi.fn();
+    window.addEventListener("keydown", globalSpy);
+    fireEvent.click(screen.getByTitle("Phone"));
+    fireEvent.keyDown(screen.getByText("+39 333 1"), { key: "Escape" });
+    window.removeEventListener("keydown", globalSpy);
+    expect(screen.queryByText("+39 333 1")).toBeNull();
+    expect(globalSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps the editor open when save fails and does not throw", async () => {
+    vi.mocked(saveManualProfileField).mockRejectedValueOnce(new Error("boom"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    setup(base);
+    fireEvent.click(screen.getByTitle("Edit profile"));
+    const input = screen.getByPlaceholderText("Company");
+    fireEvent.change(input, { target: { value: "Acme" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    expect(screen.getByPlaceholderText("Company")).toBeTruthy();
+    spy.mockRestore();
+  });
+
+  it("ignores Enter while a save is in flight", async () => {
+    let release: () => void = () => {};
+    vi.mocked(saveManualProfileField).mockImplementationOnce(() => new Promise<void>((r) => { release = r; }));
+    setup(base);
+    fireEvent.click(screen.getByTitle("Edit profile"));
+    const input = screen.getByPlaceholderText("Company");
+    fireEvent.change(input, { target: { value: "Acme" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(saveManualProfileField).toHaveBeenCalledTimes(1);
+    release();
+  });
+
+  it("adds a first phone number from the edit panel", async () => {
+    setup(base);
+    fireEvent.click(screen.getByTitle("Edit profile"));
+    const input = screen.getByPlaceholderText("Add number");
+    fireEvent.change(input, { target: { value: "+39 02 1234" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(saveManualProfileField).toHaveBeenCalledWith(
+      "mario@acme.it", "phones", [{ value: "+39 02 1234", type: null, source: "manual" }],
+    ));
+  });
 });
