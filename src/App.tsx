@@ -967,6 +967,12 @@ export default function App() {
           ui.setSendAndArchive(true);
         }
 
+        // Restore signature white → transparent (dark theme, default off)
+        const savedSigW2a = await getSetting("signature_white_transparent");
+        if (savedSigW2a === "true") {
+          ui.setSignatureWhiteTransparent(true);
+        }
+
         // Restore thread-list label chips (default on)
         const savedShowLabels = await getSetting("show_thread_labels");
         if (savedShowLabels === "false") {

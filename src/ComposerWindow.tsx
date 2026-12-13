@@ -6,6 +6,7 @@ import { useAccountStore } from "./stores/accountStore";
 import { useComposerStore } from "./stores/composerStore";
 import { useUIStore, isUiStyle } from "./stores/uiStore";
 import { useUiStyleClass } from "./hooks/useUiStyleClass";
+import { useSignatureW2aSync } from "./hooks/useSignatureW2aSync";
 // import { runMigrations } from "./services/db/migrations";
 import { getAllAccounts } from "./services/db/accounts";
 import { loadSoul, startSoulWatcher } from "./services/ai/soulService";
@@ -21,6 +22,7 @@ import { closeSelfWindow } from "./services/windowLifecycle";
 export default function ComposerWindow() {
   const { setTheme, setFontScale, setAppFontFamily, setColorTheme, setComposerFontFamily, setComposerFontSize } = useUIStore();
   useUiStyleClass();
+  useSignatureW2aSync();
   const { setAccounts } = useAccountStore();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +75,12 @@ export default function ComposerWindow() {
         const savedUiStyle = await getSetting("ui_style");
         if (isUiStyle(savedUiStyle)) {
           useUIStore.setState({ uiStyle: savedUiStyle });
+        }
+
+        // Restore signature white → transparent (dark theme, default off)
+        const savedSigW2a = await getSetting("signature_white_transparent");
+        if (savedSigW2a === "true") {
+          useUIStore.setState({ signatureWhiteTransparent: true });
         }
 
         // Restore composer font family

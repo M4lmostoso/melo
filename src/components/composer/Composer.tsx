@@ -75,6 +75,7 @@ import {
 import { readFileAsBase64 } from "@/utils/fileUtils";
 import { interpolateVariables } from "@/utils/templateVariables";
 import { sanitizeHtml } from "@/utils/sanitize";
+import { wrapSignature, W2A_FILTER_SVG } from "@/utils/signatureImages";
 import { t } from "@/i18n";
 import { fetchForwardAttachments } from "@/services/email/forwardAttachments";
 import { CARD_SURFACE } from "@/constants/uiStyle";
@@ -213,6 +214,7 @@ export function Composer() {
 
   const composerFontFamily = useUIStore((s) => s.composerFontFamily);
   const composerFontSize = useUIStore((s) => s.composerFontSize);
+  const signatureWhiteTransparent = useUIStore((s) => s.signatureWhiteTransparent);
 
   const handleAddressDrop = useCallback(
     (targetFieldId: string, email: string, sourceFieldId: string) => {
@@ -538,8 +540,7 @@ const getFullHtml = useCallback(() => {
     // the signature or quoted block so no spurious blank line appears in the sent email.
     let html = editorHtml.replace(/(<p[^>]*>\s*<\/p>\s*)+$/, "");
     if (signatureHtml) {
-      const signatureDiv = `<div style="margin-top:16px">${sanitizeHtml(signatureHtml)}</div>`;
-      html = `${html}${signatureDiv}`;
+      html = `${html}${wrapSignature(signatureHtml)}`;
     }
     if (quotedHtml) html = `${html}${quotedHtml}`;
     return html;
@@ -1239,7 +1240,14 @@ const getFullHtml = useCallback(() => {
             </div>
             {signatureHtml && (
               <div className="px-4 py-2 border-t border-border-secondary text-xs text-text-tertiary">
-                <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(signatureHtml) }} />
+                {/* Dark theme only (`.dark .melo-w2a img` in globals.css): white → transparent, display only */}
+                {signatureWhiteTransparent && (
+                  <span dangerouslySetInnerHTML={{ __html: W2A_FILTER_SVG }} />
+                )}
+                <div
+                  className={signatureWhiteTransparent ? "melo-w2a" : undefined}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(signatureHtml) }}
+                />
               </div>
             )}
             {quotedHtml && (

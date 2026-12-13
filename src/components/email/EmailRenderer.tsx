@@ -15,6 +15,14 @@ import { addToPhishingAllowlist } from "@/services/db/phishingAllowlist";
 import { PhishingBanner } from "./PhishingBanner";
 import { LinkConfirmDialog } from "./LinkConfirmDialog";
 import type { MessageScanResult, LinkAnalysis } from "@/utils/phishingDetector";
+import {
+  markSignatureImages,
+  tagDeclaredSignatures,
+  SIG_IMG_CLASS,
+  SIG_SIZE_CHECK_JS,
+  W2A_FILTER_ID,
+  W2A_FILTER_SVG,
+} from "@/utils/signatureImages";
 
 interface EmailRendererProps {
   html: string | null;
@@ -62,6 +70,9 @@ export function EmailRenderer({
     || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   const themeColors = getThemeById(colorTheme)[isDark ? "dark" : "light"];
   const accentColor = themeColors.accent;
+  // Dark theme + setting: signature images lose their white background (display only).
+  const signatureWhiteTransparent = useUIStore((s) => s.signatureWhiteTransparent);
+  const sigW2a = isDark && signatureWhiteTransparent && !!html;
   const accentLight = themeColors.accentLight;
 
   const shouldBlock = blockImages && !senderAllowlisted && !overrideShow;
@@ -101,8 +112,11 @@ export function EmailRenderer({
     // doesn't strip <email@domain> as an unknown HTML tag. decodeEntities in
     // transformHtml will restore them to <email> for attribution matching.
     const escaped = html.replace(/<([^<>\s]+@[^<>\s]+)>/g, "&lt;$1&gt;");
-    return sanitizeHtml(stripOversizedDataImages(escaped));
-  }, [html]);
+    // Strip multi-MB data: images first, so the signature tagging never parses them.
+    const stripped = stripOversizedDataImages(escaped);
+    // DOMPurify drops `id`/`name`: Outlook's signature markers must become classes first.
+    return sanitizeHtml(sigW2a ? tagDeclaredSignatures(stripped) : stripped);
+  }, [html, sigW2a]);
 
   const isPlainText = !sanitizedBody;
 
@@ -110,6 +124,10 @@ export function EmailRenderer({
     let body = sanitizedBody
       ? transformHtml(sanitizedBody)
       : transformPlainText(text ?? "");
+
+    if (sigW2a && sanitizedBody) {
+      body = markSignatureImages(body);
+    }
 
     if (shouldBlock && sanitizedBody) {
       body = stripRemoteImages(body);
@@ -150,7 +168,7 @@ export function EmailRenderer({
     }
 
     return body;
-  }, [sanitizedBody, text, shouldBlock, cidMap, cidFailed]);
+  }, [sanitizedBody, text, shouldBlock, cidMap, cidFailed, sigW2a]);
 
   const blocked = useMemo(() => {
     if (!shouldBlock || !sanitizedBody) return false;
@@ -194,7 +212,8 @@ export function EmailRenderer({
       height: auto !important;
       min-height: 0 !important;
     }
-    img { max-width: 100%; height: auto; ${htmlDark ? "filter: invert(1) hue-rotate(180deg);" : ""} }
+    img { max-width: 100%; height: auto; ${htmlDark ? "filter: invert(1) hue-rotate(180deg);" : ""} }${htmlDark && sigW2a ? `
+    img.${SIG_IMG_CLASS} { filter: url(#${W2A_FILTER_ID}) invert(1) hue-rotate(180deg); }` : ""}
     video, canvas, svg image { ${htmlDark ? "filter: invert(1) hue-rotate(180deg);" : ""} }
     a { color: ${plainTextDark ? "#60a5fa" : "#3b82f6"}; }
     a[data-link] { cursor: pointer; }
@@ -241,15 +260,16 @@ export function EmailRenderer({
       ro.observe(document.documentElement);
       if (document.body) ro.observe(document.body);
       sendHeight();
-      ${FW_JS}
+      ${FW_JS}${htmlDark && sigW2a ? `
+      ${SIG_SIZE_CHECK_JS}` : ""}
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
   })();</script>
 </head>
-<body>${bodyHtml}</body>
+<body>${htmlDark && sigW2a ? W2A_FILTER_SVG : ""}${bodyHtml}</body>
 </html>`;
-  }, [bodyHtml, isDark, isPlainText, accentColor, accentLight]);
+  }, [bodyHtml, isDark, isPlainText, accentColor, accentLight, sigW2a]);
 
   // Unmount cleanup: navigate to about:blank to force WebKit to destroy the
   // document and release all decoded image textures and GPU allocations immediately.

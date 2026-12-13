@@ -616,6 +616,9 @@ html.ui-cards .glass-panel.cards-bare {
     overflow-x: auto;
 }
 .ProseMirror img { max-width: 100%; height: auto; }
+/* Signature "white → transparent" (Settings → Composing → Signatures), dark theme only.
+   The #melo-w2a SVG filter is rendered next to the signature preview. */
+.dark .melo-w2a img { filter: url(#melo-w2a); }
 
 /* ============================================
  * Print System

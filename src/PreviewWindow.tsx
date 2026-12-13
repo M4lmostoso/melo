@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AttachmentPreview } from "./components/email/AttachmentList";
 import { useUIStore, isUiStyle } from "./stores/uiStore";
 import { useUiStyleClass } from "./hooks/useUiStyleClass";
+import { useSignatureW2aSync } from "./hooks/useSignatureW2aSync";
 import { useAccountStore } from "./stores/accountStore";
 import { runMigrations } from "./services/db/migrations";
 import { getAllAccounts } from "./services/db/accounts";
@@ -32,6 +33,7 @@ function closeThisWindow(): void {
 export default function PreviewWindow() {
   const { setTheme, setFontScale, setAppFontFamily, setColorTheme } = useUIStore();
   useUiStyleClass();
+  useSignatureW2aSync();
   const { setAccounts } = useAccountStore();
   const [attachment, setAttachment] = useState<DbAttachment | null>(null);
   const [loading, setLoading] = useState(true);
@@ -95,6 +97,12 @@ export default function PreviewWindow() {
         const savedUiStyle = await getSetting("ui_style");
         if (isUiStyle(savedUiStyle)) {
           useUIStore.setState({ uiStyle: savedUiStyle });
+        }
+
+        // Restore signature white → transparent (dark theme, default off)
+        const savedSigW2a = await getSetting("signature_white_transparent");
+        if (savedSigW2a === "true") {
+          useUIStore.setState({ signatureWhiteTransparent: true });
         }
 
         // Accounts + Gmail clients: materializeAttachment fetches from the

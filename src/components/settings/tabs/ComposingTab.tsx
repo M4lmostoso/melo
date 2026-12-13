@@ -13,6 +13,8 @@ export function ComposingTab() {
   const setMarkAsReadBehavior = useUIStore((s) => s.setMarkAsReadBehavior);
   const sendAndArchive = useUIStore((s) => s.sendAndArchive);
   const setSendAndArchive = useUIStore((s) => s.setSendAndArchive);
+  const signatureWhiteTransparent = useUIStore((s) => s.signatureWhiteTransparent);
+  const setSignatureWhiteTransparent = useUIStore((s) => s.setSignatureWhiteTransparent);
   const composerFontFamily = useUIStore((s) => s.composerFontFamily);
   const setComposerFontFamily = useUIStore((s) => s.setComposerFontFamily);
   const composerFontSize = useUIStore((s) => s.composerFontSize);
@@ -118,6 +120,13 @@ export function ComposingTab() {
 
       <Section title={t("settings.composing.sections.signatures")}>
         <SignatureEditor />
+        <ToggleRow
+          label={t("settings.composing.signatureWhiteTransparent")}
+          description={t("settings.composing.signatureWhiteTransparentDesc")}
+          checked={signatureWhiteTransparent}
+          onToggle={() => setSignatureWhiteTransparent(!signatureWhiteTransparent)}
+          tip="signature-white-transparent"
+        />
       </Section>
 
       <Section title={t("settings.composing.sections.templates")}>

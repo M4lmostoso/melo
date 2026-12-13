@@ -21,6 +21,7 @@ import {
   CalendarClock,
   Archive,
   FileSignature,
+  Eraser,
   FileText,
   Users,
   Save,
@@ -388,6 +389,20 @@ export const HELP_CATEGORIES: HelpCategory[] = [
           { text: "Set a default signature that auto-inserts in new emails." },
           { text: "Switch signatures from the signature selector in the composer." },
           { text: "Supports rich text: bold, links, images, and more." },
+        ],
+        relatedSettingsTab: "composing",
+      },
+      {
+        id: "signature-white-transparent",
+        icon: Eraser,
+        title: "Transparent white in signature logos",
+        summary: "Remove white boxes around signature logos in dark mode.",
+        description:
+          "In dark mode, signature logos with a white background show up as bright rectangles. Turn on this option and Melo makes their white transparent, both in your own signature while composing and in the signatures of the emails you read, including the ones inside quoted replies. It only changes how the images look on your screen: the emails you send and receive stay exactly as they are.",
+        tips: [
+          { text: "Turn it on in Settings > Composing > Signatures. It only has an effect in dark mode." },
+          { text: "Only signature images are affected. Melo recognises them by the signature block the sender's mail app marks, or as a logo-sized image at the end of a message or next to the contact details. Photos and screenshots are left alone." },
+          { text: "White inside a logo becomes transparent too, and very light colours fade slightly." },
         ],
         relatedSettingsTab: "composing",
       },
@@ -1392,6 +1407,11 @@ export const CONTEXTUAL_TIPS: Record<string, ContextualTip> = {
     title: "Split inbox",
     body: "Divide your inbox into categories (Primary, Updates, Promotions, Social, Newsletters) so you can focus on what matters most.",
     helpTopic: "productivity",
+  },
+  "signature-white-transparent": {
+    title: "Transparent white in signature logos",
+    body: "In dark mode, the white background of signature logos becomes transparent. Only changes how they look on screen.",
+    helpTopic: "composing",
   },
   "undo-send": {
     title: "Undo send",

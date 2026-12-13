@@ -1310,6 +1310,8 @@
       "undoSendDelay30s": "30 seconds",
       "sendAndArchive": "Send and archive",
       "sendAndArchiveDesc": "Automatically archive threads after sending a reply",
+      "signatureWhiteTransparent": "Transparent white in signature images",
+      "signatureWhiteTransparentDesc": "In dark mode, the white background of signature logos becomes transparent (display only; sent mail is unchanged)",
       "defaultReplyAction": "Default reply action",
       "replyActionReply": "Reply",
       "replyActionReplyAll": "Reply All",

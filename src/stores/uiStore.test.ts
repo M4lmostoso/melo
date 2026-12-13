@@ -134,6 +134,18 @@ describe("uiStore", () => {
     expect(useUIStore.getState().fontScale).toBe("xlarge");
   });
 
+  it("setSignatureWhiteTransparent updates state and persists setting", () => {
+    expect(useUIStore.getState().signatureWhiteTransparent).toBe(false);
+
+    useUIStore.getState().setSignatureWhiteTransparent(true);
+    expect(setSetting).toHaveBeenCalledWith("signature_white_transparent", "true");
+    expect(useUIStore.getState().signatureWhiteTransparent).toBe(true);
+
+    useUIStore.getState().setSignatureWhiteTransparent(false);
+    expect(setSetting).toHaveBeenCalledWith("signature_white_transparent", "false");
+    expect(useUIStore.getState().signatureWhiteTransparent).toBe(false);
+  });
+
   it("setSendAndArchive should persist to DB and update state", () => {
     expect(useUIStore.getState().sendAndArchive).toBe(false);
 

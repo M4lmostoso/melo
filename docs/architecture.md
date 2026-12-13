@@ -112,9 +112,11 @@ melo/
 │   │                         # composer, label, contextMenu, shortcut,
 │   │                         # smartFolder, task, outgoing
 │   ├── hooks/                # useKeyboardShortcuts, useClickOutside,
-│   │                         # useContextMenu, useResizeObserver
+│   │                         # useContextMenu, useResizeObserver,
+│   │                         # useSignatureW2aSync
 │   ├── utils/                # crypto, date, emailBuilder, sanitize, imageBlocker,
-│   │                         # mailtoParser, fileUtils, templateVariables, noReply
+│   │                         # mailtoParser, fileUtils, templateVariables, noReply,
+│   │                         # signatureImages
 │   ├── constants/            # Keyboard shortcuts, color themes, help content
 │   └── styles/               # Tailwind CSS v4 globals
 ├── src-tauri/

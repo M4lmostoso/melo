@@ -7,6 +7,7 @@ import { useComposerStore } from "./stores/composerStore";
 import { useAccountStore } from "./stores/accountStore";
 import { useUIStore, isUiStyle } from "./stores/uiStore";
 import { useUiStyleClass } from "./hooks/useUiStyleClass";
+import { useSignatureW2aSync } from "./hooks/useSignatureW2aSync";
 import { runMigrations } from "./services/db/migrations";
 import { getAllAccounts } from "./services/db/accounts";
 import { loadSoul, startSoulWatcher } from "./services/ai/soulService";
@@ -24,6 +25,7 @@ const isMac = navigator.userAgent.includes("Macintosh");
 export default function ThreadWindow() {
   const { setTheme, setFontScale, setAppFontFamily, setColorTheme } = useUIStore();
   useUiStyleClass();
+  useSignatureW2aSync();
   const { setAccounts } = useAccountStore();
   const composerOpen = useComposerStore((s) => s.isOpen);
   const [thread, setThread] = useState<Thread | null>(null);
@@ -94,6 +96,12 @@ export default function ThreadWindow() {
         const savedUiStyle = await getSetting("ui_style");
         if (isUiStyle(savedUiStyle)) {
           useUIStore.setState({ uiStyle: savedUiStyle });
+        }
+
+        // Restore signature white → transparent (dark theme, default off)
+        const savedSigW2a = await getSetting("signature_white_transparent");
+        if (savedSigW2a === "true") {
+          useUIStore.setState({ signatureWhiteTransparent: true });
         }
 
         // Load accounts into store

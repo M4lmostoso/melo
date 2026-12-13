@@ -1310,6 +1310,8 @@
       "undoSendDelay30s": "30 secondi",
       "sendAndArchive": "Invia e archivia",
       "sendAndArchiveDesc": "Archivia automaticamente i thread dopo aver inviato una risposta",
+      "signatureWhiteTransparent": "Bianco trasparente nelle immagini di firma",
+      "signatureWhiteTransparentDesc": "In tema scuro lo sfondo bianco dei loghi nelle firme diventa trasparente (solo visualizzazione, le mail inviate non cambiano)",
       "defaultReplyAction": "Azione risposta predefinita",
       "replyActionReply": "Rispondi",
       "replyActionReplyAll": "Rispondi a tutti",

@@ -8,6 +8,9 @@ import type { AiFailureState } from "@/services/ai/failureMonitor";
 type Theme = "light" | "dark" | "system";
 type ReadingPanePosition = "right" | "bottom" | "hidden";
 type ReadFilter = "all" | "read" | "unread";
+/** Tauri event carrying the new `signatureWhiteTransparent` value to every open window. */
+export const SIGNATURE_W2A_EVENT = "melo-signature-w2a-changed";
+
 export type EmailDensity = "compact" | "default" | "spacious";
 export type DefaultReplyMode = "reply" | "replyAll";
 export type MarkAsReadBehavior = "instant" | "2s" | "manual";
@@ -81,6 +84,8 @@ interface UIState {
   appFontFamily: AppFontFamily;
   colorTheme: ColorThemeId;
   sendAndArchive: boolean;
+  /** Dark theme: make the white of signature images transparent (display only). */
+  signatureWhiteTransparent: boolean;
   /** Show the thread's user labels as chips in the thread list. */
   showThreadLabels: boolean;
   composerFontFamily: ComposerFontFamily;
@@ -116,6 +121,7 @@ interface UIState {
   setAppFontFamily: (family: AppFontFamily) => void;
   setColorTheme: (theme: ColorThemeId) => void;
   setSendAndArchive: (enabled: boolean) => void;
+  setSignatureWhiteTransparent: (enabled: boolean) => void;
   setShowThreadLabels: (enabled: boolean) => void;
   setComposerFontFamily: (family: ComposerFontFamily) => void;
   setComposerFontSize: (size: ComposerFontSize) => void;
@@ -152,6 +158,7 @@ export const useUIStore = create<UIState>((set) => ({
   appFontFamily: "system",
   colorTheme: DEFAULT_COLOR_THEME,
   sendAndArchive: false,
+  signatureWhiteTransparent: false,
   showThreadLabels: true,
   composerFontFamily: "system",
   composerFontSize: "14px",
@@ -233,6 +240,16 @@ export const useUIStore = create<UIState>((set) => ({
   setSendAndArchive: (sendAndArchive) => {
     setSetting("send_and_archive", String(sendAndArchive)).catch(() => {});
     set({ sendAndArchive });
+  },
+  setSignatureWhiteTransparent: (signatureWhiteTransparent) => {
+    setSetting("signature_white_transparent", String(signatureWhiteTransparent)).catch(() => {});
+    set({ signatureWhiteTransparent });
+    // Thread/composer/preview windows are separate webviews with their own store.
+    import("@tauri-apps/api/event")
+      .then(({ emit }) => emit(SIGNATURE_W2A_EVENT, signatureWhiteTransparent))
+      .catch(() => {
+        // Non-Tauri context (tests / browser dev): nothing else to notify.
+      });
   },
   setShowThreadLabels: (showThreadLabels) => {
     setSetting("show_thread_labels", String(showThreadLabels)).catch(() => {});

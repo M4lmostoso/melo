@@ -191,7 +191,7 @@ export function InlineReply({ thread, messages, accountId, noReply, onSent, onFo
       ]);
       let html = editor.getHTML();
       if (signatureHtml) {
-        html += `<div style="margin-top:16px;border-top:1px solid #e5e5e5;padding-top:12px">${signatureHtml}</div>`;
+        html += `<div class="melo-signature" style="margin-top:16px;border-top:1px solid #e5e5e5;padding-top:12px">${signatureHtml}</div>`;
       }
 
       const raw = buildRawEmail({
