@@ -35,6 +35,7 @@ import { TaskItem } from "./TaskItem";
 import { TaskQuickAdd } from "./TaskQuickAdd";
 import { navigateToLabel } from "@/router/navigate";
 import type { DbMessage } from "@/services/db/messages";
+import { CARD_PANEL } from "@/constants/uiStyle";
 
 interface TaskSidebarProps {
   accountId: string;
@@ -243,7 +244,7 @@ export function TaskSidebar({ accountId, threadId, messages = [] }: TaskSidebarP
   const showDrafts = draftThreadId === threadId && pendingDrafts.length > 0;
 
   return (
-    <div className="w-72 border-l border-border-primary bg-bg-primary/50 flex flex-col shrink-0">
+    <div className={`w-72 border-l border-border-primary bg-bg-primary/50 flex flex-col shrink-0 ${CARD_PANEL} cards:bg-bg-primary`}>
       {/* Header */}
       <div className="flex flex-col border-b border-border-secondary">
         <div className="flex items-center justify-between px-4 py-3">
