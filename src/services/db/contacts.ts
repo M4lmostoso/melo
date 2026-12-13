@@ -5,6 +5,7 @@ import {
   parseAddressList,
   type ParsedAddress,
 } from "@/utils/emailUtils";
+import type { ContactPhone } from "@/services/contacts/signatureParse";
 
 export interface DbContact {
   id: string;
@@ -14,9 +15,50 @@ export interface DbContact {
   frequency: number;
   last_contacted_at: number | null;
   notes: string | null;
+  company: string | null;
+  job_title: string | null;
+  /** JSON array of ContactPhone */
+  phones: string | null;
+  /** JSON array of ProfileField */
+  manual_fields: string | null;
+  extracted_sig_hash: string | null;
+  extracted_at: number | null;
+}
+
+export type ProfileField = "display_name" | "company" | "job_title" | "phones";
+
+export interface ContactProfile {
+  displayName: string | null;
+  company: string | null;
+  jobTitle: string | null;
+  phones: ContactPhone[];
+  manualFields: ProfileField[];
+}
+
+function parseJsonArray<T>(raw: string | null | undefined): T[] {
+  if (!raw) return [];
+  try {
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? (v as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function toContactProfile(c: DbContact): ContactProfile {
+  return {
+    displayName: c.display_name ?? null,
+    company: c.company ?? null,
+    jobTitle: c.job_title ?? null,
+    phones: parseJsonArray<ContactPhone>(c.phones),
+    manualFields: parseJsonArray<ProfileField>(c.manual_fields),
+  };
 }
 
 export interface ContactAttachment {
+  id: string;
+  message_id: string;
+  account_id: string;
   filename: string;
   mime_type: string | null;
   size: number | null;
@@ -313,17 +355,37 @@ export async function updateContactNotes(
  */
 export async function getAttachmentsFromContact(
   email: string,
-  limit = 5,
+  limit = 20,
 ): Promise<ContactAttachment[]> {
   const db = await getDb();
   return db.select<ContactAttachment[]>(
-    `SELECT a.filename, a.mime_type, a.size, m.date
+    `SELECT a.id, a.message_id, a.account_id, a.filename, a.mime_type, a.size, m.date
      FROM attachments a
      INNER JOIN messages m ON m.account_id = a.account_id AND m.id = a.message_id
      WHERE m.from_address = $1 AND a.is_inline = 0 AND a.filename IS NOT NULL
      ORDER BY m.date DESC
      LIMIT $2`,
     [normalizeEmail(email), limit],
+  );
+}
+
+/** Search a sender's non-inline attachments by filename (covers all, not just recent). */
+export async function searchContactAttachments(
+  email: string,
+  query: string,
+  limit = 100,
+): Promise<ContactAttachment[]> {
+  const db = await getDb();
+  const escaped = query.replace(/[\\%_]/g, (ch) => "\\" + ch);
+  return db.select<ContactAttachment[]>(
+    `SELECT a.id, a.message_id, a.account_id, a.filename, a.mime_type, a.size, m.date
+     FROM attachments a
+     INNER JOIN messages m ON m.account_id = a.account_id AND m.id = a.message_id
+     WHERE m.from_address = $1 AND a.is_inline = 0 AND a.filename IS NOT NULL
+       AND a.filename LIKE $2 ESCAPE '\\'
+     ORDER BY m.date DESC
+     LIMIT $3`,
+    [normalizeEmail(email), `%${escaped}%`, limit],
   );
 }
 
@@ -359,6 +421,25 @@ export async function getContactsFromSameDomain(
   );
 }
 
+/** All other contacts at the same (non-public) domain, no limit. */
+export async function getAllContactsFromSameDomain(
+  email: string,
+): Promise<SameDomainContact[]> {
+  const normalized = normalizeEmail(email);
+  const atIdx = normalized.indexOf("@");
+  if (atIdx === -1) return [];
+  const domain = normalized.slice(atIdx + 1);
+  if (PUBLIC_DOMAINS.has(domain)) return [];
+
+  const db = await getDb();
+  return db.select<SameDomainContact[]>(
+    `SELECT email, display_name, avatar_url FROM contacts
+     WHERE email LIKE $1 AND email != $2
+     ORDER BY frequency DESC, display_name ASC`,
+    [`%@${domain}`, normalized],
+  );
+}
+
 /**
  * Get the most recent auth_results JSON string for messages from this sender.
  */
@@ -380,5 +461,110 @@ export async function getContactAvatars(): Promise<{ email: string; avatar_url: 
   const db = await getDb();
   return db.select<{ email: string; avatar_url: string }[]>(
     "SELECT email, avatar_url FROM contacts WHERE avatar_url IS NOT NULL AND avatar_url != ''",
+  );
+}
+
+/**
+ * Return the contact row, creating it if missing. An existing row is never
+ * modified (in particular `frequency` is untouched).
+ */
+export async function ensureContactRow(
+  email: string,
+  name: string | null,
+): Promise<DbContact> {
+  const db = await getDb();
+  const normalized = normalizeEmail(email);
+  const find = () =>
+    db.select<DbContact[]>("SELECT * FROM contacts WHERE email = $1 LIMIT 1", [normalized]);
+  const existing = (await find())[0];
+  if (existing) return existing;
+  await db.execute(
+    "INSERT OR IGNORE INTO contacts (id, email, display_name) VALUES ($1, $2, $3)",
+    [crypto.randomUUID(), normalized, name],
+  );
+  return (await find())[0] as DbContact;
+}
+
+const phoneDigits = (v: string) => v.replace(/\D/g, "");
+
+/**
+ * Merge phones of one automated source into the existing list: manual and
+ * other-source entries survive, entries of `source` are replaced, duplicates
+ * (same digits) are dropped keeping the first.
+ */
+export function mergePhones(
+  existing: ContactPhone[],
+  incoming: ContactPhone[],
+  source: "google" | "signature",
+): ContactPhone[] {
+  const out: ContactPhone[] = [];
+  const seen = new Set<string>();
+  for (const p of [...existing.filter((e) => e.source !== source), ...incoming]) {
+    const d = phoneDigits(p.value);
+    if (!d || seen.has(d)) continue;
+    seen.add(d);
+    out.push(p);
+  }
+  return out;
+}
+
+/** Write a user-edited profile field and pin it so automation never overwrites it. */
+export async function saveManualProfileField(
+  email: string,
+  field: ProfileField,
+  value: string | ContactPhone[] | null,
+): Promise<void> {
+  const db = await getDb();
+  const contact = await ensureContactRow(email, null);
+  const manual = parseJsonArray<ProfileField>(contact.manual_fields);
+  if (!manual.includes(field)) manual.push(field);
+  const stored =
+    field === "phones"
+      ? JSON.stringify(Array.isArray(value) ? value : [])
+      : (value as string | null) || null;
+  await db.execute(
+    `UPDATE contacts SET ${field} = $1, manual_fields = $2, updated_at = unixepoch() WHERE email = $3`,
+    [stored, JSON.stringify(manual), normalizeEmail(email)],
+  );
+}
+
+/**
+ * Persist automatically extracted profile data. undefined = untouched,
+ * null = clear; fields pinned in `manual_fields` are skipped.
+ */
+export async function saveExtractedProfile(
+  email: string,
+  patch: {
+    displayName?: string | null;
+    company?: string | null;
+    jobTitle?: string | null;
+    phones?: ContactPhone[];
+  },
+  sigHash: string | null,
+): Promise<void> {
+  const db = await getDb();
+  const contact = await ensureContactRow(email, null);
+  const manual = parseJsonArray<ProfileField>(contact.manual_fields);
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  const add = (col: ProfileField, v: unknown) => {
+    if (v === undefined || manual.includes(col)) return;
+    params.push(v);
+    sets.push(`${col} = $${params.length}`);
+  };
+  add("display_name", patch.displayName);
+  add("company", patch.company);
+  add("job_title", patch.jobTitle);
+  add("phones", patch.phones === undefined ? undefined : JSON.stringify(patch.phones));
+  if (sigHash !== null) {
+    params.push(sigHash);
+    sets.push(`extracted_sig_hash = $${params.length}`);
+    sets.push("extracted_at = unixepoch()");
+  }
+  if (sets.length === 0) return;
+  params.push(normalizeEmail(email));
+  await db.execute(
+    `UPDATE contacts SET ${sets.join(", ")}, updated_at = unixepoch() WHERE email = $${params.length}`,
+    params,
   );
 }

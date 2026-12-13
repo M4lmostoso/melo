@@ -13,7 +13,10 @@ import {
   getAllContacts, updateContact, deleteContact,
   updateContactNotes, getAttachmentsFromContact,
   getContactsFromSameDomain, getLatestAuthResult,
-  applyContactNames,
+  applyContactNames, mergePhones, toContactProfile, ensureContactRow,
+  saveExtractedProfile, saveManualProfileField, searchContactAttachments,
+  getAllContactsFromSameDomain,
+  type DbContact,
 } from "./contacts";
 import { createMockDb } from "@/test/mocks";
 
@@ -131,7 +134,7 @@ describe("contacts service", () => {
 
       expect(mockDb.select).toHaveBeenCalledWith(
         expect.stringContaining("FROM attachments a"),
-        ["sender@test.com", 5],
+        ["sender@test.com", 20],
       );
       expect(mockDb.select).toHaveBeenCalledWith(
         expect.stringContaining("a.is_inline = 0"),
@@ -193,6 +196,103 @@ describe("contacts service", () => {
       const result = await getLatestAuthResult("unknown@test.com");
 
       expect(result).toBeNull();
+    });
+  });
+
+  describe("contact profile layer", () => {
+    const row = (o: Partial<DbContact> = {}): DbContact => ({
+      id: "c1", email: "a@x.it", display_name: null, avatar_url: null,
+      frequency: 3, last_contacted_at: null, notes: null,
+      company: null, job_title: null, phones: null, manual_fields: null,
+      extracted_sig_hash: null, extracted_at: null, ...o,
+    });
+
+    it("mergePhones keeps manual, replaces same-source entries, dedups by digits", () => {
+      const out = mergePhones(
+        [
+          { value: "+39 333 111 2222", type: "mobile", source: "manual" },
+          { value: "02 1234567", type: "work", source: "signature" },
+          { value: "+1 555 000 1111", type: null, source: "google" },
+        ],
+        [
+          { value: "02-7654321", type: "work", source: "signature" },
+          { value: "+39 333 1112222", type: "mobile", source: "signature" },
+        ],
+        "signature",
+      );
+      expect(out.map((p) => p.value)).toEqual([
+        "+39 333 111 2222", "+1 555 000 1111", "02-7654321",
+      ]);
+    });
+
+    it("toContactProfile tolerates bad JSON", () => {
+      const p = toContactProfile(row({ phones: "not json", manual_fields: "{" }));
+      expect(p.phones).toEqual([]);
+      expect(p.manualFields).toEqual([]);
+    });
+
+    it("toContactProfile parses valid JSON", () => {
+      const p = toContactProfile(row({
+        company: "Acme", phones: '[{"value":"1","type":null,"source":"manual"}]',
+        manual_fields: '["company"]',
+      }));
+      expect(p.company).toBe("Acme");
+      expect(p.phones).toHaveLength(1);
+      expect(p.manualFields).toEqual(["company"]);
+    });
+
+    it("ensureContactRow inserts when missing, without touching frequency of existing", async () => {
+      mockDb.select.mockResolvedValueOnce([]).mockResolvedValueOnce([row()]);
+      await ensureContactRow("A@X.it", "A");
+      const sqls = mockDb.execute.mock.calls.map((c) => String(c[0]));
+      expect(sqls.some((q) => q.includes("INSERT"))).toBe(true);
+      expect(sqls.some((q) => q.includes("frequency"))).toBe(false);
+
+      mockDb.execute.mockClear();
+      mockDb.select.mockResolvedValueOnce([row()]);
+      const c = await ensureContactRow("a@x.it", "A");
+      expect(c.id).toBe("c1");
+      expect(mockDb.execute).not.toHaveBeenCalled();
+    });
+
+    it("saveExtractedProfile skips manual fields", async () => {
+      mockDb.select.mockResolvedValueOnce([row({ manual_fields: '["company"]' })]);
+      await saveExtractedProfile("a@x.it", { company: "Acme", jobTitle: "CEO" }, "h1");
+      const [sql, params] = mockDb.execute.mock.calls[0] as [string, unknown[]];
+      expect(sql).not.toContain("company");
+      expect(sql).toContain("job_title");
+      expect(sql).toContain("extracted_sig_hash");
+      expect(params).toContain("CEO");
+      expect(params).not.toContain("Acme");
+    });
+
+    it("saveExtractedProfile leaves hash alone when sigHash is null", async () => {
+      mockDb.select.mockResolvedValueOnce([row()]);
+      await saveExtractedProfile("a@x.it", { company: "Acme" }, null);
+      const [sql] = mockDb.execute.mock.calls[0] as [string];
+      expect(sql).not.toContain("extracted_sig_hash");
+    });
+
+    it("saveManualProfileField writes value and registers the field", async () => {
+      mockDb.select.mockResolvedValueOnce([row({ manual_fields: '["company"]' })]);
+      await saveManualProfileField("a@x.it", "job_title", "CTO");
+      const [sql, params] = mockDb.execute.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain("job_title = $");
+      expect(sql).toContain("manual_fields");
+      expect(params).toContain("CTO");
+      expect(params).toContain('["company","job_title"]');
+    });
+
+    it("searchContactAttachments escapes % and _", async () => {
+      await searchContactAttachments("a@x.it", "50%_x");
+      const [sql, params] = mockDb.select.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain("ESCAPE");
+      expect(params).toEqual(["a@x.it", "%50\\%\\_x%", 100]);
+    });
+
+    it("getAllContactsFromSameDomain returns [] for public domains", async () => {
+      expect(await getAllContactsFromSameDomain("a@gmail.com")).toEqual([]);
+      expect(mockDb.select).not.toHaveBeenCalled();
     });
   });
 });
