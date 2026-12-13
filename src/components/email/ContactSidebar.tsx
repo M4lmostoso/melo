@@ -82,8 +82,10 @@ export function ContactSidebar({ email, name, accountId, onClose }: ContactSideb
     loadedRef.current = email;
     let cancelled = false;
 
-    // Load contact + avatar
-    getContactByEmail(email).then((c) => {
+    // Read the row first, THEN refresh: a refresh that finished earlier must
+    // not be overwritten by the pre-refresh row.
+    (async () => {
+      const c = await getContactByEmail(email);
       if (cancelled) return;
       setContact(c);
       setProfile(c ? toContactProfile(c) : null);
@@ -95,12 +97,16 @@ export function ContactSidebar({ email, name, accountId, onClose }: ContactSideb
           if (!cancelled) setAvatarUrl(url);
         });
       }
-    });
 
-    // Fill the profile in the background (never rejects)
-    refreshContactProfile(email, name).then((p) => {
-      if (!cancelled && loadedRef.current === email) setProfile(p);
-    });
+      // Fill the profile in the background (never rejects; may create the row)
+      const p = await refreshContactProfile(email, name);
+      if (cancelled) return;
+      setProfile(p);
+      const after = await getContactByEmail(email);
+      if (cancelled) return;
+      setContact(after);
+      if (after) setNotes((prev) => prev || (after.notes ?? ""));
+    })();
 
     getContactStats(email).then((s) => { if (!cancelled) setStats(s); });
     getRecentThreadsWithContact(email).then((r) => { if (!cancelled) setRecentThreads(r); });
@@ -149,6 +155,7 @@ export function ContactSidebar({ email, name, accountId, onClose }: ContactSideb
   const handleAddContact = useCallback(async () => {
     await upsertContact(email, name);
     const c = await getContactByEmail(email);
+    if (loadedRef.current !== email) return;
     setContact(c);
     if (c) setProfile((prev) => prev ?? toContactProfile(c));
     if (c?.display_name) {

@@ -276,4 +276,29 @@ describe("ContactSidebar", () => {
 
     expect(await screen.findByText("in-page-preview")).toBeInTheDocument();
   });
+
+  it("shows notes card and hides Add to Contacts once refresh creates the row", async () => {
+    vi.mocked(getContactByEmail).mockResolvedValueOnce(null).mockResolvedValueOnce(mockContact);
+    vi.mocked(refreshContactProfile).mockResolvedValueOnce({
+      displayName: "Alice Smith", company: null, jobTitle: null, phones: [], manualFields: [],
+    });
+
+    render(<ContactSidebar {...defaultProps} />);
+
+    expect(await screen.findByText("Notes")).toBeInTheDocument();
+    expect(screen.queryByText("Add to Contacts")).not.toBeInTheDocument();
+  });
+
+  it("keeps the refreshed profile when refresh resolves before the contact read", async () => {
+    let resolveRead: (c: DbContact | null) => void = () => {};
+    vi.mocked(getContactByEmail).mockImplementationOnce(() => new Promise((r) => { resolveRead = r; }));
+    vi.mocked(refreshContactProfile).mockResolvedValueOnce({
+      displayName: "Alice Smith", company: "Acme", jobTitle: "CTO", phones: [], manualFields: [],
+    });
+
+    render(<ContactSidebar {...defaultProps} />);
+    resolveRead(mockContact);
+
+    expect(await screen.findByText("CTO · Acme")).toBeInTheDocument();
+  });
 });
