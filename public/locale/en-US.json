@@ -700,7 +700,19 @@
       "sharedFiles": "Shared Files",
       "othersAt": "Others at @{domain}",
       "recentConversations": "Recent Conversations",
-      "closeContactSidebar": "Close contact sidebar"
+      "closeContactSidebar": "Close contact sidebar",
+      "phone": "Phone",
+      "noPhones": "No phone numbers",
+      "addPhone": "Add number",
+      "phoneCopied": "Number copied",
+      "editProfile": "Edit profile",
+      "company": "Company",
+      "jobTitle": "Role",
+      "phoneTypes": {
+        "mobile": "Mobile",
+        "work": "Work",
+        "other": "Other"
+      }
     },
     "smartReply": {
       "quickReplies": "Quick Replies",
