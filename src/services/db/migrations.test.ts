@@ -120,3 +120,16 @@ describe("migration 77", () => {
     expect(m!.sql).toContain("idx_participants_email_date");
   });
 });
+
+describe("migration 78", () => {
+  const m = MIGRATIONS_IMAP.find((x) => x.version === 78);
+
+  it("creates the participants sync triggers, kept whole by the splitter", () => {
+    expect(m).toBeDefined();
+    expect(m!.sql).toContain("CREATE TRIGGER IF NOT EXISTS trg_participants_thread_move");
+    expect(m!.sql).toContain("CREATE TRIGGER IF NOT EXISTS trg_participants_message_delete");
+    const stmts = splitStatements(m!.sql);
+    expect(stmts).toHaveLength(2);
+    for (const st of stmts) expect(st.trimEnd().toUpperCase().endsWith("END")).toBe(true);
+  });
+});

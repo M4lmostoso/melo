@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { createBackgroundChecker } from "../backgroundCheckers";
-import { getSetting, setSetting } from "./settings";
+import { getSetting, setSetting, deleteSetting } from "./settings";
 import { getCurrentUnixTimestamp } from "@/utils/timestamp";
 
 export interface DbStats {
@@ -40,6 +40,10 @@ export async function runDbVacuum(): Promise<DbVacuumResult> {
   const now = String(getCurrentUnixTimestamp());
   await setSetting(LAST_VACUUM_KEY, now);
   await setSetting(LAST_OPTIMIZE_KEY, now);
+  // VACUUM may renumber messages.rowid (composite PK): the participants indexer's
+  // rowid cursor would then sit above the new max. Re-index (idempotent).
+  await setSetting("participants_index_cursor", "0");
+  await deleteSetting("participants_index_backfill_done");
   return result;
 }
 

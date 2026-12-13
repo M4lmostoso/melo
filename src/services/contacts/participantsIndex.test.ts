@@ -65,6 +65,26 @@ describe("runParticipantsIndexer", () => {
     expect((await runParticipantsIndexer()).done).toBe(true);
   });
 
+  it("resets a cursor above max(rowid) (post-VACUUM) and re-indexes from 0", async () => {
+    store.set("participants_index_cursor", "9000");
+    store.set("participants_index_backfill_done", "1");
+    select
+      .mockResolvedValueOnce([{ m: 5 }])
+      .mockResolvedValueOnce([msg(1)]);
+    const res = await runParticipantsIndexer({ batchSize: 10 });
+    expect(select.mock.calls[1][1]).toEqual([0, 10]);
+    expect(res.indexed).toBe(1);
+    const b = vi.mocked(executeAtomicBatch).mock.calls[0][0];
+    expect(b[b.length - 1].params).toEqual(["1"]);
+  });
+
+  it("keeps a valid cursor", async () => {
+    store.set("participants_index_cursor", "3");
+    select.mockResolvedValueOnce([{ m: 10 }]).mockResolvedValueOnce([]);
+    await runParticipantsIndexer({ batchSize: 10 });
+    expect(select.mock.calls[1][1]).toEqual([3, 10]);
+  });
+
   it("releases the claim on error", async () => {
     select.mockRejectedValueOnce(new Error("boom"));
     await expect(runParticipantsIndexer()).rejects.toThrow("boom");

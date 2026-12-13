@@ -477,4 +477,25 @@ export const MIGRATIONS_IMAP = [
         ON message_participants (email, date DESC);
     `,
   },
+  {
+    version: 78,
+    description:
+      "Keep message_participants in step with messages: follow in-place thread_id updates (re-threading) and drop rows when a message is deleted. SQL triggers so Rust writers are covered too.",
+    sql: `
+      CREATE TRIGGER IF NOT EXISTS trg_participants_thread_move
+      AFTER UPDATE OF thread_id ON messages
+      WHEN NEW.thread_id IS NOT OLD.thread_id
+      BEGIN
+        UPDATE message_participants SET thread_id = NEW.thread_id
+        WHERE account_id = NEW.account_id AND message_id = NEW.id;
+      END;
+
+      CREATE TRIGGER IF NOT EXISTS trg_participants_message_delete
+      AFTER DELETE ON messages
+      BEGIN
+        DELETE FROM message_participants
+        WHERE account_id = OLD.account_id AND message_id = OLD.id;
+      END;
+    `,
+  },
 ];

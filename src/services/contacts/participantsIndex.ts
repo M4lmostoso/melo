@@ -80,6 +80,16 @@ async function runOnce(batchSize: number): Promise<{ indexed: number; done: bool
   try {
     const db = await getDb();
     let cursor = parseInt((await getSetting(CURSOR_KEY)) ?? "0", 10) || 0;
+    if (cursor > 0) {
+      // A VACUUM can renumber rowids: a cursor above max(rowid) would skip new mail forever.
+      const m = await db.select<{ m: number | null }[]>("SELECT MAX(rowid) AS m FROM messages");
+      const max = m[0]?.m ?? null;
+      if (max === null || cursor > max) {
+        cursor = 0;
+        await setSetting(CURSOR_KEY, "0");
+        await deleteSetting(DONE_KEY);
+      }
+    }
     for (;;) {
       // Only columns stored before the body columns: no overflow-chain walk.
       const rows = await db.select<(ParticipantSource & { rowid: number })[]>(
