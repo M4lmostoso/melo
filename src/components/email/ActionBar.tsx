@@ -38,6 +38,13 @@ interface ActionBarProps {
   onToggleTaskSidebar?: () => void;
 }
 
+/** A mouse wheel only scrolls vertically: turn it sideways on an overflowing row. */
+function handleScrollerWheel(e: React.WheelEvent<HTMLDivElement>) {
+  const el = e.currentTarget;
+  if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  el.scrollLeft += e.deltaY;
+}
+
 function Separator() {
   return <div className="w-px h-5 bg-border-secondary mx-1 shrink-0" />;
 }
@@ -48,8 +55,9 @@ function Separator() {
  * Two tiers so the most used actions get their label first. Thresholds are
  * sized for the Italian labels (the longest) plus the unsubscribe button,
  * down to the 82% font scale (icons and borders do not scale with rem):
- * labels appearing widen the bar, and the bar neither wraps nor scrolls, so a
- * threshold that is too low clips the right-hand utility group. Classic never
+ * labels appearing widen the bar, and a threshold that is too low pushes the
+ * right-hand utility group out of view (the actions after Forward then scroll
+ * sideways, with no scrollbar). Classic never
  * shows the labels (`hidden` without the `cards:` reveal).
  */
 const LABEL_TIER_1 = "hidden cards:@[70rem]:inline ml-1.5 mr-1 text-xs";
@@ -318,6 +326,15 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
           </>
         )}
 
+        {/* Everything after Forward scrolls sideways when the bar is too narrow
+            (no scrollbar; a vertical wheel scrolls it too). It repeats the bar's
+            cards-style button look, which targets direct children only. */}
+        <div
+          data-testid="action-bar-scroll"
+          data-tauri-drag-region
+          onWheel={handleScrollerWheel}
+          className="flex flex-1 min-w-0 items-center gap-1 [&>*]:shrink-0 overflow-x-auto overflow-y-hidden scrollbar-hidden cards:gap-1.5 cards:[&>button]:rounded-full cards:[&>button]:border cards:[&>button]:border-border-primary"
+        >
         {/* Core actions group */}
         <Button variant="secondary" iconOnly icon={<Archive size={15} />} onClick={handleArchive} title={t("actionBar.archive")}>
           <ActionLabel tier={1}>{t("actionBar.labels.archive")}</ActionLabel>
@@ -420,7 +437,7 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
         )}
 
         {/* Spacer */}
-        <div className="ml-auto" />
+        <div data-tauri-drag-region className="ml-auto" />
 
         {/* Utility group */}
         <Button variant="secondary" iconOnly icon={<Printer size={15} strokeWidth={1.5} />} onClick={onPrint} title="Print" />
@@ -440,6 +457,7 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
           onClick={onToggleContactSidebar}
           title={contactSidebarVisible ? "Hide contact sidebar" : "Show contact sidebar"}
         />
+        </div>
       </div>
 
       <SnoozeDialog

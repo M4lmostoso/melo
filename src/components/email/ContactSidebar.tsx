@@ -198,8 +198,8 @@ export function ContactSidebar({ email, name, accountId, onClose }: ContactSideb
   const domain = email.split("@")[1] ?? null;
 
   return (
-    <div className={`w-72 h-full flex flex-col border-l border-border-primary bg-bg-secondary overflow-y-auto shrink-0 ${CARD_SURFACE} cards:bg-bg-primary`}>
-      <div className="shrink-0 p-4 pb-2">
+    <div className={`w-72 h-full flex flex-col border-l border-border-primary bg-bg-secondary group/contact overflow-y-auto shrink-0 cards:border-l-0 cards:bg-transparent cards:gap-2`}>
+      <div data-testid="contact-sidebar-header" className={`shrink-0 p-4 pb-2 ${CARD_SURFACE} cards:bg-bg-primary cards:group-has-[>[data-cards-spacer]]/contact:flex-1`}>
         <div className="flex justify-end -mt-1 -mr-1 mb-1">
           <button
             onClick={onClose}

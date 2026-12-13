@@ -61,6 +61,29 @@ describe("ContactCards", () => {
     expect(setSetting).toHaveBeenCalledWith("contact_sidebar_open_card", "files");
   });
 
+  it("each section is its own card in the cards style; the open one grows", async () => {
+    setup();
+    await screen.findByText("Hello thread");
+    const threads = screen.getByTestId("contact-card-threads");
+    const files = screen.getByTestId("contact-card-files");
+    for (const el of [threads, files]) {
+      expect(el.className).toContain("cards:rounded-(--card-radius)");
+      expect(el.className).toContain("cards:bg-bg-primary");
+      expect(el.className).not.toContain("cards:overflow-hidden");
+    }
+    expect(threads.className).toContain("flex-1");
+    expect(files.className).toContain("shrink-0");
+    expect(header(/shared files/i).className).toContain("cards:border-t-0");
+  });
+
+  it("card titles stay left-aligned when they wrap onto two lines", async () => {
+    setup();
+    await screen.findByText("Hello thread");
+    const btn = header(/shared files/i);
+    expect(btn.className).toContain("text-left");
+    expect(btn.querySelector("span")!.className).toContain("text-left");
+  });
+
   it("open body is a growing, min-height, scrolling flex child", async () => {
     setup();
     const body = await screen.findByTestId("contact-card-body");
@@ -98,7 +121,11 @@ describe("ContactCards", () => {
     await screen.findByText("Hello thread");
     fireEvent.click(header(/Recent Conversations/i));
     expect(screen.queryByTestId("contact-card-body")).toBeNull();
-    expect(screen.getByTestId("contact-cards-spacer").className).toContain("flex-1");
+    const spacer = screen.getByTestId("contact-cards-spacer");
+    expect(spacer.className).toContain("flex-1");
+    // In the cards style the header card takes the spacer's room instead.
+    expect(spacer.className).toContain("cards:hidden");
+    expect(spacer.hasAttribute("data-cards-spacer")).toBe(true);
     expect(setSetting).toHaveBeenCalledWith("contact_sidebar_open_card", "none");
   });
 

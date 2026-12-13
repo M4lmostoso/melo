@@ -5,6 +5,7 @@ import { getSetting, setSetting } from "@/services/db/settings";
 import type { ContactAttachment, SameDomainContact } from "@/services/db/contacts";
 import { formatRelativeDate } from "@/utils/date";
 import { formatFileSize, getFileIcon } from "@/utils/fileTypeHelpers";
+import { CARD_SURFACE } from "@/constants/uiStyle";
 
 export type ContactCardId = "notes" | "threads" | "domain" | "files";
 type OpenCard = ContactCardId | "none";
@@ -106,10 +107,10 @@ export function ContactCards(props: ContactCardsProps) {
         type="button"
         aria-expanded={isOpen}
         onClick={() => toggle(id)}
-        className="shrink-0 flex items-center gap-1 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-text-tertiary hover:text-text-secondary border-t border-border-primary transition-colors"
+        className="shrink-0 flex items-center gap-1 px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-text-tertiary hover:text-text-secondary border-t border-border-primary cards:border-t-0 transition-colors"
       >
         {isOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-        <span>{label}</span>
+        <span className="min-w-0 text-left break-words">{label}</span>
         {count != null && count > 0 && (
           <span className="ml-auto font-normal normal-case tracking-normal">{count}</span>
         )}
@@ -141,16 +142,28 @@ export function ContactCards(props: ContactCardsProps) {
     <div data-testid="contact-card-list" className="flex-1 min-h-0 overflow-y-auto">{children}</div>
   );
 
+  // Each section is its own card in the cards UI style; in classic the wrapper
+  // only carries layout (the open section grows, the closed ones keep their size).
+  const card = (id: ContactCardId, children: React.ReactNode) => (
+    <div
+      data-testid={`contact-card-${id}`}
+      className={`flex flex-col ${effective === id ? "flex-1" : "shrink-0"} ${CARD_SURFACE} cards:bg-bg-primary`}
+    >
+      {children}
+    </div>
+  );
+
   const nothing = (
     <div className="text-xs text-text-tertiary py-2">{t("email.contactSidebar.nothingYet")}</div>
   );
 
   return (
     <>
-      {effective === "none" && <div data-testid="contact-cards-spacer" className="flex-1" />}
+      {effective === "none" && <div data-testid="contact-cards-spacer" data-cards-spacer className="flex-1 cards:hidden" />}
 
-      {showNotes && header("notes", t("email.contactSidebar.notes"))}
-      {showNotes && effective === "notes" && body(
+      {showNotes && card("notes", <>
+      {header("notes", t("email.contactSidebar.notes"))}
+      {effective === "notes" && body(
         <textarea
           value={notes}
           onChange={(e) => onNotesChange(e.target.value)}
@@ -159,7 +172,9 @@ export function ContactCards(props: ContactCardsProps) {
           className="flex-1 min-h-0 w-full text-xs bg-bg-primary border border-border-primary rounded-md px-2 py-1.5 text-text-secondary placeholder:text-text-tertiary focus:outline-none focus:ring-1 focus:ring-accent resize-none"
         />,
       )}
+      </>)}
 
+      {card("threads", <>
       {header("threads", t("email.contactSidebar.recentConversations"), threads.length)}
       {effective === "threads" && body(
         threads.length === 0 ? nothing : (
@@ -184,9 +199,11 @@ export function ContactCards(props: ContactCardsProps) {
         ),
         "threads",
       )}
+      </>)}
 
-      {showDomain && header("domain", t("email.contactSidebar.othersAt", { domain: domain! }), colleagues.length)}
-      {showDomain && effective === "domain" && body(
+      {showDomain && card("domain", <>
+      {header("domain", t("email.contactSidebar.othersAt", { domain: domain! }), colleagues.length)}
+      {effective === "domain" && body(
         <>
           <div className="relative shrink-0">
             <Search size={11} className="absolute left-2 top-1.5 text-text-tertiary" />
@@ -226,7 +243,9 @@ export function ContactCards(props: ContactCardsProps) {
         </>,
         "search",
       )}
+      </>)}
 
+      {card("files", <>
       {header("files", t("email.contactSidebar.sharedFiles"), attachments.length)}
       {effective === "files" && body(
         <>
@@ -261,6 +280,7 @@ export function ContactCards(props: ContactCardsProps) {
         </>,
         "search",
       )}
+      </>)}
     </>
   );
 }

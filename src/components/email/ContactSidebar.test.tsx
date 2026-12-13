@@ -111,6 +111,15 @@ describe("ContactSidebar", () => {
     expect(classes).not.toContain("cards:overflow-hidden");
   });
 
+  it("in the cards style the header card grows down to the cards when none is open", async () => {
+    const { container } = render(<ContactSidebar {...defaultProps} />);
+    await waitFor(() => expect(screen.getByTitle("Send email")).toBeInTheDocument());
+    expect(container.firstElementChild!.className.split(/\s+/)).toContain("group/contact");
+    expect(screen.getByTestId("contact-sidebar-header").className).toContain(
+      "cards:group-has-[>[data-cards-spacer]]/contact:flex-1",
+    );
+  });
+
   it("renders quick action buttons (compose, copy, VIP)", async () => {
     render(<ContactSidebar {...defaultProps} />);
 
