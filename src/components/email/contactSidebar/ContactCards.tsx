@@ -116,15 +116,21 @@ export function ContactCards(props: ContactCardsProps) {
     );
   };
 
-  // Plain bodies: min 11rem (~4 rows) and scroll as a whole. Bodies with a
-  // pinned search input: 11rem list + 2rem input (1rem line + 0.5rem py-1 +
-  // 0.125rem border + 0.375rem mb) = 13rem; 13.5rem leaves slack. The input
-  // does not scroll; only the list does.
-  const body = (children: React.ReactNode, withSearch = false) => (
+  // Tailwind v4 is border-box, so the body's pb-3 (0.75rem) comes out of the
+  // min-height. Rows (px-2 py-1.5, text-xs unitless line-height, 0.625rem
+  // sub-line ~0.833rem): colleague/file row ~2.583rem, conversation row
+  // ~2.71rem, gap 0.25rem.
+  //  - threads: 4 x 2.71 + 3 x 0.25 = 11.58 + pb 0.75 = 12.33 -> 12.5rem
+  //  - search cards: 4 x 2.583 + 3 x 0.25 = 11.08 + input 2rem (1rem line +
+  //    0.5 py-1 + 0.125 border + 0.375 mb) + pb 0.75 = 13.83 -> 14rem
+  //  - notes: free text, 11rem
+  // Search-card bodies pin the input and only scroll the list.
+  const MIN_H = { notes: "min-h-[11rem]", threads: "min-h-[12.5rem]", search: "min-h-[14rem]" } as const;
+  const body = (children: React.ReactNode, kind: keyof typeof MIN_H = "notes") => (
     <div
       data-testid="contact-card-body"
-      className={`flex-1 px-4 pb-3 flex flex-col ${
-        withSearch ? "min-h-[13.5rem] overflow-hidden" : "min-h-[11rem] overflow-y-auto"
+      className={`flex-1 px-4 pb-3 flex flex-col ${MIN_H[kind]} ${
+        kind === "search" ? "overflow-hidden" : "overflow-y-auto"
       }`}
     >
       {children}
@@ -175,6 +181,7 @@ export function ContactCards(props: ContactCardsProps) {
             ))}
           </div>
         ),
+        "threads",
       )}
 
       {showDomain && header("domain", t("email.contactSidebar.othersAt", { domain: domain! }), colleagues.length)}
@@ -216,7 +223,7 @@ export function ContactCards(props: ContactCardsProps) {
           </div>
           )}
         </>,
-        true,
+        "search",
       )}
 
       {header("files", t("email.contactSidebar.sharedFiles"), attachments.length)}
@@ -251,7 +258,7 @@ export function ContactCards(props: ContactCardsProps) {
             </div>
           ))}
         </>,
-        true,
+        "search",
       )}
     </>
   );

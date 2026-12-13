@@ -65,7 +65,7 @@ describe("ContactCards", () => {
     setup();
     const body = await screen.findByTestId("contact-card-body");
     expect(body.className).toContain("flex-1");
-    expect(body.className).toContain("min-h-[11rem]");
+    expect(body.className).toContain("min-h-[12.5rem]");
     expect(body.className).toContain("overflow-y-auto");
     expect(screen.queryByTestId("contact-cards-spacer")).toBeNull();
   });
@@ -75,7 +75,7 @@ describe("ContactCards", () => {
     fireEvent.click(header(/Shared Files/i));
     const input = await screen.findByPlaceholderText("Search files...");
     const body = screen.getByTestId("contact-card-body");
-    expect(body.className).toContain("min-h-[13.5rem]");
+    expect(body.className).toContain("min-h-[14rem]");
     expect(body.className).toContain("flex-1");
     expect(input.className).toContain("shrink-0");
     const list = screen.getByTestId("contact-card-list");
