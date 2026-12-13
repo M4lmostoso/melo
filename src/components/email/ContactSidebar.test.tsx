@@ -23,8 +23,33 @@ vi.mock("@/services/db/contacts", () => ({
   updateContact: vi.fn(() => Promise.resolve()),
   updateContactNotes: vi.fn(() => Promise.resolve()),
   getAttachmentsFromContact: vi.fn(() => Promise.resolve([])),
-  getContactsFromSameDomain: vi.fn(() => Promise.resolve([])),
+  getAllContactsFromSameDomain: vi.fn(() => Promise.resolve([])),
+  searchContactAttachments: vi.fn(() => Promise.resolve([])),
+  toContactProfile: vi.fn((c: DbContact) => ({
+    displayName: c.display_name ?? null, company: null, jobTitle: null, phones: [], manualFields: [],
+  })),
   getLatestAuthResult: vi.fn(() => Promise.resolve(null)),
+}));
+
+vi.mock("@/services/contacts/contactProfile", () => ({
+  refreshContactProfile: vi.fn(() => new Promise(() => {})),
+}));
+
+vi.mock("@/services/db/settings", () => ({
+  getSetting: vi.fn(() => Promise.resolve(null)),
+  setSetting: vi.fn(() => Promise.resolve()),
+}));
+
+vi.mock("@/services/attachments/previewWindow", () => ({
+  openAttachmentPreviewWindow: vi.fn(() => true),
+}));
+
+vi.mock("@/services/db/attachments", () => ({
+  getAttachmentById: vi.fn(() => Promise.resolve({ id: "att-1", filename: "report.pdf", mime_type: "application/pdf" })),
+}));
+
+vi.mock("@/components/email/AttachmentList", () => ({
+  AttachmentPreview: () => <div>in-page-preview</div>,
 }));
 
 vi.mock("@/services/db/notificationVips", () => ({
@@ -55,9 +80,13 @@ vi.mock("@/utils/fileTypeHelpers", () => ({
 import {
   getContactByEmail,
   getAttachmentsFromContact,
-  getContactsFromSameDomain,
+  getAllContactsFromSameDomain,
   getLatestAuthResult,
 } from "@/services/db/contacts";
+import { refreshContactProfile } from "@/services/contacts/contactProfile";
+import { getSetting } from "@/services/db/settings";
+import { openAttachmentPreviewWindow } from "@/services/attachments/previewWindow";
+import { useUIStore } from "@/stores/uiStore";
 import { isVipSender } from "@/services/db/notificationVips";
 
 const defaultProps = {
@@ -70,6 +99,7 @@ const defaultProps = {
 describe("ContactSidebar", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getSetting).mockResolvedValue(null);
   });
 
   it("stays scrollable in the cards style (card overflow-hidden must not win)", async () => {
@@ -100,13 +130,13 @@ describe("ContactSidebar", () => {
     });
   });
 
-  it("shows 'Edit name' when contact exists", async () => {
+  it("shows 'Edit profile' when contact exists", async () => {
     vi.mocked(getContactByEmail).mockResolvedValueOnce(mockContact);
 
     render(<ContactSidebar {...defaultProps} />);
 
     await waitFor(() => {
-      expect(screen.getByText("Edit name")).toBeInTheDocument();
+      expect(screen.getByTitle("Edit profile")).toBeInTheDocument();
     });
   });
 
@@ -130,9 +160,10 @@ describe("ContactSidebar", () => {
 
   it("renders attachments section when data present", async () => {
     const mockAttachments: ContactAttachment[] = [
-      { filename: "report.pdf", mime_type: "application/pdf", size: 1024, date: 1700000000000 },
+      { id: "att-1", message_id: "m1", account_id: "acc-1", filename: "report.pdf", mime_type: "application/pdf", size: 1024, date: 1700000000000 },
     ];
     vi.mocked(getAttachmentsFromContact).mockResolvedValueOnce(mockAttachments);
+    vi.mocked(getSetting).mockResolvedValue("files");
 
     render(<ContactSidebar {...defaultProps} />);
 
@@ -146,7 +177,8 @@ describe("ContactSidebar", () => {
     const mockDomainContacts: SameDomainContact[] = [
       { email: "bob@company.com", display_name: "Bob Jones", avatar_url: null },
     ];
-    vi.mocked(getContactsFromSameDomain).mockResolvedValueOnce(mockDomainContacts);
+    vi.mocked(getAllContactsFromSameDomain).mockResolvedValueOnce(mockDomainContacts);
+    vi.mocked(getSetting).mockResolvedValue("domain");
 
     render(<ContactSidebar {...defaultProps} />);
 
@@ -193,5 +225,55 @@ describe("ContactSidebar", () => {
     });
 
     expect(screen.queryByText("Notes")).not.toBeInTheDocument();
+  });
+
+  it("clicking a colleague switches the sidebar to that contact", async () => {
+    vi.mocked(getAllContactsFromSameDomain).mockResolvedValueOnce([
+      { email: "bob@company.com", display_name: "Bob Jones", avatar_url: null },
+    ]);
+    vi.mocked(getSetting).mockResolvedValue("domain");
+    const open = vi.spyOn(useUIStore.getState(), "openContactSidebar").mockImplementation(() => {});
+    useUIStore.setState({ openContactSidebar: open });
+
+    render(<ContactSidebar {...defaultProps} />);
+    fireEvent.click(await screen.findByText("Bob Jones"));
+
+    expect(open).toHaveBeenCalledWith("bob@company.com", "Bob Jones");
+  });
+
+  it("shows the refreshed role and company in the header", async () => {
+    vi.mocked(refreshContactProfile).mockResolvedValueOnce({
+      displayName: "Alice Smith", company: "Acme", jobTitle: "CTO", phones: [], manualFields: [],
+    });
+
+    render(<ContactSidebar {...defaultProps} />);
+
+    expect(await screen.findByText("CTO · Acme")).toBeInTheDocument();
+  });
+
+  it("opens the preview window for a file, no modal when it succeeds", async () => {
+    vi.mocked(getAttachmentsFromContact).mockResolvedValueOnce([
+      { id: "att-1", message_id: "m1", account_id: "acc-1", filename: "report.pdf", mime_type: "application/pdf", size: 1, date: 1700000000000 },
+    ]);
+    vi.mocked(getSetting).mockResolvedValue("files");
+
+    render(<ContactSidebar {...defaultProps} />);
+    fireEvent.click(await screen.findByText("report.pdf"));
+
+    await waitFor(() => expect(openAttachmentPreviewWindow).toHaveBeenCalled());
+    expect(screen.queryByText("in-page-preview")).not.toBeInTheDocument();
+  });
+
+  it("falls back to the in-page preview when no window can open", async () => {
+    vi.mocked(openAttachmentPreviewWindow).mockReturnValueOnce(false);
+    vi.mocked(getAttachmentsFromContact).mockResolvedValueOnce([
+      { id: "att-1", message_id: "m1", account_id: "acc-1", filename: "report.pdf", mime_type: "application/pdf", size: 1, date: 1700000000000 },
+    ]);
+    vi.mocked(getSetting).mockResolvedValue("files");
+
+    render(<ContactSidebar {...defaultProps} />);
+    fireEvent.click(await screen.findByText("report.pdf"));
+
+    expect(await screen.findByText("in-page-preview")).toBeInTheDocument();
   });
 });
