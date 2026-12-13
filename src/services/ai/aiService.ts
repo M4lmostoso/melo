@@ -23,6 +23,7 @@ import {
   URGENCY_SCORE_PROMPT,
   UNIFIED_URGENCY_AUTOLABEL_PROMPT_TEMPLATE,
   SIGNATURE_APPENDED_RULE,
+  CONTACT_PROFILE_PROMPT,
 } from "./prompts";
 import { getSoul } from "./soulService";
 
@@ -603,4 +604,30 @@ export async function scoreUrgencyWithAi(
   } catch {
     return null;
   }
+}
+
+/**
+ * Company and role from an email signature block. Background call (`auto`
+ * lane): throws on a refused/failed call or an unparseable answer so the
+ * caller can retry later.
+ */
+export async function extractCompanyAndRole(
+  signatureBlock: string,
+): Promise<{ company: string | null; jobTitle: string | null }> {
+  const raw = await callAi(CONTACT_PROFILE_PROMPT, `<signature>\n${signatureBlock}\n</signature>`, {
+    priority: "auto",
+    skipSoul: true,
+    skipLanguage: true,
+  });
+  const match = raw.match(/\{[\s\S]*?\}/);
+  if (!match) throw new Error("Unparseable contact profile answer");
+  let parsed: { company?: unknown; job_title?: unknown };
+  try {
+    parsed = JSON.parse(match[0]);
+  } catch {
+    throw new Error("Unparseable contact profile answer");
+  }
+  const clean = (v: unknown): string | null =>
+    typeof v === "string" && v.trim() ? v.trim() : null;
+  return { company: clean(parsed.company), jobTitle: clean(parsed.job_title) };
 }
