@@ -70,6 +70,29 @@ describe("ContactCards", () => {
     expect(screen.queryByTestId("contact-cards-spacer")).toBeNull();
   });
 
+  it("search cards pin the input and keep 4 list rows", async () => {
+    setup();
+    fireEvent.click(header(/Shared Files/i));
+    const input = await screen.findByPlaceholderText("Search files...");
+    const body = screen.getByTestId("contact-card-body");
+    expect(body.className).toContain("min-h-[13.5rem]");
+    expect(body.className).toContain("flex-1");
+    expect(input.className).toContain("shrink-0");
+    const list = screen.getByTestId("contact-card-list");
+    expect(list.className).toContain("overflow-y-auto");
+    expect(list.className).toContain("min-h-0");
+    expect(list.contains(input)).toBe(false);
+  });
+
+  it("stored hidden card falls back to threads", async () => {
+    vi.mocked(getSetting).mockResolvedValue("domain");
+    setup({ colleagues: [] });
+    expect(await screen.findByText("Hello thread")).toBeTruthy();
+    await waitFor(() => expect(getSetting).toHaveBeenCalled());
+    expect(screen.queryByTestId("contact-cards-spacer")).toBeNull();
+    expect(setSetting).not.toHaveBeenCalled();
+  });
+
   it("clicking the open header closes it and shows the spacer", async () => {
     setup();
     await screen.findByText("Hello thread");

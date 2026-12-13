@@ -56,12 +56,18 @@ export function ContactCards(props: ContactCardsProps) {
     return () => { cancelled = true; };
   }, []);
 
+  const showNotes = hasContactRow;
+  const showDomain = !!domain && colleagues.length > 0;
+  // A stored card that is not visible behaves as "threads" (stored value untouched).
+  const effective: OpenCard =
+    (open === "notes" && !showNotes) || (open === "domain" && !showDomain) ? "threads" : open;
+
   const toggle = useCallback((id: ContactCardId) => {
     userChoseRef.current = true;
-    const next: OpenCard = open === id ? "none" : id;
+    const next: OpenCard = effective === id ? "none" : id;
     setOpen(next);
     void setSetting(SETTING_KEY, next);
-  }, [open]);
+  }, [effective]);
 
   // Colleagues search (client-side)
   const [colleagueQuery, setColleagueQuery] = useState("");
@@ -91,11 +97,9 @@ export function ContactCards(props: ContactCardsProps) {
   }, [fileQuery, onSearchAttachments]);
   const shownFiles = fileQuery.trim() ? (fileResults ?? []) : attachments;
 
-  const showNotes = hasContactRow;
-  const showDomain = !!domain && colleagues.length > 0;
 
   const header = (id: ContactCardId, label: string, count?: number) => {
-    const isOpen = open === id;
+    const isOpen = effective === id;
     return (
       <button
         type="button"
@@ -112,10 +116,22 @@ export function ContactCards(props: ContactCardsProps) {
     );
   };
 
-  const body = (children: React.ReactNode) => (
-    <div data-testid="contact-card-body" className="flex-1 min-h-[11rem] overflow-y-auto px-4 pb-3 flex flex-col">
+  // Plain bodies: min 11rem (~4 rows) and scroll as a whole. Bodies with a
+  // pinned search input: 11rem list + 2rem input (1rem line + 0.5rem py-1 +
+  // 0.125rem border + 0.375rem mb) = 13rem; 13.5rem leaves slack. The input
+  // does not scroll; only the list does.
+  const body = (children: React.ReactNode, withSearch = false) => (
+    <div
+      data-testid="contact-card-body"
+      className={`flex-1 px-4 pb-3 flex flex-col ${
+        withSearch ? "min-h-[13.5rem] overflow-hidden" : "min-h-[11rem] overflow-y-auto"
+      }`}
+    >
       {children}
     </div>
+  );
+  const list = (children: React.ReactNode) => (
+    <div data-testid="contact-card-list" className="flex-1 min-h-0 overflow-y-auto">{children}</div>
   );
 
   const nothing = (
@@ -124,10 +140,10 @@ export function ContactCards(props: ContactCardsProps) {
 
   return (
     <>
-      {open === "none" && <div data-testid="contact-cards-spacer" className="flex-1" />}
+      {effective === "none" && <div data-testid="contact-cards-spacer" className="flex-1" />}
 
       {showNotes && header("notes", t("email.contactSidebar.notes"))}
-      {showNotes && open === "notes" && body(
+      {showNotes && effective === "notes" && body(
         <textarea
           value={notes}
           onChange={(e) => onNotesChange(e.target.value)}
@@ -138,7 +154,7 @@ export function ContactCards(props: ContactCardsProps) {
       )}
 
       {header("threads", t("email.contactSidebar.recentConversations"), threads.length)}
-      {open === "threads" && body(
+      {effective === "threads" && body(
         threads.length === 0 ? nothing : (
           <div className="space-y-1">
             {threads.map((thread) => (
@@ -148,7 +164,7 @@ export function ContactCards(props: ContactCardsProps) {
                 className="w-full text-left px-2 py-1.5 text-xs rounded hover:bg-bg-hover transition-colors group"
               >
                 <div className="text-text-secondary group-hover:text-text-primary truncate">
-                  {thread.subject ?? "(No subject)"}
+                  {thread.subject ?? t("common.noSubject")}
                 </div>
                 {thread.last_message_at && (
                   <div className="text-text-tertiary text-[0.625rem] mt-0.5">
@@ -162,7 +178,7 @@ export function ContactCards(props: ContactCardsProps) {
       )}
 
       {showDomain && header("domain", t("email.contactSidebar.othersAt", { domain: domain! }), colleagues.length)}
-      {showDomain && open === "domain" && body(
+      {showDomain && effective === "domain" && body(
         <>
           <div className="relative shrink-0">
             <Search size={11} className="absolute left-2 top-1.5 text-text-tertiary" />
@@ -174,6 +190,7 @@ export function ContactCards(props: ContactCardsProps) {
               className={`${SEARCH_INPUT} pl-6`}
             />
           </div>
+          {list(
           <div className="space-y-1">
             {filteredColleagues.map((c) => (
               <button
@@ -197,11 +214,13 @@ export function ContactCards(props: ContactCardsProps) {
               </button>
             ))}
           </div>
+          )}
         </>,
+        true,
       )}
 
       {header("files", t("email.contactSidebar.sharedFiles"), attachments.length)}
-      {open === "files" && body(
+      {effective === "files" && body(
         <>
           <input
             type="text"
@@ -210,7 +229,7 @@ export function ContactCards(props: ContactCardsProps) {
             placeholder={t("email.contactSidebar.searchFiles")}
             className={`${SEARCH_INPUT} shrink-0`}
           />
-          {shownFiles.length === 0 ? nothing : (
+          {list(shownFiles.length === 0 ? nothing : (
             <div className="space-y-1">
               {shownFiles.map((att) => (
                 <button
@@ -230,8 +249,9 @@ export function ContactCards(props: ContactCardsProps) {
                 </button>
               ))}
             </div>
-          )}
+          ))}
         </>,
+        true,
       )}
     </>
   );
