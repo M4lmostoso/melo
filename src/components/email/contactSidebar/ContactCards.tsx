@@ -1,0 +1,238 @@
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { ChevronDown, ChevronRight, Search } from "lucide-react";
+import { t } from "@/i18n";
+import { getSetting, setSetting } from "@/services/db/settings";
+import type { ContactAttachment, SameDomainContact } from "@/services/db/contacts";
+import { formatRelativeDate } from "@/utils/date";
+import { formatFileSize, getFileIcon } from "@/utils/fileTypeHelpers";
+
+export type ContactCardId = "notes" | "threads" | "domain" | "files";
+type OpenCard = ContactCardId | "none";
+
+const SETTING_KEY = "contact_sidebar_open_card";
+const VALID: readonly string[] = ["notes", "threads", "domain", "files", "none"];
+
+export interface ContactCardsProps {
+  email: string;
+  domain: string | null;
+  hasContactRow: boolean;
+  notes: string;
+  onNotesChange(v: string): void;
+  onNotesBlur(): void;
+  threads: { thread_id: string; subject: string | null; last_message_at: number | null }[];
+  onThreadClick(id: string): void;
+  colleagues: SameDomainContact[];
+  onSelectColleague(c: SameDomainContact): void;
+  attachments: ContactAttachment[];
+  onSearchAttachments(q: string): Promise<ContactAttachment[]>;
+  onPreviewAttachment(a: ContactAttachment): void;
+}
+
+const SEARCH_INPUT =
+  "w-full text-xs bg-bg-primary border border-border-primary rounded-md px-2 py-1 mb-1.5 text-text-secondary placeholder:text-text-tertiary focus:outline-none focus:ring-1 focus:ring-accent";
+
+/**
+ * Layout: rendered as a fragment so every piece is a direct flex child of the
+ * sidebar root (`h-full flex flex-col overflow-y-auto`). Nothing here clips:
+ * the open body is `flex-1 min-h-[11rem] overflow-y-auto` — it grows into the
+ * leftover height, and when the content above is tall its min-height keeps it
+ * at ~4 rows so the root (not the body) scrolls.
+ */
+export function ContactCards(props: ContactCardsProps) {
+  const {
+    domain, hasContactRow, notes, onNotesChange, onNotesBlur, threads, onThreadClick,
+    colleagues, onSelectColleague, attachments, onSearchAttachments, onPreviewAttachment,
+  } = props;
+
+  const [open, setOpen] = useState<OpenCard>("threads");
+  const userChoseRef = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getSetting(SETTING_KEY).then((v) => {
+      if (cancelled || userChoseRef.current) return;
+      if (v && VALID.includes(v)) setOpen(v as OpenCard);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  const toggle = useCallback((id: ContactCardId) => {
+    userChoseRef.current = true;
+    const next: OpenCard = open === id ? "none" : id;
+    setOpen(next);
+    void setSetting(SETTING_KEY, next);
+  }, [open]);
+
+  // Colleagues search (client-side)
+  const [colleagueQuery, setColleagueQuery] = useState("");
+  const filteredColleagues = useMemo(() => {
+    const q = colleagueQuery.trim().toLowerCase();
+    if (!q) return colleagues;
+    return colleagues.filter((c) =>
+      (c.display_name ?? "").toLowerCase().includes(q) || c.email.toLowerCase().includes(q));
+  }, [colleagues, colleagueQuery]);
+
+  // Files search (debounced, latest wins)
+  const [fileQuery, setFileQuery] = useState("");
+  const [fileResults, setFileResults] = useState<ContactAttachment[] | null>(null);
+  const searchSeq = useRef(0);
+  useEffect(() => {
+    const q = fileQuery.trim();
+    const seq = ++searchSeq.current;
+    if (!q) { setFileResults(null); return; }
+    const timer = setTimeout(() => {
+      onSearchAttachments(q).then((res) => {
+        if (seq === searchSeq.current) setFileResults(res);
+      }).catch(() => {
+        if (seq === searchSeq.current) setFileResults([]);
+      });
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [fileQuery, onSearchAttachments]);
+  const shownFiles = fileQuery.trim() ? (fileResults ?? []) : attachments;
+
+  const showNotes = hasContactRow;
+  const showDomain = !!domain && colleagues.length > 0;
+
+  const header = (id: ContactCardId, label: string, count?: number) => {
+    const isOpen = open === id;
+    return (
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        onClick={() => toggle(id)}
+        className="shrink-0 flex items-center gap-1 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-text-tertiary hover:text-text-secondary border-t border-border-primary transition-colors"
+      >
+        {isOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+        <span>{label}</span>
+        {count != null && count > 0 && (
+          <span className="ml-auto font-normal normal-case tracking-normal">{count}</span>
+        )}
+      </button>
+    );
+  };
+
+  const body = (children: React.ReactNode) => (
+    <div data-testid="contact-card-body" className="flex-1 min-h-[11rem] overflow-y-auto px-4 pb-3 flex flex-col">
+      {children}
+    </div>
+  );
+
+  const nothing = (
+    <div className="text-xs text-text-tertiary py-2">{t("email.contactSidebar.nothingYet")}</div>
+  );
+
+  return (
+    <>
+      {open === "none" && <div data-testid="contact-cards-spacer" className="flex-1" />}
+
+      {showNotes && header("notes", t("email.contactSidebar.notes"))}
+      {showNotes && open === "notes" && body(
+        <textarea
+          value={notes}
+          onChange={(e) => onNotesChange(e.target.value)}
+          onBlur={onNotesBlur}
+          placeholder={t("email.contactSidebar.addNote")}
+          className="flex-1 min-h-0 w-full text-xs bg-bg-primary border border-border-primary rounded-md px-2 py-1.5 text-text-secondary placeholder:text-text-tertiary focus:outline-none focus:ring-1 focus:ring-accent resize-none"
+        />,
+      )}
+
+      {header("threads", t("email.contactSidebar.recentConversations"), threads.length)}
+      {open === "threads" && body(
+        threads.length === 0 ? nothing : (
+          <div className="space-y-1">
+            {threads.map((thread) => (
+              <button
+                key={thread.thread_id}
+                onClick={() => onThreadClick(thread.thread_id)}
+                className="w-full text-left px-2 py-1.5 text-xs rounded hover:bg-bg-hover transition-colors group"
+              >
+                <div className="text-text-secondary group-hover:text-text-primary truncate">
+                  {thread.subject ?? "(No subject)"}
+                </div>
+                {thread.last_message_at && (
+                  <div className="text-text-tertiary text-[0.625rem] mt-0.5">
+                    {formatRelativeDate(thread.last_message_at)}
+                  </div>
+                )}
+              </button>
+            ))}
+          </div>
+        ),
+      )}
+
+      {showDomain && header("domain", t("email.contactSidebar.othersAt", { domain: domain! }), colleagues.length)}
+      {showDomain && open === "domain" && body(
+        <>
+          <div className="relative shrink-0">
+            <Search size={11} className="absolute left-2 top-1.5 text-text-tertiary" />
+            <input
+              type="text"
+              value={colleagueQuery}
+              onChange={(e) => setColleagueQuery(e.target.value)}
+              placeholder={t("email.contactSidebar.searchColleagues")}
+              className={`${SEARCH_INPUT} pl-6`}
+            />
+          </div>
+          <div className="space-y-1">
+            {filteredColleagues.map((c) => (
+              <button
+                key={c.email}
+                onClick={() => onSelectColleague(c)}
+                className="w-full text-left flex items-center gap-2 px-2 py-1.5 text-xs rounded hover:bg-bg-hover transition-colors"
+              >
+                {c.avatar_url ? (
+                  <img src={c.avatar_url} alt="" className="w-5 h-5 rounded-full shrink-0" />
+                ) : (
+                  <div className="w-5 h-5 rounded-full bg-accent/20 text-accent flex items-center justify-center text-[0.5rem] font-semibold shrink-0">
+                    {(c.display_name?.[0] ?? c.email[0] ?? "?").toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <div className="text-text-secondary truncate">
+                    {c.display_name ?? c.email.split("@")[0]}
+                  </div>
+                  <div className="text-text-tertiary text-[0.625rem] truncate">{c.email}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </>,
+      )}
+
+      {header("files", t("email.contactSidebar.sharedFiles"), attachments.length)}
+      {open === "files" && body(
+        <>
+          <input
+            type="text"
+            value={fileQuery}
+            onChange={(e) => setFileQuery(e.target.value)}
+            placeholder={t("email.contactSidebar.searchFiles")}
+            className={`${SEARCH_INPUT} shrink-0`}
+          />
+          {shownFiles.length === 0 ? nothing : (
+            <div className="space-y-1">
+              {shownFiles.map((att) => (
+                <button
+                  key={att.id}
+                  onClick={() => onPreviewAttachment(att)}
+                  className="w-full text-left flex items-center gap-2 px-2 py-1.5 text-xs rounded hover:bg-bg-hover transition-colors"
+                >
+                  <span className="shrink-0">{getFileIcon(att.mime_type, att.filename)}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-text-secondary truncate">{att.filename}</div>
+                    <div className="text-text-tertiary text-[0.625rem]">
+                      {att.size != null && formatFileSize(att.size)}
+                      {att.size != null && " · "}
+                      {formatRelativeDate(att.date)}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </>,
+      )}
+    </>
+  );
+}
