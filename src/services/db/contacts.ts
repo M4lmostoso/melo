@@ -5,6 +5,7 @@ import {
   parseAddressList,
   type ParsedAddress,
 } from "@/utils/emailUtils";
+import { isParticipantsIndexReady } from "@/services/contacts/participantsIndex";
 import type { ContactPhone } from "@/services/contacts/signatureParse";
 
 export interface DbContact {
@@ -311,9 +312,20 @@ export async function getContactStats(
 
 export async function getRecentThreadsWithContact(
   email: string,
-  limit = 5,
+  limit = 20,
 ): Promise<{ thread_id: string; subject: string | null; last_message_at: number | null }[]> {
   const db = await getDb();
+  if (await isParticipantsIndexReady()) {
+    return db.select(
+      `SELECT DISTINCT t.id as thread_id, t.subject, t.last_message_at
+       FROM message_participants p
+       JOIN threads t ON t.account_id = p.account_id AND t.id = p.thread_id
+       WHERE p.email = $1
+       ORDER BY t.last_message_at DESC
+       LIMIT $2`,
+      [normalizeEmail(email), limit],
+    );
+  }
   return db.select(
     `SELECT DISTINCT t.id as thread_id, t.subject, t.last_message_at
      FROM threads t
@@ -321,7 +333,7 @@ export async function getRecentThreadsWithContact(
      WHERE m.from_address = $1
      ORDER BY t.last_message_at DESC
      LIMIT $2`,
-    [normalizeEmail(email), limit],
+    [normalizeEmail(email), 20],
   );
 }
 

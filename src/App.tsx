@@ -160,6 +160,7 @@ function useRouterSyncBridge() {
 }
 
 import { useThreadStore } from "./stores/threadStore";
+import { runParticipantsIndexer } from "./services/contacts/participantsIndex";
 import { playSound } from "./services/soundService";
 
 /**
@@ -391,6 +392,13 @@ export default function App() {
       });
     });
     return () => { unlisten?.(); };
+  }, []);
+
+  // Keep the contact participants index current after every sync (single-flight in the module).
+  useEffect(() => {
+    const onSyncDone = () => { runParticipantsIndexer().catch(console.warn); };
+    window.addEventListener("melo-sync-done", onSyncDone);
+    return () => window.removeEventListener("melo-sync-done", onSyncDone);
   }, []);
 
   // Composer window hands off the server-side draft delete (IMAP EXPUNGE / Gmail draft
@@ -1134,6 +1142,8 @@ export default function App() {
         mark("sync-start");
         if (activeIds.length > 0) {
           startBackgroundSync(activeIds);
+          // Contact participants index (main window only; single-flight + claim row)
+          runParticipantsIndexer().catch(console.warn);
           // Push-mode IDLE for IMAP accounts (no-op for Gmail-API accounts)
           startIdleForAccounts(activeIds).catch((e) =>
             console.warn("[imapIdle] startup failed:", e),
