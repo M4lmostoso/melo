@@ -265,6 +265,7 @@ export async function upsertContact(
 export async function importContact(
   email: string,
   displayName: string | null,
+  extras?: { phones?: ContactPhone[]; company?: string | null; jobTitle?: string | null },
 ): Promise<void> {
   const db = await getDb();
   const id = crypto.randomUUID();
@@ -276,6 +277,16 @@ export async function importContact(
        updated_at = unixepoch()`,
     [id, normalizeEmail(email), displayName],
   );
+  if (extras && (extras.phones?.length || extras.company || extras.jobTitle)) {
+    const row = await ensureContactRow(email, displayName);
+    const patch: { company?: string | null; jobTitle?: string | null; phones?: ContactPhone[] } = {};
+    if (extras.company) patch.company = extras.company;
+    if (extras.jobTitle) patch.jobTitle = extras.jobTitle;
+    if (extras.phones?.length) {
+      patch.phones = mergePhones(toContactProfile(row).phones, extras.phones, "google");
+    }
+    await saveExtractedProfile(email, patch, null);
+  }
 }
 
 export async function getContactByEmail(

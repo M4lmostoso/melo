@@ -3,10 +3,37 @@ import { getDb, selectFirstBy } from "../db/connection";
 import { getSetting, getSecureSetting } from "../db/settings";
 import { encryptValue, decryptValue } from "@/utils/crypto";
 import { getCurrentUnixTimestamp } from "@/utils/timestamp";
+import type { ContactPhone } from "./signatureParse";
 
 const PEOPLE_API_BASE = "https://people.googleapis.com/v1";
 const MAX_RETRY_ATTEMPTS = 3;
 const INITIAL_BACKOFF_MS = 1000;
+
+export function mapGooglePhoneType(type: string | undefined): ContactPhone["type"] {
+  const t = (type ?? "").toLowerCase();
+  if (t === "mobile") return "mobile";
+  if (t === "work" || t === "main") return "work";
+  return "other";
+}
+
+interface ContactExtras {
+  phones?: ContactPhone[];
+  company?: string | null;
+  jobTitle?: string | null;
+}
+
+/** Phones/organisation of a Google person; undefined when Google has none (leave existing data untouched). */
+function extrasOf(person: GoogleContact): ContactExtras | undefined {
+  const phones: ContactPhone[] = (person.phoneNumbers ?? [])
+    .filter((p) => p.value?.trim())
+    .map((p) => ({ value: p.value.trim(), type: mapGooglePhoneType(p.type), source: "google" as const }));
+  const org = (person.organizations ?? []).find((o) => o.name?.trim() || o.title?.trim());
+  const extras: ContactExtras = {};
+  if (phones.length > 0) extras.phones = phones;
+  if (org?.name?.trim()) extras.company = org.name.trim();
+  if (org?.title?.trim()) extras.jobTitle = org.title.trim();
+  return Object.keys(extras).length > 0 ? extras : undefined;
+}
 
 interface TokenInfo {
   accessToken: string;
@@ -20,6 +47,7 @@ interface GoogleContact {
   names?: { displayName?: string; givenName?: string }[];
   emailAddresses?: { value: string; type?: string }[];
   phoneNumbers?: { value: string; type?: string }[];
+  organizations?: { name?: string; title?: string }[];
   photo?: { url: string };
 }
 
@@ -162,7 +190,7 @@ export class GoogleContactsClient {
   }> {
     const params = new URLSearchParams({
       pageSize: String(pageSize),
-      personFields: "names,emailAddresses,phoneNumbers,photos",
+      personFields: "names,emailAddresses,phoneNumbers,photos,organizations",
       sources: "READ_SOURCE_TYPE_CONTACT",
     });
 
@@ -187,7 +215,7 @@ export class GoogleContactsClient {
     resourceName: string,
   ): Promise<GoogleContact> {
     const encoded = encodeURIComponent(resourceName);
-    const path = `/people/${encoded}?personFields=names,emailAddresses,phoneNumbers,photos`;
+    const path = `/people/${encoded}?personFields=names,emailAddresses,phoneNumbers,photos,organizations`;
     return this.request(path);
   }
 }
@@ -247,7 +275,12 @@ export async function syncGoogleContacts(
 
   // Get previous sync token from settings (convert null to undefined)
   const storedSyncToken = await getSetting(`contacts_sync_token_${accountId}`);
-  const previousSyncToken: string | undefined = storedSyncToken ?? undefined;
+  // Phones/organisations were not requested before: until one full sync has
+  // carried them, a delta sync would never revisit existing contacts.
+  const backfillFlag = `google_contacts_extras_backfill_done_${accountId}`;
+  const backfillDone = !!(await getSetting(backfillFlag));
+  const previousSyncToken: string | undefined =
+    backfillDone && storedSyncToken ? storedSyncToken : undefined;
 
   let pageToken: string | undefined;
   let nextSyncToken: string | undefined;
@@ -289,7 +322,7 @@ export async function syncGoogleContacts(
           const email = emailEntry.value;
           if (!email) continue;
 
-          await importContact(email, displayName);
+          await importContact(email, displayName, extrasOf(person));
           syncedCount++;
           onProgress?.(syncedCount, totalPeople);
         }
@@ -322,6 +355,10 @@ export async function syncGoogleContacts(
   if (nextSyncToken) {
     const { setSetting } = await import("../db/settings");
     await setSetting(`contacts_sync_token_${accountId}`, nextSyncToken);
+  }
+  if (!backfillDone) {
+    const { setSetting } = await import("../db/settings");
+    await setSetting(backfillFlag, "1");
   }
 
   return syncedCount;
