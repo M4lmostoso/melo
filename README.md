@@ -14,9 +14,15 @@
   <a href="CLA.md"><img src="https://img.shields.io/badge/PRs-CLA%20required-orange.svg" alt="CLA required" /></a>
 </p>
 
+<p align="center">
+  <img src="assets/screenshot.jpg" alt="Melo: mail with an AI thread summary, calendar, and tasks" width="100%" />
+</p>
+
+<p align="center"><sub>Mail, calendar, tasks. Three windows, one app, zero inbox (not included).</sub></p>
+
 ---
 
-Melo is a **desktop email client** built with Tauri v2, React 19, and Rust — because apparently SQLite, a Rust binary, five AI providers, a task manager, a calendar, semantic search, phishing detection, RFC 8058 one-click unsubscribe, and an urgency scoring engine with temporal decay weren't enough reasons to just use Thunderbird.
+Melo is a **desktop email client** built with Tauri v2, React 19, and Rust. Apparently SQLite, a Rust binary, **nine** AI providers, a task manager, a calendar, semantic search, phishing detection, RFC 8058 one-click unsubscribe, Italian certified mail support and an urgency engine with temporal decay still weren't enough reasons to just use Thunderbird.
 
 It is **offline-first**, **privacy-first**, and, if we're being honest, **feature-count-first**.
 
@@ -26,9 +32,15 @@ It is **offline-first**, **privacy-first**, and, if we're being honest, **featur
 
 ### 📬 Email (you know, the thing)
 
-Multi-account support because you definitely need your work Gmail, your personal Gmail, your iCloud alias, your Outlook from 2009, and your Fastmail that you set up to feel sophisticated. All with OAuth PKCE, IMAP auto-discovery, custom colors, and drag-drop reordering — because the order of your accounts in a sidebar is a deeply personal matter.
+Multi-account, because you definitely need your work Gmail, your personal Gmail, your iCloud alias, your Outlook from 2009, and the Fastmail you set up to feel sophisticated. Gmail via OAuth PKCE, everything else via IMAP/SMTP with auto-discovery, plus a step-by-step guide for Outlook, which needs one. Custom colors, drag-drop reordering, `Cmd/Ctrl+1…9` to jump between accounts and `Cmd/Ctrl+0` for the unified view where all your problems live together in harmony.
 
-**Sync strategy**: Gmail History API, IMAP UID tracking, IMAP IDLE push, UIDVALIDITY monitoring, exponential retry queues (60s → 300s → 900s → 3600s), and tombstone tables to prevent re-importing messages you definitely meant to delete. We have thought about this more than you have.
+**Sync strategy**: Gmail History API, IMAP UID tracking, IMAP IDLE push (per folder, configurable), UIDVALIDITY monitoring, exponential retry queues (60s → 300s → 900s → 3600s), and tombstone tables so messages you deleted stay deleted. We have thought about this more than you have. We have thought about this more than anyone should.
+
+**Messages the server refuses to hand over** get counted, listed, and explained in a little amber warning instead of silently vanishing. You can ignore them. Officially. With a button.
+
+**Move between accounts**: drag a thread from Gmail to your IMAP account and it keeps its original date and read state, instead of arriving as an "unread email from today" like it just got out of a time machine.
+
+**🇮🇹 PEC (Posta Elettronica Certificata)**: turn on PEC mode per account and the 400 acceptance/delivery receipts that come with every certified email go to a dedicated "Ricevute" folder, already marked as read. If you don't know what PEC is, congratulations on not living in Italy's bureaucracy.
 
 ---
 
@@ -37,8 +49,11 @@ Multi-account support because you definitely need your work Gmail, your personal
 - Thread view. Chronological. As God intended.
 - Reading pane: right, bottom, or hidden (for the "I process email by vibes" crowd)
 - Draggable divider for the list width, because 347px felt wrong and you knew it
-- Mark-as-read: immediately, after 2 seconds, or manually — a philosophical choice about your relationship with attention
-- Print, export `.eml`, raw MIME source — for when you need to prove to IT that yes, the email did say that
+- Mark-as-read: immediately, after 2 seconds, or manually. A philosophical choice about your relationship with attention
+- Read/unread filter, for when you want to see only the problems you haven't looked at yet
+- Pop-out windows for threads and attachment previews (Space opens, Esc closes, like Quick Look but with fewer opinions from Apple)
+- Print, export `.eml`, raw MIME source. For when you need to prove to IT that yes, the email did say that
+- **Transparent signature logos in dark mode**: that white rectangle around your colleague's company logo? Gone. We wrote a color matrix filter for it. We regret nothing.
 
 ---
 
@@ -46,33 +61,39 @@ Multi-account support because you definitely need your work Gmail, your personal
 
 TipTap rich text editor with markdown shortcuts. Because you deserve `**bold**` to just work without opening a toolbar like it's 2004.
 
-- **Auto-save every 3 seconds** to SQLite + IMAP sync every 18 seconds — your half-written passive-aggressive reply to Karen will survive a kernel panic
-- **Undo Send** (5–30s window, configurable) — for when you hit send and immediately achieve enlightenment
-- **Schedule Send** — "tomorrow morning" and "Monday morning" presets included, for when you want to seem like you work normal hours
-- **Send & Archive** — because closing the loop should cost one click, not two
-- **Attachment library** — searchable by name, sender, type, date. Yes, we indexed your attachments. You're welcome.
+- **Auto-save every 3 seconds** locally + server sync every 18 seconds. Your half-written passive-aggressive reply to Karen will survive a kernel panic
+- **Undo Send** (configurable window). For when you hit send and immediately achieve enlightenment
+- **Schedule Send** with "tomorrow morning" and "Monday morning" presets, so you can look like someone who works normal hours
+- **Send & Archive**: closing the loop should cost one click, not two
+- **Outgoing queue**: if the server refuses your email, Melo tells you. This sounds obvious. It took a surprising amount of work, because some Exchange servers say "OK" and then quietly don't send anything. Melo now checks the Sent folder before believing them. Trust issues, implemented
+- Signatures, templates, From aliases, and an attachment library searchable by name, sender, type, and date. Yes, we indexed your attachments. You're welcome.
 
 ---
 
 ### 🗂️ Organization
 
-- Gmail labels with colors, IMAP folder mapping — the great schism, handled
+- Gmail labels with colors, IMAP folder mapping. The great schism, handled
 - **Smart Folders**: saved searches with dynamic tokens like `__TODAY__` and `__LAST_7_DAYS__`. They sound like environment variables. They are not.
-- **Filter rules**: from/subject/body/attachment → label, archive, trash, star, mark read. Declarative email triage for people who have given up on zero inbox but haven't given up on *trying*
-- **Smart Labels (AI-powered)**: describe in plain Italian or English what you want to label. The AI figures it out. This is not a feature we expected to ship either.
-- **Quick Steps**: chains of up to 18 actions in one click. Eighteen. We did not add a hard limit above 18 because we ran out of imagination for why you'd need 19.
-- Drag threads onto labels. Star. Pin. Mute (auto-archive + no notifications — the digital equivalent of a polite restraining order).
-- Two-phase trash: archive → trash → permanent delete. For the indecisive.
+- **Filter rules**: from/subject/body/attachment → label, archive, trash, star, mark read. Declarative triage for people who have given up on inbox zero but haven't given up on *trying*
+- **Smart Labels (AI)**: describe in plain Italian or English what you want labeled. The AI figures it out. We didn't expect to ship this either.
+- **Quick Steps**: up to 18 actions in one click. Eighteen. We ran out of reasons why you'd need 19.
+- **Multi-select** with proper macOS semantics (Cmd-click, Shift-click, Shift+arrows) and a bulk actions bar
+- **Move to folder** (`V`), then `1` `2` `3` for your last three destinations. Muscle memory as a service.
+- **Undo** (`Z`) for archive, trash, spam, move, label and read actions. Everyone deserves a second chance. Not a third one: the toast closes.
+- Star. Pin. Mute (silences notifications and drops urgency, the digital equivalent of a polite restraining order). **Block sender**, the impolite one.
+- Two-phase trash: trash, then permanent delete. For the indecisive.
 
 ---
 
 ### 🔍 Search
 
-Gmail-style operators: `from:`, `to:`, `subject:`, `has:attachment`, `is:unread`, `before:`, `after:`, `label:`. Plus FTS5 full-text search on subject, body, and sender name — locally, instantly, without sending your emails to a server in Virginia.
+Gmail-style operators: `from:`, `to:`, `subject:`, `has:attachment`, `is:unread`, `before:`, `after:`, `label:`, `in:trash`. Full-text search runs locally on a trigram FTS5 index that handles `mario@x.it`, `report.pdf` and `d'accordo` without throwing a syntax error. (It used to throw one. We don't talk about it.)
 
-**Command palette** (`Ctrl+K` or `/`): fuzzy search over emails, labels, folders, and actions. For people who have decided that menus are a form of suffering.
+Results are ranked by actual relevance: subject and sender weigh more than body, recent beats ancient, starred and unread get a nudge. A newsletter that mentions your keyword 40 times no longer beats the email with that exact subject.
 
-**Ask Inbox**: natural language questions like *"What did Mario say about the meeting?"* — AI searches the local DB and responds with citations. It works. We're a little unsettled too.
+**Command palette** (`Ctrl+K` or `/`): fuzzy search over emails, labels, folders, and actions. For people who have decided menus are a form of suffering.
+
+**Ask Inbox** (`I`): ask in plain language, like *"What did Mario say about the meeting?"*. The AI searches your local database (keyword + semantic, fused) and answers with clickable citations of the exact passage. It works. We're a little unsettled too.
 
 ---
 
@@ -80,82 +101,96 @@ Gmail-style operators: `from:`, `to:`, `subject:`, `has:attachment`, `is:unread`
 
 Because email clients now come with task managers. This is the world we live in.
 
-- Priorities: none, low, medium, high, urgent — a scale that accurately reflects the gap between what your manager says and what they mean
+- Priorities: none, low, medium, high, urgent. A scale that accurately reflects the gap between what your manager says and what they mean
 - Subtasks, tags, due dates, recurring tasks (daily/weekly/monthly/yearly with intervals)
 - Drag-to-reorder. Filters. Grouping by priority, deadline, or tag.
-- **Linked to the current email thread** — so the task "reply to this" lives next to the thing you need to reply to
-- **AI task extraction** (press `T`): AI reads the email and suggests title, description, priority, and due date. You still have to do the task. We cannot help you there.
+- **Linked to the email thread**, so "reply to this" lives next to the thing you need to reply to
+- **AI task extraction** (`T`): the AI reads the email and suggests title, description, priority, and due date. You still have to do the task. We cannot help you there.
 
 ---
 
-### 💤 Snooze, Follow-up & Bundle
+### 💤 Snooze, Follow-up & Subscriptions
 
-- **Snooze**: make a thread disappear and reappear at a time of your choosing. Like adulting, but scheduled.
-- **Follow-up reminders**: get notified if nobody replies within a configured window. Passive-aggressive, but automated.
-- **Bundle**: group newsletter/subscription emails by sender, delivered as a batch at a configured time (daily or weekly). Your morning digest of things you subscribed to in 2021 and haven't had the heart to unsubscribe from.
-- **Inbox split**: Primary, Updates, Promotions, Social, Newsletters — with AI auto-categorization. Gmail invented this. We just didn't want you to miss it while leaving Gmail.
+- **Snooze** (`H`): make a thread disappear and reappear when you choose. Like adulting, but scheduled.
+- **Follow-up reminders**: get notified when nobody replies within a set window. Passive-aggressive, but automated.
+- **Bundles**: group newsletters by sender and deliver them as a batch, daily or weekly. Your morning digest of things you subscribed to in 2021 and haven't had the heart to cancel.
+- **Split inbox**: Primary, Updates, Promotions, Social, Newsletters, with AI categorization and optional auto-archive per category. Gmail invented this. We just didn't want you to miss it.
+- **Unsubscribe** (`U`): RFC 8058 one-click POST, `mailto:` on any account, or the link at the bottom of the email when the sender forgot the header. Never on spam: unsubscribing from spam just confirms you exist.
+- **Subscriptions control center**: every newsletter sender in one list, with "unsubscribe & archive" or "unsubscribe & delete". Receipts from people you actually reply to are left alone. Mass destruction, but with manners.
 
 ---
 
-### 🤖 AI — 5 Providers, 0 Excuses
+### 🤖 AI: 9 Providers, 0 Excuses
 
-| Provider           | Models                                   |
-| ------------------ | ---------------------------------------- |
-| Claude (Anthropic) | Haiku 4.5, Sonnet 4.6, Opus 4.8, Fable 5 |
-| OpenAI             | GPT-5 Mini, GPT-5                        |
-| Google Gemini      | Gemini 3 Flash, Gemini 3 Pro             |
-| Ollama (local)     | llama3.3, gemma4:12b (configurable)      |
-| GitHub Copilot     | OpenAI enterprise API                    |
+| Provider           | Notes                                                         |
+| ------------------ | ------------------------------------------------------------- |
+| Claude (Anthropic) | The one with taste                                            |
+| OpenAI             | You've heard of it                                            |
+| Google Gemini      | Now on the new SDK, since the old one retired without notice  |
+| Ollama             | Local. Your laptop fan will have opinions                     |
+| GitHub Copilot     | For the people who already pay for it and want to feel it     |
+| Kilo Gateway       | OpenAI-compatible router, free models included                |
+| Groq               | Fast. Rate-limited. Fast at being rate-limited                |
+| NVIDIA NIM         | Free developer tier, ~40 requests/minute, the default         |
+| Requesty           | One more router, because eight felt like an odd number        |
+
+Model lists are fetched **live** from each provider's API, so you can pick whatever they released this morning. If your model gets retired, Melo notices and picks a working one, but only after actually testing that yours is dead. We don't override your choices on a hunch.
+
+You can use **a different model for writing** than for background work: a cheap fast model sorts your inbox, a better one writes your replies.
 
 **What the AI actually does:**
 
-- **Thread summaries** — cached, because re-summarizing the same email chain every time would be both slow and philosophically wasteful
-- **Smart replies** — 2–3 suggestions. You pick one, edit it slightly to feel human, send it.
-- **AI Compose** — draft from natural language. Transformations: formal, casual, grammar fix, translate, shorten, expand, simplify. The full spectrum of "I know what I want to say but not how to say it."
-- **Auto-draft replies** — analyzes your last 15 sent emails and replicates your writing style. Slightly unsettling. Very useful.
-- **Urgency scoring** (0–1 scale with temporal decay over 20–30 configurable days) — because not all unread email is equally urgent, and your inbox knows it even if you don't
-- **Reputation engine** — penalizes senders who habitually generate false urgency based on your mute/reply/task patterns. Justice, but algorithmic.
-- **Smart Judge** — if you reply to an urgent email, AI evaluates whether your reply actually resolves the thread and lowers its urgency score. It is judging you. Constructively.
-- **Semantic search** — Ollama embeddings generated off-thread, combined with FTS5. Finds what you mean, not just what you typed.
+- **Thread summaries**: cached, because re-summarizing the same chain every time would be slow and philosophically wasteful
+- **Smart replies**: 2–3 suggestions. You pick one, edit it slightly to feel human, send it
+- **AI Compose & transform**: formal, casual, grammar fix, translate, shorten, expand, simplify. The full spectrum of "I know what I want to say but not how"
+- **Auto-draft replies**: learns your style from your sent mail. Slightly unsettling. Very useful. It also knows your signature is added automatically and stops writing it twice
+- **Urgency scoring** (0–1, with temporal decay over a configurable window). Not all unread email is equally urgent, and your inbox knows it even if you don't
+- **Reputation engine**: senders who habitually cry wolf lose credibility, based on how you mute, reply, and create tasks. Justice, but algorithmic
+- **Smart Judge**: when you reply to an urgent email, the AI checks whether your reply actually resolved it. It is judging you. Constructively
+- **Semantic search**: Ollama embeddings per passage, fused with full-text search. Finds what you meant, not just what you typed
+- **Soul**: edit the AI's personality in a Markdown file. Calm, direct, no exclamation marks. You can change it. We'd rather you didn't.
 
-All AI processing runs locally or through your own API keys. Your emails are not used to train anything. This is not a disclaimer we enjoy writing.
+**Rate limits, handled like an adult**: background work and things you clicked get separate lanes. When a provider says "429, slow down", Melo backs off politely, keeps background jobs waiting, and never makes you wait for something you asked for. Free tiers are not punished for being free.
+
+All AI runs locally or through your own API keys. Your emails are not used to train anything. This is not a disclaimer we enjoy writing.
 
 ---
 
 ### 📅 Calendar
 
-Day, week, month views. Google Calendar via OAuth (same token as Gmail, because we're not monsters). Multi-calendar with color coding. Create events from time slots. CalDAV-extensible. Background reminder checker every 60 seconds. Does not yet brew coffee.
+Day, week, month views. Google Calendar via OAuth (same token as Gmail, because we're not monsters) and **CalDAV** with auto-discovery. Multi-calendar with colors, create events from time slots, accept invites from the email itself, reminders every 60 seconds. Does not yet brew coffee.
 
 ---
 
 ### 🔐 Security & Privacy
 
-**Phishing detection** — 10 heuristic rules covering:
-IP-based URLs, homograph attacks, suspicious TLDs, URL shorteners, display/real URL mismatch, dangerous protocols (`javascript:`, `data:`), brand impersonation, subdomain spoofing. We are watching the links so you don't have to.
+**Phishing detection**: 10 heuristic rules with adjustable sensitivity. IP-based URLs, homograph attacks, suspicious TLDs, URL shorteners, display/real URL mismatch, dangerous protocols (`javascript:`, `data:`), brand impersonation, subdomain spoofing. We watch the links so you don't have to.
 
-**Authentication badges** — SPF/DKIM/DMARC with green/orange/red indicators and click-for-details. Know who actually sent what.
+**Authentication badges**: SPF/DKIM/DMARC with click-for-details. Know who actually sent what.
 
 **Privacy:**
 
-- Remote images blocked by default (tracking pixels get nothing)
-- IMAP/SMTP passwords encrypted AES-256-GCM in local SQLite
-- No cloud sync of credentials or content
-- Link safety dialog before opening any URL
-- One-click unsubscribe per RFC 8058 (HTTP POST, with log) — no "click here, then confirm, then wait 10 business days"
+- Remote images blocked by default (tracking pixels get nothing), allowlist per sender
+- Email HTML rendered in a sandboxed iframe, sanitized with DOMPurify
+- IMAP/SMTP passwords encrypted AES-256-GCM, with the key in your OS keychain
+- No cloud sync of credentials or content. There is no cloud. There is only you.
+- Link confirmation before opening any URL
 
 ---
 
 ### 🎨 Interface & Customization
 
-**Themes:** Light, Dark, System — plus 8 accent color presets with names that sound like a paint collection at a boutique hardware store: *Amber, Ink Black, Prussian Blue, Sage, Iris, Claret, Persimmon, Slate.*
+**Themes:** Light, Dark, System, plus 9 accent presets named like a paint collection at a boutique hardware store: *Ink Black, Prussian Blue, Sage, Iris, Claret, Persimmon, Amber, Slate, Indigo.*
 
-**Layout:** Collapsible sidebar (icons only), reading pane positioning, customizable sidebar items, pop-out thread windows (800×700), separate compose window (980×650). We have opinions about window sizes. They are non-negotiable.
+**Interface style:** *Classic*, or *Cards* with floating panels, as seen in the screenshot above. Cards came later. Classic stays pixel-identical, and there's a test making sure.
 
-**Font scale:** Small, Default, Large, Extra Large — for when "zoom" feels too aggressive.
+**Layout:** collapsible sidebar (icons only, with unread badges), reading pane position, customizable and reorderable sidebar items, pop-out thread and compose windows. We have opinions about window sizes. They are non-negotiable.
 
-**Density:** Compact, Default, Spacious — for when you need to feel like you have either fewer or more emails than you actually do.
+**Font scale:** Small, Default, Large, Extra Large, for when "zoom" feels too aggressive.
 
-Animated gradient background that adapts to light/dark mode. Because we had to ship *something* that doesn't improve deliverability.
+**Density:** Compact, Default, Spacious, for when you want to feel like you have fewer or more emails than you actually do.
+
+**Languages:** English and Italian, every string, every button. Adding a key to only one of them counts as a bug here.
 
 ---
 
@@ -164,40 +199,49 @@ Animated gradient background that adapts to light/dark mode. Because we had to s
 | Key               | Action                                                 |
 | ----------------- | ------------------------------------------------------ |
 | `J` / `K`         | Next / Previous thread                                 |
-| `O`               | Open thread                                            |
+| `O` / `Enter`     | Open thread                                            |
 | `C`               | New email                                              |
 | `R` / `A` / `F`   | Reply / Reply All / Forward                            |
 | `E`               | Archive                                                |
-| `#`               | Delete                                                 |
-| `S`               | Star                                                   |
+| `#`               | Trash (permanent delete if already in trash)           |
+| `!`               | Spam / not spam                                        |
+| `Z`               | Undo last action                                       |
+| `S` / `P`         | Star / Pin                                             |
 | `M`               | Mute                                                   |
+| `H`               | Snooze                                                 |
+| `U`               | Unsubscribe                                            |
 | `T`               | Extract task (AI)                                      |
-| `V`               | Move to folder                                         |
+| `V`               | Move to folder (then `1` `2` `3` for recent ones)      |
 | `I`               | Ask Inbox (AI)                                         |
 | `?`               | Show shortcut help                                     |
 | `/` or `Ctrl+K`   | Command palette                                        |
-| `G`+`I/S/T/D/K/A` | Go to Inbox/Starred/Sent/Drafts/Tasks/Attachments      |
+| `G` + key         | Go to Inbox, Starred, Sent, Drafts, categories, Tasks… |
+| `Cmd/Ctrl+1…9`/`0`| Switch account / unified view                          |
 | `F5`              | Manual sync                                            |
 | `Ctrl+Shift+C`    | Compose (global system shortcut, works when minimized) |
+
+Full list in [docs/keyboard-shortcuts.md](docs/keyboard-shortcuts.md). Yes, there's a full list. Yes, it's longer.
 
 ---
 
 ### 🖥️ System Integration
 
 - System tray with unread badge and "Check Mail" menu
-- Autostart at boot (optional — we respect your morning routine)
-- Single instance enforcement (one window, no chaos)
+- Autostart at boot (optional, we respect your morning routine)
+- Single instance enforcement (one app, no chaos)
 - Deep links: `melo://` and `mailto:`
-- Native desktop notifications (macOS, Windows, Linux) with configurable sounds
-- Global shortcut that works even when the app is minimized — because email doesn't wait for you to un-minimize things
+- Native notifications with configurable sounds and VIP senders. Every suppressed notification is logged with a reason, so "why didn't it ping me" has an answer
+- **Offline mode**: archive, delete, label and reply on a plane. Everything is queued and sent when the connection comes back. Melo also notices when Wi-Fi is "connected" but nothing actually works, which is most hotel Wi-Fi
+- **Auto-updates**, signed. They work now. They didn't before. Details withheld for dignity
+- Built-in help with a page for every feature, because nobody reads the README either (hi)
 
 ---
 
 ### 💾 Database
 
-SQLite + FTS5. **27 migrations. ~38 tables.**
+SQLite + FTS5. **81 migrations. 40-something tables.** Tests outnumber some of the tables' rows.
 
-Accounts, threads, messages, attachments, contacts, signatures, filter rules, smart labels, quick steps, tasks, calendar events, pending operations queue, snooze state, bundles, AI style profiles, vector embeddings, AI cache, phishing allowlists, image allowlists, and more.
+Accounts, threads, messages, attachments, contacts, signatures, filters, smart labels, quick steps, tasks, calendar events, the offline queue, snooze state, bundles, AI style profiles, passage-level embeddings, AI cache, phishing and image allowlists, tombstones, kill-lists, skip-lists. We have a table for drafts we've killed so they can't come back from the dead. That is a real sentence about a real table.
 
 It is, at this point, a small ERP system that also receives email.
 
@@ -205,11 +249,11 @@ It is, at this point, a small ERP system that also receives email.
 
 ## 🏗️ Tech Stack
 
-- **Frontend**: React 19 + TypeScript
-- **Backend**: Rust (Tauri v2)
-- **Database**: SQLite + FTS5
-- **Email**: IMAP/SMTP, Gmail API, Microsoft Graph
-- **AI**: Anthropic, OpenAI, Google Gemini, Ollama, GitHub Copilot
+- **Frontend**: React 19 + TypeScript, Zustand, Tailwind CSS v4
+- **Backend**: Rust (Tauri v2), `async-imap`, `mail-parser`, `lettre`
+- **Database**: SQLite + FTS5 (trigram)
+- **Email**: IMAP/SMTP, Gmail API
+- **AI**: Anthropic, OpenAI, Google Gemini, Ollama, GitHub Copilot, Kilo, Groq, NVIDIA NIM, Requesty
 - **Calendar**: Google Calendar API, CalDAV
 - **Rich Text**: TipTap
 - **Sync**: Gmail History API, IMAP IDLE, exponential retry queues
@@ -218,7 +262,7 @@ It is, at this point, a small ERP system that also receives email.
 
 ## 🤷 Philosophy
 
-Melo started as an email client and gradually became a productivity suite with email as its legal guardian. It is opinionated about what a good email experience looks like, slightly paranoid about privacy, and unreasonably thorough about edge cases.
+Melo started as an email client and gradually became a productivity suite with email as its legal guardian. It is opinionated about what a good email experience looks like, slightly paranoid about privacy, and unreasonably thorough about edge cases, mostly because each edge case has eaten at least one real email first.
 
 It will not make you enjoy email. Nothing will. But it will make it faster, quieter, and less likely to phish you.
 
