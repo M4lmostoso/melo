@@ -136,7 +136,7 @@ describe("providerManager", () => {
       });
 
       await getActiveProvider();
-      expect(createClaudeProvider).toHaveBeenCalledWith("sk-ant-test", "claude-haiku-4-5-20251001");
+      expect(createClaudeProvider).toHaveBeenCalledWith("sk-ant-test", "claude-haiku-5-5");
     });
 
     it("creates openai provider with default model", async () => {

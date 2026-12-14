@@ -151,7 +151,7 @@ export function AITab() {
   const [requestyApiKey, setRequestyApiKey] = useState("");
   const [ollamaServerUrl, setOllamaServerUrl] = useState("http://localhost:11434");
   const [ollamaModel, setOllamaModel] = useState("llama3.3");
-  const [claudeModel, setClaudeModel] = useState("claude-haiku-4-5-20251001");
+  const [claudeModel, setClaudeModel] = useState(DEFAULT_MODELS.claude);
   const [openaiModel, setOpenaiModel] = useState("gpt-5-mini");
   const [geminiModel, setGeminiModel] = useState(DEFAULT_MODELS.gemini);
   const [copilotModel, setCopilotModel] = useState("openai/gpt-4o-mini");
