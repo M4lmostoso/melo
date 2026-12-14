@@ -256,14 +256,18 @@ export async function getDiagnostics(): Promise<{
   const [total] = await db.select<{ cnt: number }[]>(`SELECT COUNT(*) as cnt FROM messages`);
   const [ragAcc] = await db.select<{ cnt: number }[]>(`SELECT COUNT(*) as cnt FROM accounts WHERE rag_enabled = 1`);
 
-  // Count only current-model embeddings for rag-enabled accounts, excluding
-  // SPAM/TRASH (consistent with progress bar and backfill eligibility)
+  // Count MESSAGES, not passages: embeddings are stored one row per chunk,
+  // and chunk 0 is the per-message completion marker. Counting every chunk
+  // made "indexed"/"eligible" exceed the total message count. Only
+  // current-model rows for rag-enabled accounts, excluding SPAM/TRASH
+  // (consistent with progress bar and backfill eligibility).
   const [indexed] = await db.select<{ cnt: number }[]>(
     `SELECT COUNT(*) as cnt FROM message_embeddings me
      JOIN accounts a ON a.id = me.account_id
      JOIN messages m ON m.id = me.message_id
      WHERE a.rag_enabled = 1 AND me.embedding IS NOT NULL AND length(me.embedding) > 0
        AND me.model = $1
+       AND me.chunk_index = 0
        AND NOT EXISTS (
          SELECT 1 FROM thread_labels tl
          WHERE tl.account_id = m.account_id
@@ -278,6 +282,7 @@ export async function getDiagnostics(): Promise<{
      JOIN messages m ON m.id = me.message_id
      WHERE a.rag_enabled = 1 AND me.embedding IS NULL
        AND me.model = $1
+       AND me.chunk_index = 0
        AND NOT EXISTS (
          SELECT 1 FROM thread_labels tl
          WHERE tl.account_id = m.account_id
