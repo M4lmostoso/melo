@@ -16,6 +16,7 @@ import {
   CATEGORIZE_PROMPT,
   SMART_REPLY_PROMPT,
   ASK_INBOX_PROMPT,
+  MAIL_QUERY_PLAN_PROMPT,
   SMART_LABEL_PROMPT,
   EXTRACT_TASK_PROMPT,
   HEAT_EXTINGUISH_JUDGE_PROMPT,
@@ -311,12 +312,31 @@ export async function generateSmartReplies(
   return replies;
 }
 
+/**
+ * First Ask Inbox step: the question as a query plan (raw model text; parse it
+ * with parseQueryPlan). No soul and no language instruction — the output is
+ * JSON, and the soul alone would add ~1K tokens to every question.
+ */
+export async function planMailQuery(question: string, now = new Date()): Promise<string> {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const weekday = now.toLocaleDateString("en-US", { weekday: "long" });
+  return callAi(MAIL_QUERY_PLAN_PROMPT, `Today: ${today} (${weekday})\nQ: ${question}`, {
+    skipSoul: true,
+    skipLanguage: true,
+  });
+}
+
 export async function askInbox(
   question: string,
   _accountId: string | null,
   context: string,
+  queryResults = "",
 ): Promise<string> {
-  const userContent = `<email_content>${context}</email_content>\n\nQuestion: ${question}`;
+  // Query results are computed by Melo from the database, not mail text, so
+  // they sit outside <email_content>.
+  const stats = queryResults ? `<query_results>\n${queryResults}\n</query_results>\n\n` : "";
+  const userContent = `${stats}<email_content>${context}</email_content>\n\nQuestion: ${question}`;
   return callAi(ASK_INBOX_PROMPT, userContent);
 }
 

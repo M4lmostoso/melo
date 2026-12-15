@@ -86,7 +86,41 @@ Rules:
 - If the answer is not in the provided emails, say "I couldn't find information about that in your recent emails."
 - Be concise and specific — cite the sender and date when referencing specific emails
 - Each email in the context starts with a citation marker like "[#3]". When you reference a message, cite it with that exact marker, e.g. [#3]. Cite one marker at a time and never invent identifiers of your own
-- Do not make up or infer information not present in the emails`;
+- Do not make up or infer information not present in the emails
+- The emails you are given are only a SAMPLE: the most relevant ones, never all of them. Never count them to answer "how many" questions
+- When a <query_results> block is present, it holds the exact result of a database query run on the whole mailbox for this question: use its numbers for any "how many", "who most", "how often" or per-period question, and say which filters they cover (e.g. the period). The emails in <email_content> are then examples from that result`;
+
+export const MAIL_QUERY_PLAN_PROMPT = `You turn a question about the user's mailbox into a database query plan. Reply with ONE JSON object and nothing else.
+
+Fields (omit any that the question does not need):
+- "op": "count" (how many), "group" (counts per sender/month/year/account: "who writes most", "per month"), "list" (show/find mails), "answer" (anything about the content of mails: what, when, why, a fact inside them)
+- "group_by": "sender" | "month" | "year" | "account" (only with op "group")
+- "from": ["name or address", ...] — people who SENT the mails
+- "to": ["name or address", ...] — people the mails were sent TO
+- "direction": "received" | "sent" — "sent" for mails the user wrote ("ho scritto", "ho inviato", "I sent")
+- "text": "keywords" — topic words to find in subject/body. Never put people, dates or words like "mail", "email" here
+- "after": "YYYY-MM-DD" (inclusive), "before": "YYYY-MM-DD" (exclusive) — resolve relative periods against today
+- "has_attachment": true | false, "attachment_name": "part of a file name"
+- "unread": true | false, "starred": true
+- "folder": "inbox" | "sent" | "trash" | "spam" — only when the question names a folder
+- "sort": "oldest" — for "first", "oldest"
+- "limit": number of mails to show (default 20)
+
+Vague periods ("lately", "recently", "ultimamente", "di recente"): the last 30 days. "This year": from January 1st.
+
+Examples (today 2026-12-15):
+Q: Quante mail mi ha scritto Diego Gando ultimamente?
+{"op":"count","from":["Diego Gando"],"after":"2026-11-15"}
+Q: Chi mi ha scritto di più a novembre?
+{"op":"group","group_by":"sender","direction":"received","after":"2026-11-01","before":"2026-12-01"}
+Q: Quali allegati mi ha mandato Mario la settimana scorsa?
+{"op":"list","from":["Mario"],"has_attachment":true,"after":"2026-12-08","before":"2026-12-15"}
+Q: Cosa dice l'ultima offerta di Termomeccanica sul bilancio Lens?
+{"op":"answer","from":["Termomeccanica"],"text":"offerta bilancio Lens","limit":10}
+Q: Quando scade il contratto di noleggio?
+{"op":"answer","text":"contratto noleggio scadenza"}
+Q: How many emails did I send to Anna this year?
+{"op":"count","direction":"sent","to":["Anna"],"after":"2026-01-01"}`;
 
 export const CATEGORIZE_PROMPT = `Categorize each email thread into exactly ONE of these categories:
 - Primary: Personal correspondence, direct work emails, important messages requiring action

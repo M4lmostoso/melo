@@ -43,6 +43,144 @@ async function writeSentinel(
   );
 }
 
+/**
+ * Chunk index of the passage holding a message's subject and attachment
+ * names. Filenames are not in the body, so without it a question about a file
+ * could only reach the mail by luck. Body passages are 0..7 (chunk 0 = the
+ * completion marker); this one sits far above them and is never the marker.
+ * Mirrors ATTACHMENT_NAMES_CHUNK_INDEX in src-tauri/src/vector_search.rs.
+ */
+export const ATTACHMENT_NAMES_CHUNK_INDEX = 1000;
+
+/** Separator for GROUP_CONCAT: a control char never found in a filename. */
+const NAME_SEPARATOR = "\u001f";
+
+/**
+ * Text embedded for the attachment-names passage. Each name also appears with
+ * its separators as spaces ("81711_-_LENS_-_Bilanci.xlsx" → "81711 LENS
+ * Bilanci xlsx"): embedding tokenizers read an underscored run as one opaque
+ * token. Capped near one chunk (~4 chars per token).
+ */
+export function buildAttachmentNamesText(
+  subject: string | null,
+  filenames: string[],
+  maxChars: number,
+): string {
+  const head = `Subject: ${subject?.trim() || "(no subject)"}\nAttachments:`;
+  let text = head;
+  for (const name of filenames) {
+    const spaced = name.replace(/[_\-.]+/g, " ").replace(/\s+/g, " ").trim();
+    const entry = spaced && spaced !== name ? `${name} (${spaced})` : name;
+    const next = `${text}${text === head ? " " : "; "}${entry}`;
+    if (next.length > maxChars && text !== head) break;
+    text = next;
+  }
+  return text.slice(0, maxChars);
+}
+
+type AttachmentNamesRow = {
+  id: string;
+  account_id: string;
+  subject: string | null;
+  names: string;
+};
+
+/**
+ * Second backfill pass: one extra passage per message with attachments,
+ * holding its subject and file names. Runs after the body pass (it only picks
+ * messages whose chunk 0 exists for the current model), so it also reaches the
+ * mail indexed before this passage existed, and re-runs on a model change.
+ */
+async function embedAttachmentNames(
+  db: Awaited<ReturnType<typeof getDb>>,
+  serverUrl: string,
+  model: string,
+  chunkSize: number,
+  batchSize: number,
+): Promise<void> {
+  const { document: docPrefix } = getEmbeddingPrefixes(model);
+  const MAX_CONSECUTIVE_FAILURES = 5;
+  let consecutiveFailures = 0;
+
+  while (!stopRequested) {
+    const batch = await db.select<AttachmentNamesRow[]>(
+      `SELECT m.id, m.account_id, m.subject,
+              GROUP_CONCAT(a.filename, char(31)) AS names
+       FROM messages m
+       JOIN accounts acc ON acc.id = m.account_id
+       JOIN attachments a ON a.account_id = m.account_id AND a.message_id = m.id
+       WHERE acc.rag_enabled = 1
+         AND a.is_inline = 0 AND a.content_id IS NULL
+         AND a.filename IS NOT NULL AND a.filename != ''
+         AND EXISTS (
+           SELECT 1 FROM message_embeddings me0
+           WHERE me0.message_id = m.id AND me0.account_id = m.account_id
+             AND me0.chunk_index = 0 AND me0.model = $1
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM message_embeddings me
+           WHERE me.message_id = m.id AND me.account_id = m.account_id
+             AND me.chunk_index = $2 AND me.model = $1
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM thread_labels tl
+           WHERE tl.account_id = m.account_id
+             AND tl.thread_id = m.thread_id
+             AND tl.label_id IN ('SPAM', 'TRASH')
+         )
+       GROUP BY m.account_id, m.id
+       ORDER BY m.date DESC
+       LIMIT $3`,
+      [model, ATTACHMENT_NAMES_CHUNK_INDEX, batchSize],
+    );
+    if (batch.length === 0) {
+      console.log("[RAG] Attachment names indexed");
+      return;
+    }
+
+    for (const msg of batch) {
+      if (stopRequested) return;
+      const names = [...new Set(msg.names.split(NAME_SEPARATOR).filter(Boolean))];
+      const text = buildAttachmentNamesText(msg.subject, names, chunkSize * 4);
+      const embedding = await generateEmbedding(docPrefix ? `${docPrefix}${text}` : text, serverUrl, model);
+      const safe = embedding?.map((v) => (Number.isFinite(v) ? v : 0));
+
+      if (safe && safe.length > 0) {
+        try {
+          await storeEmbedding(msg.id, msg.account_id, safe, model, ATTACHMENT_NAMES_CHUNK_INDEX, text);
+          consecutiveFailures = 0;
+          await delay(50);
+          continue;
+        } catch (e) {
+          lastError = `store_embedding failed for ${msg.id}#${ATTACHMENT_NAMES_CHUNK_INDEX}: ${e}`;
+          console.error("[RAG] store_embedding error:", e);
+        }
+      } else {
+        console.warn(`[RAG] Ollama returned null for ${msg.id}#${ATTACHMENT_NAMES_CHUNK_INDEX}`);
+      }
+
+      // Mark it done with a NULL row so it is not picked again forever. Never
+      // through storeEmbedding([]): that sentinel is written at chunk 0 and
+      // would wipe the message's first body passage.
+      try {
+        await db.execute(
+          `INSERT OR REPLACE INTO message_embeddings (message_id, account_id, chunk_index, chunk_text, embedding, model)
+           VALUES ($1, $2, $3, NULL, NULL, $4)`,
+          [msg.id, msg.account_id, ATTACHMENT_NAMES_CHUNK_INDEX, model],
+        );
+      } catch (e) {
+        console.error(`[RAG] attachment-names sentinel failed for ${msg.id}:`, e);
+      }
+      if (++consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+        lastError = `Ollama non risponde — il backfill si è fermato dopo ${consecutiveFailures} errori consecutivi. Verifica che Ollama sia attivo e poi riprendi l'indicizzazione.`;
+        console.error("[RAG]", lastError);
+        stopRequested = true;
+        return;
+      }
+    }
+  }
+}
+
 export async function runEmbeddingBackfill(): Promise<void> {
   if (running) {
     console.log("[RAG] Backfill already running");
@@ -202,6 +340,10 @@ export async function runEmbeddingBackfill(): Promise<void> {
         }
 
       }
+    }
+
+    if (!stopRequested) {
+      await embedAttachmentNames(db, serverUrl, model, chunkSize, batchSize);
     }
   } finally {
     running = false;

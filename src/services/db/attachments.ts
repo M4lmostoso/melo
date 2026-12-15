@@ -137,15 +137,19 @@ const DATE_WINDOW_MS: Record<Exclude<AttachmentDateFilter, "all">, number> = {
 
 const MB = 1_048_576;
 
-function escapeLike(term: string): string {
-  return term.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
-
 /**
  * Accent folding for the attachment search. SQLite has no unaccent() and the
- * SQL plugin cannot register one, so both sides are folded the same way: the
- * search text in JS, the columns in SQL through a REPLACE chain. Without it
- * "perche" missed "perché", and LOWER() — ASCII-only in SQLite — left "È" as is.
+ * SQL plugin cannot register one. The search text is folded in JS; on the
+ * column side SQL only drops combining marks and lowercases ASCII, and the
+ * precomposed accented letters are matched by the pattern instead: every
+ * letter of the term becomes a GLOB class of its accented variants
+ * ("perche" → `*p[eèé…É…]rch[eèé…]*`). Without folding "perche" missed
+ * "perché", and LOWER() — ASCII-only in SQLite — left "È" as is.
+ *
+ * The column side must stay SHALLOW: the SQLite bundled with the app (3.45,
+ * fixed YYSTACKDEPTH 100) fails with "parser stack overflow" past ~25 nested
+ * calls. Folding every accented letter with a REPLACE chain (111 levels) made
+ * every search query fail, so typing in the search box did nothing at all.
  */
 const ACCENTED =
   "àáâãäåāăąèéêëēėęěìíîïīįòóôõöøōùúûüūůųýÿñńňçćčśšźżžłđß" +
@@ -161,15 +165,40 @@ export function foldForSearch(text: string): string {
     .toLowerCase();
 }
 
-/** SQL counterpart of foldForSearch for a column expression. */
+/** Folded single letter → the accented letters (both cases) that fold to it. */
+const ACCENT_VARIANTS = new Map<string, string>();
+for (const ch of ACCENTED) {
+  const base = foldForSearch(ch);
+  if (base.length !== 1) continue; // ß → "ss" is replaced in SQL instead
+  ACCENT_VARIANTS.set(base, (ACCENT_VARIANTS.get(base) ?? "") + ch);
+}
+
+/**
+ * GLOB pattern matching `word` (already folded) anywhere in a value that went
+ * through foldSql. GLOB, not LIKE: LIKE has no character classes. The value
+ * side is lowercased, so ASCII letters need no uppercase variant; the accented
+ * ones carry both cases because LOWER() leaves them untouched.
+ */
+export function buildFoldedGlob(word: string): string {
+  let pattern = "*";
+  for (const ch of word) {
+    const variants = ACCENT_VARIANTS.get(ch);
+    if (variants) pattern += `[${ch}${variants}]`;
+    else if (ch === "*" || ch === "?" || ch === "[") pattern += `[${ch}]`;
+    else pattern += ch;
+  }
+  return pattern + "*";
+}
+
+/** SQL counterpart of foldForSearch for a column expression (see the note above). */
 function foldSql(expr: string): string {
   // Decomposed input (common in filenames from macOS) carries the accent as a
   // separate combining mark: drop the mark, the base letter is already plain.
   let sql = expr;
   for (const mark of COMBINING_MARKS) sql = `REPLACE(${sql}, '${mark}', '')`;
-  for (const ch of ACCENTED) sql = `REPLACE(${sql}, '${ch}', '${foldForSearch(ch)}')`;
-  // The chain costs ~60 REPLACE calls per value; most values are plain ASCII,
-  // so only those carrying a non-ASCII character pay for it (~350 ms → fast).
+  sql = `REPLACE(${sql}, 'ß', 'ss')`;
+  // Most values are plain ASCII: only those carrying a non-ASCII character pay
+  // for the REPLACE chain.
   return `CASE WHEN ${expr} GLOB '*[^ -~]*' THEN LOWER(${sql}) ELSE LOWER(${expr}) END`;
 }
 
@@ -202,8 +231,8 @@ function buildAttachmentWhere(
 
   const words = foldForSearch(filters.query ?? "").trim().split(/\s+/).filter(Boolean);
   for (const word of words) {
-    const p = next(`%${escapeLike(word)}%`);
-    where.push(`(${SEARCH_COLUMNS.map((col) => `${col} LIKE ${p} ESCAPE '\\'`).join(" OR ")})`);
+    const p = next(buildFoldedGlob(word));
+    where.push(`(${SEARCH_COLUMNS.map((col) => `${col} GLOB ${p}`).join(" OR ")})`);
   }
 
   const type = filters.type ?? "all";
@@ -308,6 +337,34 @@ export async function getAttachmentSendersForAccounts(
      ORDER BY count DESC`,
     accountIds,
   );
+}
+
+/**
+ * Names of the real (non-inline) attachments of each message, keyed by message
+ * id — what Ask Inbox lists next to each mail it hands the model, so a
+ * question about a file can be answered with the file's name.
+ */
+export async function getAttachmentNamesForMessages(
+  refs: Array<{ accountId: string; messageId: string }>,
+): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (refs.length === 0) return out;
+  const db = await getDb();
+  const placeholders = refs.map((_, i) => `($${i * 2 + 1}, $${i * 2 + 2})`).join(", ");
+  const rows = await db.select<Array<{ message_id: string; filename: string }>>(
+    `SELECT message_id, filename FROM attachments
+     WHERE (account_id, message_id) IN (VALUES ${placeholders})
+       AND is_inline = 0 AND content_id IS NULL
+       AND filename IS NOT NULL AND filename != ''
+     ORDER BY filename`,
+    refs.flatMap((r) => [r.accountId, r.messageId]),
+  );
+  for (const row of rows) {
+    const names = out.get(row.message_id) ?? [];
+    if (!names.includes(row.filename)) names.push(row.filename);
+    out.set(row.message_id, names);
+  }
+  return out;
 }
 
 export async function getAttachmentsForMessage(

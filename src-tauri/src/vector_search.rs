@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use tauri::Manager;
+use unicode_normalization::UnicodeNormalization;
 
 /// (account_id, thread_id, subject, from_name, from_address, snippet, date)
 type FtsMessageMeta = (String, String, Option<String>, Option<String>, Option<String>, Option<String>, i64);
@@ -216,6 +217,164 @@ const VECTOR_FUSION_DEPTH: usize = 50;
 // than embedding proximity.
 const FTS_FUSION_WEIGHT: f64 = 1.3;
 
+// Chunk index of the RAG passage that carries a message's subject and the
+// names of its attachments (written by the JS backfill, see
+// ATTACHMENT_NAMES_CHUNK_INDEX in embeddingBackfill.ts). Body passages are
+// 0..8, chunk 0 being the completion marker; this one sits far above them.
+// Its text is never returned as the "matched passage": it holds no body, so
+// the caller fetches a body excerpt instead and lists the attachments itself.
+const ATTACHMENT_NAMES_CHUNK_INDEX: i64 = 1000;
+
+// Attachment-name arm of the fusion. Filenames are not in messages_fts, so a
+// question naming a file ("il pdf del bilancio Lens") could only ever reach the
+// mail through the body text. The arm scans the (small) attachments table,
+// folds accents in Rust and ranks by how many of the question's words a name
+// contains. Shallower and weighted below the full-text arm: a filename hit is
+// strong evidence, but a single common word matches many names.
+const ATTACHMENT_FUSION_DEPTH: usize = 20;
+const ATTACHMENT_FUSION_WEIGHT: f64 = 1.0;
+const MAX_ATTACHMENT_ROWS: usize = 200_000;
+
+// Words that only name a file type. "pdf" alone matches half the archive, so
+// they rank a name but never qualify it on their own — unless the question
+// names nothing else.
+const FILE_TYPE_WORDS: &[&str] = &[
+    "pdf", "doc", "docx", "xls", "xlsx", "xlsm", "ppt", "pptx", "odt", "ods", "odp",
+    "rtf", "txt", "csv", "zip", "rar", "7z", "jpg", "jpeg", "png", "gif", "heic",
+    "tif", "tiff", "dwg", "dxf", "eml", "msg", "ics", "xml", "p7m",
+];
+
+/// Lowercase and strip accents, the Rust twin of `foldForSearch` (JS):
+/// "Récapitulatif_Città.PDF" → "recapitulatif_citta.pdf".
+fn fold_for_search(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.nfd() {
+        if ('\u{0300}'..='\u{036f}').contains(&c) {
+            continue;
+        }
+        match c {
+            'ø' | 'Ø' => out.push('o'),
+            'ł' | 'Ł' => out.push('l'),
+            'đ' | 'Đ' => out.push('d'),
+            'ß' => out.push_str("ss"),
+            _ => out.extend(c.to_lowercase()),
+        }
+    }
+    out
+}
+
+/// The question's words worth looking for in a filename, folded and deduped,
+/// each flagged when it only names a file type. Under 3 characters a word
+/// matches inside too many names to mean anything.
+fn attachment_query_words(terms: &str) -> Vec<(String, bool)> {
+    let folded = fold_for_search(terms);
+    let mut words: Vec<(String, bool)> = Vec::new();
+    for w in folded.split(|c: char| !c.is_alphanumeric()) {
+        if w.chars().count() < 3 || words.iter().any(|(x, _)| x == w) {
+            continue;
+        }
+        words.push((w.to_string(), FILE_TYPE_WORDS.contains(&w)));
+    }
+    words
+}
+
+/// Score of one (already folded) filename against the question's words, or
+/// None when it does not qualify. A name qualifies through a content word, or
+/// through a type word when the question has no content word at all.
+fn score_attachment_name(folded_name: &str, words: &[(String, bool)]) -> Option<f64> {
+    let has_content_words = words.iter().any(|(_, is_type)| !is_type);
+    let mut score = 0.0;
+    let mut qualifies = false;
+    for (word, is_type) in words {
+        if !folded_name.contains(word.as_str()) {
+            continue;
+        }
+        if *is_type {
+            score += 0.25;
+            if !has_content_words {
+                qualifies = true;
+            }
+        } else {
+            score += 1.0;
+            qualifies = true;
+        }
+    }
+    qualifies.then_some(score)
+}
+
+/// Messages whose attachment names match the question, best first (score,
+/// then newest), one entry per message.
+fn attachment_name_hits(
+    conn: &Connection,
+    account_ids: &[String],
+    terms: &str,
+    after_ms: Option<i64>,
+) -> Vec<String> {
+    let words = attachment_query_words(terms);
+    if words.is_empty() {
+        return vec![];
+    }
+    // m.date and m.thread_id sit before the body columns in `messages`, so the
+    // join reads one page per message, not the body's overflow chain.
+    let sql = format!(
+        "SELECT a.message_id, a.filename, m.date
+         FROM attachments a
+         JOIN messages m ON m.id = a.message_id AND m.account_id = a.account_id
+         WHERE a.account_id IN ({})
+           AND a.is_inline = 0 AND a.content_id IS NULL
+           AND a.filename IS NOT NULL AND a.filename != ''
+           {}
+           AND {}
+         LIMIT {}",
+        in_placeholders(account_ids.len()),
+        if after_ms.is_some() { "AND m.date >= ?" } else { "" },
+        NOT_TRASH_SPAM_SQL,
+        MAX_ATTACHMENT_ROWS,
+    );
+    let mut params: Vec<rusqlite::types::Value> = account_ids
+        .iter()
+        .map(|id| rusqlite::types::Value::Text(id.clone()))
+        .collect();
+    if let Some(after) = after_ms {
+        params.push(rusqlite::types::Value::Integer(after));
+    }
+
+    // message_id → (best score, date)
+    let mut best: HashMap<String, (f64, i64)> = HashMap::new();
+    let Ok(mut stmt) = conn.prepare(&sql) else { return vec![] };
+    let Ok(rows) = stmt.query_map(rusqlite::params_from_iter(params), |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, Option<i64>>(2)?.unwrap_or(0),
+        ))
+    }) else {
+        return vec![];
+    };
+    for (msg_id, filename, date) in rows.flatten() {
+        let Some(score) = score_attachment_name(&fold_for_search(&filename), &words) else {
+            continue;
+        };
+        let entry = best.entry(msg_id).or_insert((score, date));
+        if score > entry.0 {
+            entry.0 = score;
+        }
+    }
+
+    let mut ranked: Vec<(String, f64, i64)> =
+        best.into_iter().map(|(id, (score, date))| (id, score, date)).collect();
+    ranked.sort_by(|a, b| {
+        b.1.partial_cmp(&a.1)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(b.2.cmp(&a.2))
+    });
+    ranked
+        .into_iter()
+        .take(ATTACHMENT_FUSION_DEPTH)
+        .map(|(id, _, _)| id)
+        .collect()
+}
+
 const NOT_TRASH_SPAM_SQL: &str = "NOT EXISTS (
     SELECT 1 FROM thread_labels tl
     WHERE tl.account_id = m.account_id
@@ -317,6 +476,13 @@ pub async fn ask_inbox_rust(
             }
         }
 
+        // ── Step 1b: attachment names ──────────────────────────────────────
+
+        let attachment_hits: Vec<String> = match fts_terms {
+            Some(ref terms) => attachment_name_hits(&conn, &account_ids, terms, after_ms),
+            None => vec![],
+        };
+
         // ── Step 2: Vector similarity ────────────────────────────────────────
         //
         // Scored result: sorted Vec<(message_id, cosine_score)>, descending.
@@ -354,6 +520,12 @@ pub async fn ask_inbox_rust(
         // FTS RRF, weighted above the vector arm.
         for (msg_id, rrf) in &fts_rrf {
             *rrf_total.entry(msg_id.clone()).or_insert(0.0) += rrf * FTS_FUSION_WEIGHT;
+        }
+
+        // Attachment-name RRF, below the full-text arm (see the constant).
+        for (rank, msg_id) in attachment_hits.iter().enumerate() {
+            *rrf_total.entry(msg_id.clone()).or_insert(0.0) +=
+                ATTACHMENT_FUSION_WEIGHT / (K + rank as f64 + 1.0);
         }
 
         let mut ranked: Vec<(String, f64)> = rrf_total.into_iter().collect();
@@ -420,7 +592,11 @@ pub async fn ask_inbox_rust(
         let mut chunk_map: HashMap<String, String> = HashMap::new();
         let chunk_ids: Vec<&String> = top_ids
             .iter()
-            .filter(|id| best_chunk.contains_key(*id))
+            .filter(|id| {
+                best_chunk
+                    .get(*id)
+                    .is_some_and(|c| *c != ATTACHMENT_NAMES_CHUNK_INDEX)
+            })
             .collect();
 
         if !chunk_ids.is_empty() {
@@ -641,4 +817,52 @@ fn vector_score(
 
     scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
     Ok(scored)
+}
+
+#[cfg(test)]
+mod attachment_name_tests {
+    use super::*;
+
+    #[test]
+    fn folds_accents_and_case() {
+        assert_eq!(fold_for_search("Récapitulatif_Città.PDF"), "recapitulatif_citta.pdf");
+        assert_eq!(fold_for_search("Re\u{0301}cap"), "recap");
+        assert_eq!(fold_for_search("Straße Øresund Łódź"), "strasse oresund lodz");
+    }
+
+    #[test]
+    fn query_words_drop_short_and_duplicate_words_and_flag_file_types() {
+        let words = attachment_query_words("il PDF del bilancio, bilancio Lens");
+        assert_eq!(
+            words,
+            vec![
+                ("pdf".to_string(), true),
+                ("del".to_string(), false),
+                ("bilancio".to_string(), false),
+                ("lens".to_string(), false),
+            ]
+        );
+    }
+
+    #[test]
+    fn file_type_word_alone_does_not_qualify_a_name() {
+        let words = attachment_query_words("pdf bilancio");
+        assert_eq!(score_attachment_name("offerta.pdf", &words), None);
+        assert_eq!(score_attachment_name("bilancio 2025.pdf", &words), Some(1.25));
+        assert_eq!(score_attachment_name("bilancio.xlsx", &words), Some(1.0));
+    }
+
+    #[test]
+    fn file_type_word_qualifies_when_the_question_names_nothing_else() {
+        let words = attachment_query_words("pdf");
+        assert_eq!(score_attachment_name("offerta.pdf", &words), Some(0.25));
+        assert_eq!(score_attachment_name("offerta.docx", &words), None);
+    }
+
+    #[test]
+    fn matches_inside_separated_filenames() {
+        let words = attachment_query_words("bilanci lens");
+        let name = fold_for_search("81711_-_LENS_-_Bilanci_-_R01.xlsx");
+        assert_eq!(score_attachment_name(&name, &words), Some(2.0));
+    }
 }

@@ -1,5 +1,8 @@
 import { searchMessages, getMessageExcerpts, type SearchResult } from "@/services/db/search";
-import { askInbox as callAskInbox } from "./aiService";
+import { askInbox as callAskInbox, planMailQuery } from "./aiService";
+import { parseQueryPlan, hasStructuralFilters, type MailQueryPlan } from "./mailQuery/plan";
+import { executeMailQuery, formatMailQueryResult } from "./mailQuery/execute";
+import { getAttachmentNamesForMessages } from "@/services/db/attachments";
 import { getSetting } from "@/services/db/settings";
 import { getAccountRagEnabled, getRagEnabledAccountIds } from "@/services/db/accounts";
 import {
@@ -67,6 +70,10 @@ const RETRIEVAL_LIMIT = 20;
 
 /** How many of them are quoted into the model's context. */
 const CONTEXT_MESSAGES = 10;
+
+/** "List" questions quote more mails, each with a shorter excerpt. */
+const LIST_CONTEXT_MESSAGES = 25;
+const LIST_EXCERPT_CHARS = 300;
 
 /** Characters of body text per context entry. */
 const CONTEXT_EXCERPT_CHARS = 1200;
@@ -140,19 +147,17 @@ const RETRIEVAL_OPTIONS = (accountId: string | null) =>
     matchMode: "any" as const,
   });
 
-export async function askMyInbox(
-  question: string,
-  accountId: string | null,
-): Promise<AskInboxResult> {
+type RetrievedMessage = SearchResult & { chunk_text?: string | null };
+
+/**
+ * Relevance retrieval (hybrid FTS + vectors when RAG is on, FTS otherwise):
+ * the mails whose CONTENT best matches the question. Used for content
+ * questions; questions about the mailbox as a whole go through the query plan.
+ */
+async function retrieveRelevant(question: string, accountId: string | null): Promise<RetrievedMessage[]> {
   const terms = extractSearchTerms(question);
   const afterMs = extractDateConstraint(question);
-
-  if (!terms.trim() && afterMs == null) {
-    return {
-      answer: "I couldn't understand the question. Please try rephrasing it.",
-      sourceMessages: [],
-    };
-  }
+  if (!terms.trim() && afterMs == null) return [];
 
   // The extracted keywords are a guess, so they are matched with "any" (OR)
   // rather than the search bar's "all" (AND) — a question that mentions one
@@ -178,8 +183,6 @@ export async function askMyInbox(
   const serverUrl = ragAccountIds.length > 0 ? await getSetting("ollama_server_url") : null;
   const embeddingModel = (await getSetting("embedding_model")) ?? "nomic-embed-text";
 
-  let results: Array<SearchResult & { chunk_text?: string | null }>;
-
   if (serverUrl && ragAccountIds.length > 0) {
     // Generate query embedding from Ollama (still JS-side, network call)
     const cleanQuery = sanitizeForEmbedding(question, 256);
@@ -202,21 +205,63 @@ export async function askMyInbox(
         afterMs,
         model: embeddingModel,
       });
-      results = hits.map(rustHitToSearchResult);
-    } else {
-      // Ollama unreachable — fall back to FTS silently
-      results = await searchMessages(ftsQuery, RETRIEVAL_OPTIONS(accountId));
+      return hits.map(rustHitToSearchResult);
     }
-  } else {
-    results = await searchMessages(ftsQuery, RETRIEVAL_OPTIONS(accountId));
+    // Ollama unreachable — fall back to FTS silently
+  }
+  return searchMessages(ftsQuery, RETRIEVAL_OPTIONS(accountId));
+}
+
+function contextSize(plan: MailQueryPlan | null): number {
+  return plan?.op === "list" ? LIST_CONTEXT_MESSAGES : CONTEXT_MESSAGES;
+}
+
+/** The question as a validated query plan, or null (planner failed or unreadable). */
+async function planQuestion(question: string): Promise<MailQueryPlan | null> {
+  try {
+    return parseQueryPlan(await planMailQuery(question));
+  } catch (err) {
+    console.warn("[askInbox] query planner unavailable, using retrieval only:", err);
+    return null;
+  }
+}
+
+export async function askMyInbox(
+  question: string,
+  accountId: string | null,
+): Promise<AskInboxResult> {
+  // Step 1 — what is being asked, as filters + an operation. Counting,
+  // grouping and listing run on the whole mailbox: the model only ever sees a
+  // sample of ~10 mails and used to count those ("4" for a sender with 442).
+  const plan = await planQuestion(question);
+
+  let results: RetrievedMessage[] | null = null;
+  let queryResults = "";
+  if (plan && (plan.op !== "answer" || hasStructuralFilters(plan))) {
+    try {
+      const result = await executeMailQuery(plan, accountId);
+      const quoted = Math.min(result.messages.length, contextSize(plan));
+      queryResults = formatMailQueryResult(plan, result, quoted);
+      results = result.messages;
+    } catch (err) {
+      console.warn("[askInbox] query plan failed, using retrieval only:", err);
+    }
   }
 
-  if (results.length === 0) {
+  // Step 2 — content questions (and filtered ones that found nothing) use
+  // relevance retrieval. A count of zero is an answer, not a miss.
+  if (results == null || (results.length === 0 && plan?.op === "answer")) {
+    results = await retrieveRelevant(question, accountId);
+  }
+
+  if (results.length === 0 && !queryResults) {
     return {
       answer: "I couldn't find any relevant emails for your question. Try a different question or check your search terms.",
       sourceMessages: [],
     };
   }
+
+  const quotedCount = contextSize(plan);
 
   // Short positional markers ("[#3]") instead of the raw message id: models
   // mangle 55-char ids (one dropped UUID character breaks every citation),
@@ -227,12 +272,24 @@ export async function askMyInbox(
   // an excerpt pulled from the message here.
   const needExcerpt = results
     .filter((r) => !r.chunk_text)
-    .slice(0, CONTEXT_MESSAGES)
+    .slice(0, quotedCount)
     .map((r) => ({ accountId: r.account_id, messageId: r.message_id }));
-  const excerpts = await getMessageExcerpts(needExcerpt, CONTEXT_EXCERPT_CHARS);
+  const contextRefs = results
+    .slice(0, quotedCount)
+    .map((r) => ({ accountId: r.account_id, messageId: r.message_id }));
+  // Attachment names go to the model with every mail: a question about a
+  // file ("where is the Lens balance sheet?") needs the file's name, and the
+  // body rarely spells it out.
+  const [excerpts, attachmentNames] = await Promise.all([
+    getMessageExcerpts(needExcerpt, plan?.op === "list" ? LIST_EXCERPT_CHARS : CONTEXT_EXCERPT_CHARS),
+    getAttachmentNamesForMessages(contextRefs).catch((err) => {
+      console.warn("[askInbox] attachment names unavailable:", err);
+      return new Map<string, string[]>();
+    }),
+  ]);
 
   const context = results
-    .slice(0, CONTEXT_MESSAGES)
+    .slice(0, quotedCount)
     .map((r, i) => {
       const date = new Date(r.date).toLocaleDateString("en-US", {
         month: "short",
@@ -247,10 +304,12 @@ export async function askMyInbox(
         excerpts.get(r.message_id) ||
         r.snippet ||
         "";
-      return `[#${i + 1}]\nFrom: ${from}\nDate: ${date}\nSubject: ${r.subject ?? "(no subject)"}\nContent: ${body}`;
+      const names = attachmentNames.get(r.message_id);
+      const attachments = names?.length ? `\nAttachments: ${names.join(", ")}` : "";
+      return `[#${i + 1}]\nFrom: ${from}\nDate: ${date}\nSubject: ${r.subject ?? "(no subject)"}${attachments}\nContent: ${body}`;
     })
     .join("\n---\n");
 
-  const answer = await callAskInbox(question, accountId, context);
+  const answer = await callAskInbox(question, accountId, context, queryResults);
   return { answer, sourceMessages: results };
 }

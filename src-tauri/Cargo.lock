@@ -3009,6 +3009,7 @@ dependencies = [
  "tokio",
  "tokio-native-tls",
  "tray-item",
+ "unicode-normalization",
  "utf7-imap",
  "windows 0.58.0",
 ]

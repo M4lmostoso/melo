@@ -52,14 +52,14 @@ function looksLikeSignature(block: string, tokens: string[]): boolean {
  * Newest signature-like block among the sender's latest 3 messages.
  * Two phases: filter columns sit after the body columns, so scanning them for
  * every row of a prolific sender walks each body's overflow chain. Phase A
- * reads only leading columns via idx_messages_from; phase B filters <=20 rows
+ * reads only leading columns via idx_messages_from_lower; phase B filters <=20 rows
  * by primary key.
  */
 async function latestSignatureBlock(email: string, tokens: string[]): Promise<string> {
   const db = await getDb();
   const candidates = await db.select<{ account_id: string; id: string; date: number }[]>(
-    "SELECT account_id, id, date FROM messages WHERE from_address = $1 ORDER BY date DESC LIMIT 20",
-    [email],
+    "SELECT account_id, id, date FROM messages WHERE LOWER(from_address) = $1 ORDER BY date DESC LIMIT 20",
+    [email.trim().toLowerCase()],
   );
   if (candidates.length === 0) return "";
   const params: unknown[] = [];

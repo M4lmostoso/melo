@@ -10,7 +10,7 @@ vi.mock("@/services/db/connection", async (importOriginal) => {
 });
 
 import { getDb } from "@/services/db/connection";
-import { searchAttachments, countAttachments, foldForSearch, getAttachmentSenders, upsertAttachment, getAttachmentsForMessage } from "./attachments";
+import { searchAttachments, countAttachments, foldForSearch, buildFoldedGlob, getAttachmentSenders, upsertAttachment, getAttachmentsForMessage } from "./attachments";
 import { createMockDb } from "@/test/mocks";
 
 const mockDb = createMockDb();
@@ -49,18 +49,20 @@ describe("attachments DB service", () => {
       expect(params).toEqual(["acc-1", 50, 100]);
     });
 
-    it("filters in SQL before paging, one LIKE clause per search word", async () => {
+    it("filters in SQL before paging, one GLOB clause per search word", async () => {
       mockDb.select.mockResolvedValueOnce([]);
 
       await searchAttachments(["acc-1", "acc-2"], { query: "  Fattura  Marzo ", sender: "bob@x.it", type: "pdfs" });
 
       const [sql, params] = mockDb.select.mock.calls[0]!;
-      expect(sql).toContain("LIKE $3 ESCAPE");
-      expect(sql).toContain("LIKE $4 ESCAPE");
+      expect(sql).toContain("GLOB $3");
+      expect(sql).toContain("GLOB $4");
       expect(sql).toContain("m.from_address = $5");
       expect(sql).toContain("'%.pdf'");
-      expect(sql.indexOf("LIKE $3")).toBeLessThan(sql.indexOf("LIMIT"));
-      expect(params).toEqual(["acc-1", "acc-2", "%fattura%", "%marzo%", "bob@x.it", 200, 0]);
+      expect(sql.indexOf("GLOB $3")).toBeLessThan(sql.indexOf("LIMIT"));
+      expect(params).toEqual([
+        "acc-1", "acc-2", buildFoldedGlob("fattura"), buildFoldedGlob("marzo"), "bob@x.it", 200, 0,
+      ]);
     });
 
     it("folds accents and case in the search text", async () => {
@@ -69,21 +71,26 @@ describe("attachments DB service", () => {
       await searchAttachments(["acc-1"], { query: "PERCHÉ Città" });
 
       const [sql, params] = mockDb.select.mock.calls[0]!;
-      expect(params).toEqual(["acc-1", "%perche%", "%citta%", 200, 0]);
-      // The columns are folded the same way in SQL.
-      expect(sql).toContain("'é', 'e'");
-      expect(sql).toContain("'É', 'e'");
-      expect(sql).toContain("'\u0301', ''");
+      expect(params).toEqual(["acc-1", buildFoldedGlob("perche"), buildFoldedGlob("citta"), 200, 0]);
+      // Combining marks are dropped from the columns in SQL.
+      expect(sql).toContain("'́', ''");
     });
 
-    it("escapes LIKE wildcards in the search text", async () => {
+    it("keeps the SQL shallow enough for the bundled SQLite parser", async () => {
       mockDb.select.mockResolvedValueOnce([]);
 
-      await searchAttachments(["acc-1"], { query: "50%_off" });
+      await searchAttachments(["acc-1"], { query: "perché" });
 
-      const [sql, params] = mockDb.select.mock.calls[0]!;
-      expect(sql).toContain("ESCAPE '\\'");
-      expect(params[1]).toBe("%50\\%\\_off%");
+      // SQLite 3.45 (YYSTACKDEPTH 100) overflows past ~25 nested calls: a
+      // 111-deep REPLACE chain made every search fail with "parser stack overflow".
+      const [sql] = mockDb.select.mock.calls[0]!;
+      let depth = 0;
+      let maxDepth = 0;
+      for (const ch of sql as string) {
+        if (ch === "(") maxDepth = Math.max(maxDepth, ++depth);
+        else if (ch === ")") depth--;
+      }
+      expect(maxDepth).toBeLessThanOrEqual(18);
     });
 
     it("excludes attachments of mail in Trash or Spam", async () => {
@@ -180,5 +187,19 @@ describe("attachments DB service", () => {
       expect(foldForSearch("ÀÈÌÒÙ ñ ç")).toBe("aeiou n c");
       expect(foldForSearch("Øresund Łódź Straße")).toBe("oresund lodz strasse");
     });
+  });
+});
+
+describe("buildFoldedGlob", () => {
+  it("turns each accentable letter into a class of its variants", () => {
+    const glob = buildFoldedGlob("perche");
+    expect(glob.startsWith("*p[e")).toBe(true);
+    expect(glob).toContain("é");
+    expect(glob).toContain("É");
+    expect(glob.endsWith("*")).toBe(true);
+  });
+
+  it("escapes GLOB wildcards in the search text", () => {
+    expect(buildFoldedGlob("50%_*?[x]")).toBe("*50%_[*][?][[]x]*");
   });
 });

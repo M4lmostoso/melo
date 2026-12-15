@@ -524,4 +524,12 @@ export const MIGRATIONS_IMAP = [
       WHERE id = 'sf-attachments' AND icon IN ('Paperclip', 'FileStack');
     `,
   },
+  {
+    version: 82,
+    description:
+      "Case-insensitive sender lookups: messages keep the From address as written ('D.Gando@…') while contacts store it lowercased, so the contact sidebar's exact match counted 0 mails for every sender who capitalises their address. Queries now compare LOWER(from_address); this index keeps them off a full scan.",
+    sql: `
+      CREATE INDEX IF NOT EXISTS idx_messages_from_lower ON messages(LOWER(from_address));
+    `,
+  },
 ];

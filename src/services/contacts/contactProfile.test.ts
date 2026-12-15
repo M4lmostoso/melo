@@ -195,7 +195,7 @@ describe("refreshContactProfile", () => {
   it("phase A selects only leading columns with LIMIT 20", async () => {
     await refreshContactProfile("mario@acme.it", "Mario");
     const sql = String(select.mock.calls[0][0]);
-    expect(sql).toContain("SELECT account_id, id, date FROM messages WHERE from_address = $1");
+    expect(sql).toContain("SELECT account_id, id, date FROM messages WHERE LOWER(from_address) = $1");
     expect(sql).toContain("LIMIT 20");
     expect(sql).not.toMatch(/body_|is_draft|is_trashed|imap_folder|gmail_label_ids/);
     expect(String(select.mock.calls[1][0])).toContain("is_trashed = 0");

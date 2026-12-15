@@ -106,7 +106,7 @@ export async function searchContacts(
     `SELECT c.id, c.email,
        COALESCE(c.display_name, (
          SELECT from_name FROM messages
-         WHERE from_address = c.email AND from_name IS NOT NULL AND from_name != ''
+         WHERE LOWER(from_address) = c.email AND from_name IS NOT NULL AND from_name != ''
          ORDER BY date DESC LIMIT 1
        )) as display_name,
        c.avatar_url, c.frequency, c.last_contacted_at, c.notes
@@ -115,14 +115,14 @@ export async function searchContacts(
         OR c.display_name LIKE $1
         OR EXISTS (
           SELECT 1 FROM messages
-          WHERE from_address = c.email AND from_name LIKE $1
+          WHERE LOWER(from_address) = c.email AND from_name LIKE $1
         )
      ORDER BY
        CASE
          -- Tier 0: matches a stored contact name (display_name in the DB)
          WHEN c.display_name LIKE $1 THEN 0
          -- Tier 1: matches a name associated with the email in past messages
-         WHEN EXISTS (SELECT 1 FROM messages WHERE from_address = c.email AND from_name LIKE $1) THEN 1
+         WHEN EXISTS (SELECT 1 FROM messages WHERE LOWER(from_address) = c.email AND from_name LIKE $1) THEN 1
          -- Tier 2: matches only on the email address itself
          ELSE 2
        END,
@@ -343,7 +343,7 @@ export async function getContactStats(
   const db = await getDb();
   const rows = await db.select<{ cnt: number; first_date: number | null; last_date: number | null }[]>(
     `SELECT COUNT(*) as cnt, MIN(date) as first_date, MAX(date) as last_date
-     FROM messages WHERE from_address = $1`,
+     FROM messages WHERE LOWER(from_address) = $1`,
     [normalizeEmail(email)],
   );
   const row = rows[0];
@@ -374,7 +374,7 @@ export async function getRecentThreadsWithContact(
     `SELECT DISTINCT t.id as thread_id, t.subject, t.last_message_at
      FROM threads t
      INNER JOIN messages m ON m.account_id = t.account_id AND m.thread_id = t.id
-     WHERE m.from_address = $1
+     WHERE LOWER(m.from_address) = $1
      ORDER BY t.last_message_at DESC
      LIMIT $2`,
     [normalizeEmail(email), limit],
@@ -418,7 +418,7 @@ export async function getAttachmentsFromContact(
     `SELECT a.id, a.message_id, a.account_id, a.filename, a.mime_type, a.size, m.date
      FROM attachments a
      INNER JOIN messages m ON m.account_id = a.account_id AND m.id = a.message_id
-     WHERE m.from_address = $1 AND a.is_inline = 0 AND a.filename IS NOT NULL
+     WHERE LOWER(m.from_address) = $1 AND a.is_inline = 0 AND a.filename IS NOT NULL
      ORDER BY m.date DESC
      LIMIT $2`,
     [normalizeEmail(email), limit],
@@ -437,7 +437,7 @@ export async function searchContactAttachments(
     `SELECT a.id, a.message_id, a.account_id, a.filename, a.mime_type, a.size, m.date
      FROM attachments a
      INNER JOIN messages m ON m.account_id = a.account_id AND m.id = a.message_id
-     WHERE m.from_address = $1 AND a.is_inline = 0 AND a.filename IS NOT NULL
+     WHERE LOWER(m.from_address) = $1 AND a.is_inline = 0 AND a.filename IS NOT NULL
        AND a.filename LIKE $2 ESCAPE '\\'
      ORDER BY m.date DESC
      LIMIT $3`,
@@ -505,7 +505,7 @@ export async function getLatestAuthResult(
   const db = await getDb();
   const rows = await db.select<{ auth_results: string | null }[]>(
     `SELECT auth_results FROM messages
-     WHERE from_address = $1 AND auth_results IS NOT NULL
+     WHERE LOWER(from_address) = $1 AND auth_results IS NOT NULL
      ORDER BY date DESC LIMIT 1`,
     [normalizeEmail(email)],
   );
