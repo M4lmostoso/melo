@@ -204,6 +204,10 @@ export function SwipeableThreadCard(props: SwipeableThreadCardProps) {
         -(SWIPE_MAX * 2),
         Math.min(SWIPE_MAX * 2, rawX.current - e.deltaX * WHEEL_SCALE * WHEEL_DAMPING * resistance),
       );
+      // No right swipe (snooze) in Trash or Drafts: the card never moves right.
+      if (isTrashViewRef.current || isDraftsViewRef.current) {
+        rawX.current = Math.min(0, rawX.current);
+      }
 
       // ④ Latch — once past WHEEL_LATCH_PX we mark the gesture locked-in
       //    (the angle check above is already bypassed once wheelActive is true)
