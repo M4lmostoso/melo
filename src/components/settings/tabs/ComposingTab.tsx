@@ -15,6 +15,8 @@ export function ComposingTab() {
   const setSendAndArchive = useUIStore((s) => s.setSendAndArchive);
   const signatureWhiteTransparent = useUIStore((s) => s.signatureWhiteTransparent);
   const setSignatureWhiteTransparent = useUIStore((s) => s.setSignatureWhiteTransparent);
+  const spellcheckEnabled = useUIStore((s) => s.spellcheckEnabled);
+  const setSpellcheckEnabled = useUIStore((s) => s.setSpellcheckEnabled);
   const composerFontFamily = useUIStore((s) => s.composerFontFamily);
   const setComposerFontFamily = useUIStore((s) => s.setComposerFontFamily);
   const composerFontSize = useUIStore((s) => s.composerFontSize);
@@ -81,6 +83,12 @@ export function ComposingTab() {
             <option value="manual">{t("settings.composing.markAsReadManual")}</option>
           </select>
         </SettingRow>
+        <ToggleRow
+          label={t("settings.composing.spellcheck")}
+          description={t("settings.composing.spellcheckDesc")}
+          checked={spellcheckEnabled}
+          onToggle={() => setSpellcheckEnabled(!spellcheckEnabled)}
+        />
       </Section>
 
       <Section title={t("settings.composing.sections.style")}>

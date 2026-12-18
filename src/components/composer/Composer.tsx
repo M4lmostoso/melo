@@ -6,6 +6,10 @@ import Image from "@tiptap/extension-image";
 import { TextStyle } from "@tiptap/extension-text-style";
 import { Color } from "@tiptap/extension-color";
 import { FontFamily, FontSize } from "./tiptapExtensions";
+import { SpellCheck } from "./spellcheck/SpellCheckExtension";
+import { useSpellCheckMenu } from "./spellcheck/useSpellCheckMenu";
+import { htmlToHintText } from "./spellcheck/hintText";
+import { userPartBoundary } from "./spellcheck/userPart";
 
 import { Clock, X, Pencil, Check } from "lucide-react";
 
@@ -259,6 +263,9 @@ export function Composer() {
     [to, cc, bcc, setTo, setCc, setBcc],
   );
 
+  // The body the editor is created with, before onUpdate normalises it in the
+  // store (getHTML drops the signature / quote wrappers the spell check looks for).
+  const initialBodyHtmlRef = useRef(useComposerStore.getState().bodyHtml);
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -276,6 +283,16 @@ export function Composer() {
       Color,
       FontFamily,
       FontSize,
+      SpellCheck.configure({
+        enabled: () => useUIStore.getState().spellcheckEnabled,
+        getHintText: () => {
+          const { mode, quotedHtml: quoted } = useComposerStore.getState();
+          return mode === "new" ? null : htmlToHintText(quoted);
+        },
+        // A reopened draft / edited scheduled mail carries signature + quote in
+        // the body: check only the user's part of it (and what is typed later).
+        initialUserRangeEnd: (schema) => userPartBoundary(initialBodyHtmlRef.current, schema),
+      }),
     ],
     content: useComposerStore.getState().bodyHtml,
     onUpdate: ({ editor: ed }) => {
@@ -318,6 +335,8 @@ export function Composer() {
       attributes: {
         class:
           "prose prose-sm max-w-none px-4 py-3 min-h-[200px] focus:outline-none text-text-primary",
+        // Melo's checker replaces the native one (no double underline).
+        spellcheck: "false",
       },
       handleDrop: (_view, event) => {
         if (event.dataTransfer?.files?.length) return true;
@@ -325,6 +344,7 @@ export function Composer() {
       },
     },
   });
+  const { menu: spellMenu } = useSpellCheckMenu(editor);
 
 
   // Fetch thread messages and sender past replies for AI panel when composing a reply
@@ -1264,6 +1284,7 @@ const getFullHtml = useCallback(() => {
               } as React.CSSProperties}
             >
               <EditorContent editor={editor} />
+              {spellMenu}
             </div>
             {signatureHtml && (
               <div className="px-4 py-2 border-t border-border-secondary text-xs text-text-tertiary">

@@ -146,6 +146,20 @@ describe("uiStore", () => {
     expect(useUIStore.getState().signatureWhiteTransparent).toBe(false);
   });
 
+  it("spellcheckEnabled defaults to true", () => {
+    expect(useUIStore.getInitialState().spellcheckEnabled).toBe(true);
+  });
+
+  it("setSpellcheckEnabled(false) persists \"false\"", () => {
+    useUIStore.getState().setSpellcheckEnabled(false);
+    expect(setSetting).toHaveBeenCalledWith("spellcheck_enabled", "false");
+    expect(useUIStore.getState().spellcheckEnabled).toBe(false);
+
+    useUIStore.getState().setSpellcheckEnabled(true);
+    expect(setSetting).toHaveBeenCalledWith("spellcheck_enabled", "true");
+    expect(useUIStore.getState().spellcheckEnabled).toBe(true);
+  });
+
   it("setSendAndArchive should persist to DB and update state", () => {
     expect(useUIStore.getState().sendAndArchive).toBe(false);
 

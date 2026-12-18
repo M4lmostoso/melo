@@ -68,7 +68,12 @@ tikv-jemallocator = "0.6"
 tikv-jemalloc-sys = "0.6"
 # NSProcessInfo activity assertion: keeps App Nap from suspending the app while
 # minimized / hidden in the tray, where the sync timers would otherwise stop.
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSProcessInfo", "NSString"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSProcessInfo", "NSString", "NSArray", "NSRange", "NSDictionary", "NSValue", "NSObjCRuntime"] }
+# Composer spell checker (spellcheck.rs): NSSpellChecker for misspellings and
+# guesses, NLLanguageRecognizer for the per-paragraph language.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSSpellChecker"] }
+objc2-natural-language = { version = "0.3", default-features = false, features = ["std", "NLLanguage", "NLLanguageRecognizer"] }
 
 [target.'cfg(target_os = "linux")'.dependencies.tikv-jemallocator]
 version = "0.6"

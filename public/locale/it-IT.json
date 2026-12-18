@@ -851,6 +851,11 @@
     }
   },
   "composer": {
+    "spellcheck": {
+      "noSuggestions": "Nessun suggerimento",
+      "ignore": "Ignora",
+      "addToDictionary": "Aggiungi al dizionario"
+    },
     "aiAssist": {
       "title": "Assistente AI",
       "notAvailable": "AI non disponibile. Configura nelle Impostazioni.",
@@ -1324,6 +1329,8 @@
       "sendAndArchiveDesc": "Archivia automaticamente i thread dopo aver inviato una risposta",
       "signatureWhiteTransparent": "Bianco trasparente nelle immagini di firma",
       "signatureWhiteTransparentDesc": "In tema scuro lo sfondo bianco dei loghi nelle firme diventa trasparente (solo visualizzazione, le mail inviate non cambiano)",
+      "spellcheck": "Controllo ortografico",
+      "spellcheckDesc": "Sottolinea le parole con errori mentre scrivi, nella lingua di ogni paragrafo (macOS)",
       "defaultReplyAction": "Azione risposta predefinita",
       "replyActionReply": "Rispondi",
       "replyActionReplyAll": "Rispondi a tutti",

@@ -617,6 +617,8 @@ html.ui-cards .glass-panel.cards-bare {
     overflow-x: auto;
 }
 .ProseMirror img { max-width: 100%; height: auto; }
+/* Spell checker (SpellCheckExtension): editor decoration only, never in the sent HTML. */
+.melo-misspelled { text-decoration: underline wavy var(--color-danger); text-decoration-skip-ink: none; text-underline-offset: 2px; }
 /* Signature "white → transparent" (Settings → Composing → Signatures), dark theme only.
    The #melo-w2a SVG filter is rendered next to the signature preview. */
 /* Images whose background is already transparent (.melo-sig-alpha, see signatureAlpha.ts) are left alone. */

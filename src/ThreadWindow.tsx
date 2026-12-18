@@ -104,6 +104,10 @@ export default function ThreadWindow() {
           useUIStore.setState({ signatureWhiteTransparent: true });
         }
 
+        // Restore spell check (default on: absent = on)
+        const savedSpellcheck = await getSetting("spellcheck_enabled");
+        useUIStore.setState({ spellcheckEnabled: savedSpellcheck !== "false" });
+
         // Load accounts into store
         const dbAccounts = await getAllAccounts();
         const mapped = dbAccounts.map((a) => ({

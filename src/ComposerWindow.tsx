@@ -83,6 +83,10 @@ export default function ComposerWindow() {
           useUIStore.setState({ signatureWhiteTransparent: true });
         }
 
+        // Restore spell check (default on: absent = on)
+        const savedSpellcheck = await getSetting("spellcheck_enabled");
+        useUIStore.setState({ spellcheckEnabled: savedSpellcheck !== "false" });
+
         // Restore composer font family
         const savedComposerFont = await getSetting("composer_font_family");
         if (

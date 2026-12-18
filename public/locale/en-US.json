@@ -851,6 +851,11 @@
     }
   },
   "composer": {
+    "spellcheck": {
+      "noSuggestions": "No suggestions",
+      "ignore": "Ignore",
+      "addToDictionary": "Add to dictionary"
+    },
     "aiAssist": {
       "title": "AI Assistant",
       "notAvailable": "AI not available. Configure in Settings.",
@@ -1324,6 +1329,8 @@
       "sendAndArchiveDesc": "Automatically archive threads after sending a reply",
       "signatureWhiteTransparent": "Transparent white in signature images",
       "signatureWhiteTransparentDesc": "In dark mode, the white background of signature logos becomes transparent (display only; sent mail is unchanged)",
+      "spellcheck": "Spell check",
+      "spellcheckDesc": "Underline misspelled words while you write, in the language of each paragraph (macOS)",
       "defaultReplyAction": "Default reply action",
       "replyActionReply": "Reply",
       "replyActionReplyAll": "Reply All",

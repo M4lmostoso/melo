@@ -86,6 +86,8 @@ interface UIState {
   sendAndArchive: boolean;
   /** Dark theme: make the white of signature images transparent (display only). */
   signatureWhiteTransparent: boolean;
+  /** Underline misspelled words in the editors (`spellcheck_enabled`, default on). */
+  spellcheckEnabled: boolean;
   /** Show the thread's user labels as chips in the thread list. */
   showThreadLabels: boolean;
   composerFontFamily: ComposerFontFamily;
@@ -122,6 +124,7 @@ interface UIState {
   setColorTheme: (theme: ColorThemeId) => void;
   setSendAndArchive: (enabled: boolean) => void;
   setSignatureWhiteTransparent: (enabled: boolean) => void;
+  setSpellcheckEnabled: (enabled: boolean) => void;
   setShowThreadLabels: (enabled: boolean) => void;
   setComposerFontFamily: (family: ComposerFontFamily) => void;
   setComposerFontSize: (size: ComposerFontSize) => void;
@@ -159,6 +162,7 @@ export const useUIStore = create<UIState>((set) => ({
   colorTheme: DEFAULT_COLOR_THEME,
   sendAndArchive: false,
   signatureWhiteTransparent: false,
+  spellcheckEnabled: true,
   showThreadLabels: true,
   composerFontFamily: "system",
   composerFontSize: "14px",
@@ -250,6 +254,10 @@ export const useUIStore = create<UIState>((set) => ({
       .catch(() => {
         // Non-Tauri context (tests / browser dev): nothing else to notify.
       });
+  },
+  setSpellcheckEnabled: (spellcheckEnabled) => {
+    setSetting("spellcheck_enabled", String(spellcheckEnabled)).catch(() => {});
+    set({ spellcheckEnabled });
   },
   setShowThreadLabels: (showThreadLabels) => {
     setSetting("show_thread_labels", String(showThreadLabels)).catch(() => {});

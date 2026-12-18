@@ -30,6 +30,7 @@ use tauri_plugin_autostart::MacosLauncher;
 mod commands;
 mod imap;
 mod oauth;
+mod spellcheck;
 pub mod smtp;
 mod vector_search;
 
@@ -465,6 +466,13 @@ pub fn run() {
             close_window_deferred,
             log_startup_stage,
             open_devtools,
+            spellcheck::spell_check_paragraphs,
+            spellcheck::spell_suggest,
+            spellcheck::spell_detect_language,
+            spellcheck::spell_learn,
+            spellcheck::spell_ignore,
+            spellcheck::spell_open_document,
+            spellcheck::spell_close_document,
             commands::imap_test_connection,
             commands::parse_eml_file,
             commands::imap_list_folders,

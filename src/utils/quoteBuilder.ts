@@ -32,7 +32,7 @@ function quoteSender(msg: QuotableMessage): string {
   return escapeHtml(formatAddress({ name: msg.from_name ?? null, email }));
 }
 
-const QUOTE_STYLE =
+export const QUOTE_STYLE =
   "border-left:2px solid #ccc;padding-left:12px;margin-left:0;color:#666;margin-bottom:8px";
 
 /**

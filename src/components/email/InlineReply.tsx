@@ -21,6 +21,9 @@ import {
 } from "@/services/ai/writingStyleService";
 import type { DbMessage } from "@/services/db/messages";
 import type { Thread } from "@/stores/threadStore";
+import { SpellCheck } from "@/components/composer/spellcheck/SpellCheckExtension";
+import { useSpellCheckMenu } from "@/components/composer/spellcheck/useSpellCheckMenu";
+import { htmlToHintText } from "@/components/composer/spellcheck/hintText";
 
 type ReplyMode = "reply" | "replyAll" | "forward";
 
@@ -53,6 +56,9 @@ export function InlineReply({ thread, messages, accountId, noReply, onSent, onFo
   const autoDraftAbortRef = useRef(false);
 
   const lastMessage = messages[messages.length - 1];
+  // Read by the spell checker's language hint, once per editor instance.
+  const lastMessageRef = useRef(lastMessage);
+  lastMessageRef.current = lastMessage;
 
   const editor = useEditor({
     extensions: [
@@ -60,14 +66,25 @@ export function InlineReply({ thread, messages, accountId, noReply, onSent, onFo
       Placeholder.configure({
         placeholder: t("email.inlineReply.reply") + "...",
       }),
+      SpellCheck.configure({
+        enabled: () => useUIStore.getState().spellcheckEnabled,
+        getHintText: () => {
+          const msg = lastMessageRef.current;
+          if (!msg) return null;
+          return msg.body_text?.trim() || htmlToHintText(msg.body_html) || msg.snippet?.trim() || null;
+        },
+      }),
     ],
     content: "",
     editorProps: {
       attributes: {
         class: "prose prose-sm max-w-none px-3 py-2 min-h-[80px] max-h-[200px] overflow-y-auto focus:outline-none text-text-primary text-sm",
+        // Melo's checker replaces the native one (no double underline).
+        spellcheck: "false",
       },
     },
   });
+  const { menu: spellMenu } = useSpellCheckMenu(editor);
 
   const loadAutoDraft = useCallback(async (draftMode: AutoDraftMode) => {
     if (!editor) return;
@@ -405,6 +422,7 @@ export function InlineReply({ thread, messages, accountId, noReply, onSent, onFo
       {/* Editor */}
       <div className="relative">
         <EditorContent editor={editor} />
+        {spellMenu}
         {autoDraftLoading && (
           <div className="absolute inset-0 flex items-center justify-center bg-bg-primary/60 backdrop-blur-[1px]">
             <div className="flex items-center gap-2 text-xs text-text-secondary">

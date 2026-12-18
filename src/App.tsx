@@ -976,6 +976,10 @@ export default function App() {
           ui.setSignatureWhiteTransparent(true);
         }
 
+        // Restore spell check (default on: absent = on)
+        const savedSpellcheck = await getSetting("spellcheck_enabled");
+        useUIStore.setState({ spellcheckEnabled: savedSpellcheck !== "false" });
+
         // Restore thread-list label chips (default on)
         const savedShowLabels = await getSetting("show_thread_labels");
         if (savedShowLabels === "false") {
