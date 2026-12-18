@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
-import { undo } from "@tiptap/pm/history";
+import { undo, redo } from "@tiptap/pm/history";
 import type { ParagraphInput, ParagraphResult } from "@/services/spellcheck/spellcheckClient";
 
 vi.mock("@/services/spellcheck/spellcheckClient", () => ({
@@ -19,9 +19,12 @@ import {
   misspellingAt,
   replaceMisspelling,
   dropWordDecorations,
+  reseedUserRangesFromHtml,
+  rememberDeletedUserTexts,
   type SpellCheckOptions,
 } from "./SpellCheckExtension";
 import { userPartBoundary } from "./userPart";
+import { useUIStore } from "@/stores/uiStore";
 
 const checkMock = vi.mocked(client.checkParagraphs);
 
@@ -45,12 +48,14 @@ function fakeCheck(paragraphs: ParagraphInput[]): ParagraphResult[] {
 let editor: Editor | null = null;
 
 function makeEditor(content: string, opts: Partial<SpellCheckOptions> = {}): Editor {
+  return makeEditorWith(content, { enabled: () => true, ...opts });
+}
+
+/** No `enabled` override: the extension follows uiStore's `spellcheckEnabled`. */
+function makeEditorWith(content: string, opts: Partial<SpellCheckOptions>): Editor {
   editor = new Editor({
     element: document.createElement("div"),
-    extensions: [
-      StarterKit,
-      SpellCheck.configure({ enabled: () => true, ...opts }),
-    ],
+    extensions: [StarterKit, SpellCheck.configure(opts)],
     content,
   });
   return editor;
@@ -77,6 +82,8 @@ async function flush(): Promise<void> {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.clearAllMocks();
+  useUIStore.setState({ spellcheckEnabled: true });
   checkMock.mockReset();
   checkMock.mockImplementation(async (ps) => fakeCheck(ps));
 });
@@ -342,12 +349,285 @@ describe("SpellCheck extension", () => {
   });
 
   it("opens and closes the spell document", async () => {
-    const ed = makeEditor("<p></p>");
+    const ed = makeEditor("<p>ciao</p>");
     await vi.advanceTimersByTimeAsync(0);
+    await flush();
+    expect(client.openSpellDocument).not.toHaveBeenCalled(); // opened by the first cycle, not at creation
+    await vi.advanceTimersByTimeAsync(400);
     await flush();
     expect(client.openSpellDocument).toHaveBeenCalled();
     ed.destroy();
     await flush();
     expect(client.closeSpellDocument).toHaveBeenCalledWith(7);
+  });
+
+  it("disabled opens no spell document and detects no hint until enabled", async () => {
+    let on = false;
+    makeEditor("<p>tesot ok</p>", { enabled: () => on, getHintText: () => "ciao a tutti" });
+    await vi.advanceTimersByTimeAsync(2000);
+    await flush();
+    expect(client.openSpellDocument).not.toHaveBeenCalled();
+    expect(client.detectLanguage).not.toHaveBeenCalled();
+    expect(checkMock).not.toHaveBeenCalled();
+    on = true;
+    editor!.commands.insertContentAt(editor!.state.doc.content.size - 1, "!");
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(client.openSpellDocument).toHaveBeenCalledTimes(1);
+    expect(client.detectLanguage).toHaveBeenCalledWith("ciao a tutti");
+    expect(checkMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("turning the setting off clears the underlines at once, on re-checks at once", async () => {
+    const ed = makeEditorWith("<p>tesot ok</p>", {});
+    ed.commands.setTextSelection(ed.state.doc.content.size - 1);
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(decorated(ed)).toEqual(["tesot"]);
+
+    useUIStore.setState({ spellcheckEnabled: false }); // no timer advanced
+    expect(decorated(ed)).toEqual([]);
+    expect(misspellingAt(ed.state, 3)).toBeNull();
+
+    checkMock.mockClear();
+    useUIStore.setState({ spellcheckEnabled: true });
+    await vi.advanceTimersByTimeAsync(0); // no debounce
+    await flush();
+    expect(checkMock).toHaveBeenCalledTimes(1);
+    expect(decorated(ed)).toEqual(["tesot"]);
+  });
+
+  it("a check in flight when the setting turns off draws nothing", async () => {
+    let release: (r: ParagraphResult[]) => void = () => {};
+    let sent: ParagraphInput[] = [];
+    checkMock.mockImplementationOnce(
+      (ps) =>
+        new Promise((resolve) => {
+          sent = ps;
+          release = resolve;
+        }),
+    );
+    const ed = makeEditorWith("<p>tesot ok</p>", {});
+    ed.commands.setTextSelection(ed.state.doc.content.size - 1);
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    useUIStore.setState({ spellcheckEnabled: false });
+    release(fakeCheck(sent));
+    await flush();
+    expect(decorated(ed)).toEqual([]);
+  });
+
+  it("quote editor: inserted content (template, AI insert) is user text, setContent is not", async () => {
+    const ed = makeEditor("<p>erore</p>", { trackUserRanges: true });
+    ed.commands.setTextSelection(ed.state.doc.content.size - 1);
+    ed.commands.insertContent(" tesot ok"); // not typed: a template / AI insert
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(decorated(ed)).toEqual(["tesot"]);
+    ed.commands.setContent("<p>erore tesot ok, citato</p>"); // whole document replaced
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(decorated(ed)).toEqual([]);
+  });
+
+  it("quote editor: redo restores user text as user text", async () => {
+    const ed = makeEditor("<p>erore</p>", { trackUserRanges: true });
+    ed.commands.setTextSelection(ed.state.doc.content.size - 1);
+    typeText(ed, " tesot ok");
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(decorated(ed)).toEqual(["tesot"]);
+    undo(ed.state, ed.view.dispatch);
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(ed.state.doc.textContent).toBe("erore");
+    expect(decorated(ed)).toEqual([]);
+    redo(ed.state, ed.view.dispatch);
+    ed.commands.setTextSelection(1);
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(ed.state.doc.textContent).toBe("erore tesot ok");
+    expect(decorated(ed)).toEqual(["tesot"]);
+  });
+
+  it("an input rule's text is user text", async () => {
+    const ed = makeEditor("<p>erore</p>", { trackUserRanges: true });
+    ed.commands.setTextSelection(ed.state.doc.content.size - 1);
+    // A transaction ProseMirror input rules dispatch: partial, not tagged as typed.
+    ed.view.dispatch(ed.state.tr.insertText(" tesot ok", ed.state.doc.content.size - 1));
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(decorated(ed)).toEqual(["tesot"]);
+  });
+
+  it("skips a paragraph too long to check without stopping at it", async () => {
+    const ed = makeEditor("<p></p>");
+    const filler = Array.from({ length: 55 }, (_, i) => `<p>${i % 10}${"a".repeat(999)}</p>`).join("");
+    ed.commands.setContent(`${filler}<p>${"b".repeat(10_001)}</p><p>riga tesot</p>`);
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    const sent = checkMock.mock.calls[0][0];
+    expect(sent.some((p) => p.text.length > 10_000)).toBe(false);
+    expect(sent).toHaveLength(56);
+    expect(sent[55].text).toBe("riga tesot");
+  });
+
+  it("a paragraph grown past the limit loses its underlines", async () => {
+    const ed = makeEditor("<p>tesot ok</p><p>altro</p>");
+    ed.commands.setTextSelection(ed.state.doc.content.size - 1);
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(decorated(ed)).toEqual(["tesot"]);
+    ed.commands.insertContentAt(9, "c".repeat(10_001));
+    ed.commands.insertContentAt(ed.state.doc.content.size - 1, " ok"); // keep a sendable paragraph changing
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(decorated(ed)).toEqual([]);
+  });
+
+  it("closeSpellDocument failure is logged", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.mocked(client.closeSpellDocument).mockRejectedValueOnce(new Error("boom"));
+    const ed = makeEditor("<p>tesot ok</p>");
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    ed.destroy();
+    await flush();
+    expect(warn).toHaveBeenCalledWith("[spellcheck] close document failed", expect.any(Error));
+    warn.mockRestore();
+  });
+
+  it("destroy with a pending debounce: no check, no throw, document closed", async () => {
+    const ed = makeEditor("<p>tesot ok</p>");
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(checkMock).toHaveBeenCalledTimes(1);
+    ed.commands.insertContentAt(ed.state.doc.content.size - 1, "!"); // debounce pending
+    ed.destroy();
+    await vi.advanceTimersByTimeAsync(2000);
+    await flush();
+    expect(checkMock).toHaveBeenCalledTimes(1);
+    expect(client.closeSpellDocument).toHaveBeenCalledWith(7);
+  });
+
+  it("destroy with a check in flight: no dispatch when it lands, document closed", async () => {
+    let release: (r: ParagraphResult[]) => void = () => {};
+    let sent: ParagraphInput[] = [];
+    checkMock.mockImplementationOnce(
+      (ps) =>
+        new Promise((resolve) => {
+          sent = ps;
+          release = resolve;
+        }),
+    );
+    const ed = makeEditor("<p>tesot ok</p>");
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    const dispatch = vi.spyOn(ed.view, "dispatch");
+    ed.destroy();
+    release(fakeCheck(sent));
+    await flush();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(client.closeSpellDocument).toHaveBeenCalledWith(7);
+  });
+
+  it("quote editor: undoing a deletion of the original quote does not make it user text", async () => {
+    const ed = makeEditor("<p>erore ok</p>", { trackUserRanges: true });
+    ed.commands.deleteRange({ from: 1, to: 6 }); // the user deletes the original "erore"
+    expect(ed.state.doc.textContent).toBe(" ok");
+    undo(ed.state, ed.view.dispatch);
+    expect(ed.state.doc.textContent).toBe("erore ok");
+    ed.commands.setTextSelection(ed.state.doc.content.size - 1);
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(checkMock).not.toHaveBeenCalled();
+    expect(decorated(ed)).toEqual([]);
+  });
+
+  it("quote editor: undoing a deletion of the user's text makes it user text again", async () => {
+    const ed = makeEditor("<p>erore ok</p>", { trackUserRanges: true });
+    ed.commands.setTextSelection(ed.state.doc.content.size - 1);
+    typeText(ed, " tesot");
+    ed.commands.setTextSelection(1); // cursor off the word
+    await vi.advanceTimersByTimeAsync(1000); // a separate undo step
+    await flush();
+    expect(decorated(ed)).toEqual(["tesot"]);
+    const end = ed.state.doc.content.size - 1;
+    ed.commands.deleteRange({ from: end - " tesot".length, to: end });
+    expect(ed.state.doc.textContent).toBe("erore ok");
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(decorated(ed)).toEqual([]);
+    undo(ed.state, ed.view.dispatch);
+    expect(ed.state.doc.textContent).toBe("erore ok tesot");
+    ed.commands.setTextSelection(1);
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(decorated(ed)).toEqual(["tesot"]);
+  });
+
+  it("AI rewrite of a reopened draft re-seeds the user part from the new body", async () => {
+    const draft = '<p>Ciao tesot</p><div class="melo-signature"><p>Mrio Rssi</p></div>';
+    const ed = makeEditor(draft, { initialUserRangeEnd: (schema) => userPartBoundary(draft, schema) });
+    const rewrite = '<p>Ciao erore e tesot</p><div class="melo-signature"><p>Mrio Rssi</p></div>';
+    ed.commands.setContent(rewrite); // what AiAssistPanel does…
+    reseedUserRangesFromHtml(ed, rewrite); // …followed by the re-seed
+    ed.commands.setTextSelection(ed.state.doc.content.size - 1);
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(decorated(ed)).toEqual(["erore", "tesot"]); // never the signature
+  });
+
+  it("AI rewrite without signature / quote markers: the whole doc is user text", async () => {
+    const draft = '<p>Ciao</p><div class="melo-signature"><p>Mrio Rssi</p></div>';
+    const ed = makeEditor(draft, { initialUserRangeEnd: (schema) => userPartBoundary(draft, schema) });
+    const rewrite = "<p>Ciao erore</p><p>Saluti tesot</p>";
+    ed.commands.setContent(rewrite);
+    reseedUserRangesFromHtml(ed, rewrite);
+    ed.commands.setTextSelection(1);
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(decorated(ed)).toEqual(["erore", "tesot"]);
+  });
+
+  it("re-seeding is a no-op outside user-range mode", async () => {
+    const ed = makeEditor("<p>ciao tesot</p>");
+    reseedUserRangesFromHtml(ed, '<p>x</p><div class="melo-signature"><p>y</p></div>');
+    expect(spellCheckPluginKey.getState(ed.state)!.userRangeMode).toBe(false);
+  });
+
+  it("undoing an AI rewrite of a reopened draft restores the original user ranges", async () => {
+    const draft = '<p>Ciao tesot</p><div class="melo-signature"><p>Mrio Rssi</p></div>';
+    const ed = makeEditor(draft, { initialUserRangeEnd: (schema) => userPartBoundary(draft, schema) });
+    const before = spellCheckPluginKey.getState(ed.state)!.userRanges;
+    const rewrite = "<p>Gentile cliente erore</p>"; // no markers: the whole rewrite is user text
+    ed.commands.setContent(rewrite);
+    reseedUserRangesFromHtml(ed, rewrite);
+    expect(spellCheckPluginKey.getState(ed.state)!.userRanges).toEqual([[0, ed.state.doc.content.size]]);
+    undo(ed.state, ed.view.dispatch);
+    expect(ed.getHTML()).toContain("Mrio Rssi");
+    expect(spellCheckPluginKey.getState(ed.state)!.userRanges).toEqual(before);
+    ed.commands.setTextSelection(ed.state.doc.content.size - 1);
+    await vi.advanceTimersByTimeAsync(400);
+    await flush();
+    expect(decorated(ed)).toEqual(["tesot"]); // the signature still unchecked
+    // Redo brings the rewrite back with its own (re-seeded) ranges.
+    redo(ed.state, ed.view.dispatch);
+    expect(spellCheckPluginKey.getState(ed.state)!.userRanges).toEqual([[0, ed.state.doc.content.size]]);
+  });
+
+  it("deleted user texts stay within the memory bounds", () => {
+    expect(rememberDeletedUserTexts([], ["x".repeat(5_001)])).toEqual([]); // too long: skipped
+    expect(rememberDeletedUserTexts([], ["x".repeat(5_000)])).toHaveLength(1);
+    let list: string[] = [];
+    for (let i = 0; i < 30; i++) list = rememberDeletedUserTexts(list, [`${i}`.padEnd(5_000, "x")]);
+    expect(list.reduce((n, t) => n + t.length, 0)).toBeLessThan(100_000);
+    expect(list[list.length - 1]!.startsWith("29")).toBe(true); // newest kept, oldest dropped
+    expect(list[0]!.startsWith("29")).toBe(false);
+    list = [];
+    for (let i = 0; i < 250; i++) list = rememberDeletedUserTexts(list, [`w${i}`]);
+    expect(list).toHaveLength(200);
+    expect(list[0]).toBe("w50");
   });
 });

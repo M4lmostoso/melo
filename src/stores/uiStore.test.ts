@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { useUIStore, isUiStyle } from "./uiStore";
+import { useUIStore, isUiStyle, restoreSpellcheckSetting } from "./uiStore";
 
 vi.mock("@/services/db/settings", () => ({
   setSetting: vi.fn(() => Promise.resolve()),
+  getSetting: vi.fn(() => Promise.resolve(null)),
 }));
 
-import { setSetting } from "@/services/db/settings";
+import { getSetting, setSetting } from "@/services/db/settings";
 
 describe("uiStore", () => {
   beforeEach(() => {
@@ -157,6 +158,22 @@ describe("uiStore", () => {
 
     useUIStore.getState().setSpellcheckEnabled(true);
     expect(setSetting).toHaveBeenCalledWith("spellcheck_enabled", "true");
+    expect(useUIStore.getState().spellcheckEnabled).toBe(true);
+  });
+
+  it("restoreSpellcheckSetting: absent or anything but \"false\" = on", async () => {
+    vi.mocked(getSetting).mockResolvedValueOnce(null);
+    useUIStore.setState({ spellcheckEnabled: false });
+    await restoreSpellcheckSetting();
+    expect(getSetting).toHaveBeenCalledWith("spellcheck_enabled");
+    expect(useUIStore.getState().spellcheckEnabled).toBe(true);
+
+    vi.mocked(getSetting).mockResolvedValueOnce("false");
+    await restoreSpellcheckSetting();
+    expect(useUIStore.getState().spellcheckEnabled).toBe(false);
+
+    vi.mocked(getSetting).mockResolvedValueOnce("true");
+    await restoreSpellcheckSetting();
     expect(useUIStore.getState().spellcheckEnabled).toBe(true);
   });
 

@@ -71,7 +71,7 @@ tikv-jemalloc-sys = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSProcessInfo", "NSString", "NSArray", "NSRange", "NSDictionary", "NSValue", "NSObjCRuntime"] }
 # Composer spell checker (spellcheck.rs): NSSpellChecker for misspellings and
 # guesses, NLLanguageRecognizer for the per-paragraph language.
-objc2 = "0.6"
+objc2 = { version = "0.6", features = ["exception"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSSpellChecker"] }
 objc2-natural-language = { version = "0.3", default-features = false, features = ["std", "NLLanguage", "NLLanguageRecognizer"] }
 

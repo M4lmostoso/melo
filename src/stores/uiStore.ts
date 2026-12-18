@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { setSetting } from "@/services/db/settings";
+import { getSetting, setSetting } from "@/services/db/settings";
 import { DEFAULT_COLOR_THEME, type ColorThemeId } from "@/constants/themes";
 import type { FontFamilyId } from "@/constants/fonts";
 import type { DbScheduledEmail } from "@/services/db/scheduledEmails";
@@ -10,6 +10,8 @@ type ReadingPanePosition = "right" | "bottom" | "hidden";
 type ReadFilter = "all" | "read" | "unread";
 /** Tauri event carrying the new `signatureWhiteTransparent` value to every open window. */
 export const SIGNATURE_W2A_EVENT = "melo-signature-w2a-changed";
+/** Tauri event carrying the new `spellcheckEnabled` to the other windows. */
+export const SPELLCHECK_EVENT = "melo-spellcheck-changed";
 
 export type EmailDensity = "compact" | "default" | "spacious";
 export type DefaultReplyMode = "reply" | "replyAll";
@@ -258,6 +260,12 @@ export const useUIStore = create<UIState>((set) => ({
   setSpellcheckEnabled: (spellcheckEnabled) => {
     setSetting("spellcheck_enabled", String(spellcheckEnabled)).catch(() => {});
     set({ spellcheckEnabled });
+    // Open composer/thread windows are separate webviews with their own store.
+    import("@tauri-apps/api/event")
+      .then(({ emit }) => emit(SPELLCHECK_EVENT, spellcheckEnabled))
+      .catch(() => {
+        // Non-Tauri context (tests / browser dev): nothing else to notify.
+      });
   },
   setShowThreadLabels: (showThreadLabels) => {
     setSetting("show_thread_labels", String(showThreadLabels)).catch(() => {});
@@ -322,3 +330,9 @@ export const useUIStore = create<UIState>((set) => ({
       },
     })),
 }));
+
+/** Restore `spellcheck_enabled` into the store at window startup (default on: absent = on). */
+export async function restoreSpellcheckSetting(): Promise<void> {
+  const saved = await getSetting("spellcheck_enabled");
+  useUIStore.setState({ spellcheckEnabled: saved !== "false" });
+}

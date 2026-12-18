@@ -13,7 +13,7 @@ import { BlockStyle, FontFamily, FontSize, StickyColor } from "./tiptapExtension
 import { COLORS } from "./EditorToolbar";
 import { SpellCheck } from "./spellcheck/SpellCheckExtension";
 import { useSpellCheckMenu } from "./spellcheck/useSpellCheckMenu";
-import { useUIStore } from "@/stores/uiStore";
+import { nativeSpellcheckAttr } from "@/services/spellcheck/spellcheckClient";
 import { t } from "@/i18n";
 
 interface QuoteEditorProps {
@@ -73,7 +73,7 @@ export function QuoteEditor({ initialHtml, onChange }: QuoteEditorProps) {
       TableCell,
       StickyColor.configure({ getColor: () => stickyColorRef.current }),
       // Only what the user types or pastes: the original quote is never checked.
-      SpellCheck.configure({ enabled: () => useUIStore.getState().spellcheckEnabled, trackUserRanges: true }),
+      SpellCheck.configure({ trackUserRanges: true }),
     ],
     content: initialHtml,
     onUpdate: ({ editor: ed }) => onChange(ed.getHTML()),
@@ -81,8 +81,9 @@ export function QuoteEditor({ initialHtml, onChange }: QuoteEditorProps) {
       attributes: {
         class:
           "prose prose-sm max-w-none px-4 py-2 min-h-[80px] focus:outline-none text-text-tertiary text-xs",
-        // Melo's checker replaces the native one (no double underline).
-        spellcheck: "false",
+        // Melo's checker replaces the native one on macOS (no double underline);
+        // elsewhere the webview's native checker stays on.
+        spellcheck: nativeSpellcheckAttr(),
       },
     },
   });

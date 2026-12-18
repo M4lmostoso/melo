@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
+import { Image } from "@tiptap/extension-image";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { extractParagraphs, misspellingsToRanges } from "./paragraphs";
 
@@ -10,7 +11,8 @@ let editor: Editor | null = null;
 function docOf(html: string): PMNode {
   editor = new Editor({
     element: document.createElement("div"),
-    extensions: [StarterKit],
+    // Inline images, as in the Composer: a non-text inline atom inside a paragraph.
+    extensions: [StarterKit, Image.configure({ inline: true, allowBase64: true })],
     content: html,
   });
   return editor.state.doc;
@@ -188,6 +190,70 @@ describe("extractParagraphs + misspellingsToRanges", () => {
     const [p] = extractParagraphs(doc, { onlyRanges: [[userStart, userEnd]] });
     // Native checker reported only a fragment; extension to the whole word still intersects.
     const ranges = misspellingsToRanges(p, [{ start: 0, length: 2 }], null);
+    expect(ranges).toHaveLength(1);
+  });
+
+  it("maps offsets past NFD-decomposed accents", () => {
+    // "perché" typed with a combining acute accent: 7 UTF-16 units, not 6.
+    const text = "perch\u0065\u0301 tesot";
+    const doc = docOf(`<p>${text}</p>`);
+    const [p] = extractParagraphs(doc);
+    expect(p.text).toBe(text);
+    const ranges = misspellingsToRanges(p, [msFor(p.text, "tesot")], null);
+    expect(ranges).toHaveLength(1);
+    expect(doc.textBetween(ranges[0].from, ranges[0].to)).toBe("tesot");
+    // The accented word itself maps onto all 7 units.
+    const [accented] = misspellingsToRanges(p, [{ start: 0, length: 7 }], null);
+    expect(doc.textBetween(accented.from, accented.to)).toBe("perch\u0065\u0301");
+  });
+
+  it("maps offsets past an inline image", () => {
+    const img = '<img src="data:image/png;base64,AAAA">';
+    const doc = docOf(`<p>ciao ${img} tesot</p>`);
+    const [p] = extractParagraphs(doc);
+    expect(p.text).toBe("ciao \uFFFC tesot");
+    const ranges = misspellingsToRanges(p, [msFor(p.text, "tesot")], null);
+    expect(ranges).toHaveLength(1);
+    expect(doc.textBetween(ranges[0].from, ranges[0].to)).toBe("tesot");
+    expect(ranges[0].word).toBe("tesot");
+  });
+
+  it("an inline image right before a word does not glue it to a url", () => {
+    const img = '<img src="data:image/png;base64,AAAA">';
+    const doc = docOf(`<p>www.x.it${img}tesot</p>`);
+    const [p] = extractParagraphs(doc);
+    const ranges = misspellingsToRanges(p, [msFor(p.text, "tesot")], null);
+    expect(ranges.map((r) => r.word)).toEqual(["tesot"]);
+  });
+
+  it("trailing punctuation is not part of a url token", () => {
+    for (const punct of [".", ",", ";", ":", "!", "?", ")", "]", "}", "'", '"', "»"]) {
+      const text = `vedi https://x.it/a${punct} ciao`;
+      const doc = docOf(`<p>${text.replace(/"/g, "&quot;")}</p>`);
+      const [p] = extractParagraphs(doc);
+      expect(p.text).toBe(text);
+      const url = "https://x.it/a";
+      const start = text.indexOf(url);
+      expect(p.excluded).toContainEqual([start, start + url.length]);
+      expect(p.excluded).not.toContainEqual([start, start + url.length + 1]);
+    }
+    // Punctuation inside the URL stays part of it.
+    const doc = docOf("<p>www.x.it/a.b?c=1 ok</p>");
+    const [p] = extractParagraphs(doc);
+    expect(p.excluded).toContainEqual([0, "www.x.it/a.b?c=1".length]);
+  });
+
+  it("onlyRanges widens a word across letters outside the BMP (surrogate pairs)", () => {
+    // U+10437 DESERET SMALL LETTER YEE: a letter, two UTF-16 units.
+    const yee = "\u{10437}";
+    const doc = docOf(`<p>${yee}${yee}ab</p>`);
+    const [whole] = extractParagraphs(doc);
+    expect(whole.text).toBe(`${yee}${yee}ab`);
+    // The user typed only the first letter; the checker flags "ab" only.
+    const userStart = whole.offsetToPos(0);
+    const userEnd = whole.offsetToPos(2);
+    const [p] = extractParagraphs(doc, { onlyRanges: [[userStart, userEnd]] });
+    const ranges = misspellingsToRanges(p, [{ start: 4, length: 2 }], null);
     expect(ranges).toHaveLength(1);
   });
 });

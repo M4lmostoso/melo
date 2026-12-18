@@ -5,9 +5,10 @@ import { UndoSendToast } from "./components/composer/UndoSendToast";
 import { TitleBar } from "./components/layout/TitleBar";
 import { useComposerStore } from "./stores/composerStore";
 import { useAccountStore } from "./stores/accountStore";
-import { useUIStore, isUiStyle } from "./stores/uiStore";
+import { useUIStore, isUiStyle, restoreSpellcheckSetting } from "./stores/uiStore";
 import { useUiStyleClass } from "./hooks/useUiStyleClass";
 import { useSignatureW2aSync } from "./hooks/useSignatureW2aSync";
+import { useSpellcheckSync } from "./hooks/useSpellcheckSync";
 import { runMigrations } from "./services/db/migrations";
 import { getAllAccounts } from "./services/db/accounts";
 import { loadSoul, startSoulWatcher } from "./services/ai/soulService";
@@ -26,6 +27,7 @@ export default function ThreadWindow() {
   const { setTheme, setFontScale, setAppFontFamily, setColorTheme } = useUIStore();
   useUiStyleClass();
   useSignatureW2aSync();
+  useSpellcheckSync();
   const { setAccounts } = useAccountStore();
   const composerOpen = useComposerStore((s) => s.isOpen);
   const [thread, setThread] = useState<Thread | null>(null);
@@ -105,8 +107,7 @@ export default function ThreadWindow() {
         }
 
         // Restore spell check (default on: absent = on)
-        const savedSpellcheck = await getSetting("spellcheck_enabled");
-        useUIStore.setState({ spellcheckEnabled: savedSpellcheck !== "false" });
+        await restoreSpellcheckSetting();
 
         // Load accounts into store
         const dbAccounts = await getAllAccounts();

@@ -14,7 +14,6 @@ vi.mock("@/services/spellcheck/spellcheckClient", () => ({
   suggest: vi.fn(async () => ["testo", "tesoro"]),
   ignoreWord: vi.fn(async () => {}),
   learnWord: vi.fn(async () => {}),
-  clearSpellCache: vi.fn(),
 }));
 
 import * as client from "@/services/spellcheck/spellcheckClient";
@@ -161,15 +160,25 @@ describe("useSpellCheckMenu", () => {
   it("no menu on the space or punctuation next to a misspelling", async () => {
     const ed = await makeCheckedEditor("<p>tesot, ok</p>");
     render(<Harness ed={ed} />);
-    const word = ed.view.dom.querySelector(".melo-misspelled")!;
-    // posAtCoords lands on the word's end (the comma right after it): pos === to.
-    const atEnd = await rightClickAt(ed, 6, word);
-    expect(atEnd.defaultPrevented).toBe(false);
-    // The pointer is on the paragraph, not on the underlined word.
-    const outside = await rightClickAt(ed, 3, ed.view.dom.querySelector("p")!);
+    // The pointer is on the paragraph (the comma), not on the underlined word,
+    // even where posAtCoords lands on the word's end.
+    const p = ed.view.dom.querySelector("p")!;
+    const onComma = await rightClickAt(ed, 6, p);
+    expect(onComma.defaultPrevented).toBe(false);
+    const outside = await rightClickAt(ed, 3, p);
     expect(outside.defaultPrevented).toBe(false);
     expect(client.suggest).not.toHaveBeenCalled();
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("right half of the last letter opens the menu (posAtCoords returns the word's end)", async () => {
+    const ed = await makeCheckedEditor("<p>tesot, ok</p>");
+    render(<Harness ed={ed} />);
+    const word = ed.view.dom.querySelector(".melo-misspelled")!;
+    const atEnd = await rightClickAt(ed, 6, word); // pos === to
+    expect(atEnd.defaultPrevented).toBe(true);
+    expect(client.suggest).toHaveBeenCalledWith("tesot", "it");
+    expect(screen.getByRole("menu")).toBeTruthy();
   });
 
   it("typing closes the open menu", async () => {
@@ -240,8 +249,66 @@ describe("useSpellCheckMenu", () => {
       await flush();
     });
     expect(decorated(ed)).toEqual([]);
+    // The client clears its own cache (spellcheckClient.test): the hook only asks it to ignore.
     expect(client.ignoreWord).toHaveBeenCalledWith("tesot", 7);
-    expect(client.clearSpellCache).toHaveBeenCalled();
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("ignore waits for the editor's spell document tag", async () => {
+    const ed = await makeCheckedEditor("<p>tesot ok</p>");
+    let releaseTag: (tag: number) => void = () => {};
+    const storage = (ed.storage as unknown as Record<string, { docTagPromise: Promise<number> | null }>).spellCheck;
+    storage.docTagPromise = new Promise<number>((resolve) => (releaseTag = resolve));
+    render(<Harness ed={ed} />);
+    await rightClickAt(ed, 3);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: t("composer.spellcheck.ignore") }));
+      await flush();
+    });
+    expect(client.ignoreWord).not.toHaveBeenCalled(); // never sent with tag 0
+    await act(async () => {
+      releaseTag(11);
+      await flush();
+    });
+    expect(client.ignoreWord).toHaveBeenCalledWith("tesot", 11);
+  });
+
+  it("a slow suggest overtaken by a second right-click never opens its menu", async () => {
+    const ed = await makeCheckedEditor("<p>tesot ok tesot ok</p>");
+    render(<Harness ed={ed} />);
+    let releaseFirst: (s: string[]) => void = () => {};
+    vi.mocked(client.suggest)
+      .mockImplementationOnce(() => new Promise<string[]>((resolve) => (releaseFirst = resolve)))
+      .mockImplementationOnce(async () => ["secondo"]);
+    await rightClickAt(ed, 3); // first word: suggest still pending
+    expect(screen.queryByRole("menu")).toBeNull();
+    await rightClickAt(ed, 12); // second word: answers at once
+    expect(screen.getAllByRole("menuitem").map((b) => b.textContent)[0]).toBe("secondo");
+    await act(async () => {
+      releaseFirst(["primo"]);
+      await flush();
+    });
+    const labels = screen.getAllByRole("menuitem").map((b) => b.textContent);
+    expect(labels).toContain("secondo");
+    expect(labels).not.toContain("primo");
+  });
+
+  it("a slow suggest overtaken by closing never opens a menu", async () => {
+    const ed = await makeCheckedEditor("<p>tesot ok</p>");
+    render(<Harness ed={ed} />);
+    let release: (s: string[]) => void = () => {};
+    vi.mocked(client.suggest).mockImplementationOnce(
+      () => new Promise<string[]>((resolve) => (release = resolve)),
+    );
+    await rightClickAt(ed, 3);
+    // The user goes back to typing before the suggestions arrive.
+    await act(async () => {
+      ed.view.dispatch(ed.state.tr.insertText("!", ed.state.doc.content.size - 1));
+    });
+    await act(async () => {
+      release(["testo"]);
+      await flush();
+    });
     expect(screen.queryByRole("menu")).toBeNull();
   });
 

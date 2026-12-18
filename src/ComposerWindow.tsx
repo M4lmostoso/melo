@@ -4,9 +4,10 @@ import { UndoSendToast } from "./components/composer/UndoSendToast";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { useAccountStore } from "./stores/accountStore";
 import { useComposerStore } from "./stores/composerStore";
-import { useUIStore, isUiStyle } from "./stores/uiStore";
+import { useUIStore, isUiStyle, restoreSpellcheckSetting } from "./stores/uiStore";
 import { useUiStyleClass } from "./hooks/useUiStyleClass";
 import { useSignatureW2aSync } from "./hooks/useSignatureW2aSync";
+import { useSpellcheckSync } from "./hooks/useSpellcheckSync";
 // import { runMigrations } from "./services/db/migrations";
 import { getAllAccounts } from "./services/db/accounts";
 import { loadSoul, startSoulWatcher } from "./services/ai/soulService";
@@ -23,6 +24,7 @@ export default function ComposerWindow() {
   const { setTheme, setFontScale, setAppFontFamily, setColorTheme, setComposerFontFamily, setComposerFontSize } = useUIStore();
   useUiStyleClass();
   useSignatureW2aSync();
+  useSpellcheckSync();
   const { setAccounts } = useAccountStore();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -84,8 +86,7 @@ export default function ComposerWindow() {
         }
 
         // Restore spell check (default on: absent = on)
-        const savedSpellcheck = await getSetting("spellcheck_enabled");
-        useUIStore.setState({ spellcheckEnabled: savedSpellcheck !== "false" });
+        await restoreSpellcheckSetting();
 
         // Restore composer font family
         const savedComposerFont = await getSetting("composer_font_family");

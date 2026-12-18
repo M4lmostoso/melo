@@ -6,7 +6,7 @@ import { UndoSendToast } from "./components/composer/UndoSendToast";
 import { CommandPalette } from "./components/search/CommandPalette";
 import { ShortcutsHelp } from "./components/search/ShortcutsHelp";
 import { AskInbox } from "./components/search/AskInbox";
-import { useUIStore, isUiStyle } from "./stores/uiStore";
+import { useUIStore, isUiStyle, restoreSpellcheckSetting } from "./stores/uiStore";
 import { useUiStyleClass } from "./hooks/useUiStyleClass";
 import { useAccountStore } from "./stores/accountStore";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
@@ -977,8 +977,7 @@ export default function App() {
         }
 
         // Restore spell check (default on: absent = on)
-        const savedSpellcheck = await getSetting("spellcheck_enabled");
-        useUIStore.setState({ spellcheckEnabled: savedSpellcheck !== "false" });
+        await restoreSpellcheckSetting();
 
         // Restore thread-list label chips (default on)
         const savedShowLabels = await getSetting("show_thread_labels");

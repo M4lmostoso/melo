@@ -22,6 +22,7 @@ import {
 import type { DbMessage } from "@/services/db/messages";
 import type { Thread } from "@/stores/threadStore";
 import { SpellCheck } from "@/components/composer/spellcheck/SpellCheckExtension";
+import { nativeSpellcheckAttr } from "@/services/spellcheck/spellcheckClient";
 import { useSpellCheckMenu } from "@/components/composer/spellcheck/useSpellCheckMenu";
 import { htmlToHintText } from "@/components/composer/spellcheck/hintText";
 
@@ -67,7 +68,6 @@ export function InlineReply({ thread, messages, accountId, noReply, onSent, onFo
         placeholder: t("email.inlineReply.reply") + "...",
       }),
       SpellCheck.configure({
-        enabled: () => useUIStore.getState().spellcheckEnabled,
         getHintText: () => {
           const msg = lastMessageRef.current;
           if (!msg) return null;
@@ -79,8 +79,9 @@ export function InlineReply({ thread, messages, accountId, noReply, onSent, onFo
     editorProps: {
       attributes: {
         class: "prose prose-sm max-w-none px-3 py-2 min-h-[80px] max-h-[200px] overflow-y-auto focus:outline-none text-text-primary text-sm",
-        // Melo's checker replaces the native one (no double underline).
-        spellcheck: "false",
+        // Melo's checker replaces the native one on macOS (no double underline);
+        // elsewhere the webview's native checker stays on.
+        spellcheck: nativeSpellcheckAttr(),
       },
     },
   });

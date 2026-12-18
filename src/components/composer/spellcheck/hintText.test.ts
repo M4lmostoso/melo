@@ -11,4 +11,11 @@ describe("htmlToHintText", () => {
     expect(htmlToHintText("")).toBeNull();
     expect(htmlToHintText("<p> </p><br>")).toBeNull();
   });
+
+  it("ignores style, script and title text", () => {
+    const html =
+      "<html><head><title>Oggetto</title><style>p { color: red }</style></head>" +
+      "<body><style>.x { margin: 0 }</style><p>Hello</p>\n<script>var a = 1;</script>\n<p>world</p></body></html>";
+    expect(htmlToHintText(html)).toBe("Hello world");
+  });
 });

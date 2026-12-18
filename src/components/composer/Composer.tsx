@@ -7,6 +7,7 @@ import { TextStyle } from "@tiptap/extension-text-style";
 import { Color } from "@tiptap/extension-color";
 import { FontFamily, FontSize } from "./tiptapExtensions";
 import { SpellCheck } from "./spellcheck/SpellCheckExtension";
+import { nativeSpellcheckAttr } from "@/services/spellcheck/spellcheckClient";
 import { useSpellCheckMenu } from "./spellcheck/useSpellCheckMenu";
 import { htmlToHintText } from "./spellcheck/hintText";
 import { userPartBoundary } from "./spellcheck/userPart";
@@ -283,8 +284,8 @@ export function Composer() {
       Color,
       FontFamily,
       FontSize,
+      // Follows the spellcheck_enabled setting (uiStore) by default.
       SpellCheck.configure({
-        enabled: () => useUIStore.getState().spellcheckEnabled,
         getHintText: () => {
           const { mode, quotedHtml: quoted } = useComposerStore.getState();
           return mode === "new" ? null : htmlToHintText(quoted);
@@ -335,8 +336,9 @@ export function Composer() {
       attributes: {
         class:
           "prose prose-sm max-w-none px-4 py-3 min-h-[200px] focus:outline-none text-text-primary",
-        // Melo's checker replaces the native one (no double underline).
-        spellcheck: "false",
+        // Melo's checker replaces the native one on macOS (no double underline);
+        // elsewhere the webview's native checker stays on.
+        spellcheck: nativeSpellcheckAttr(),
       },
       handleDrop: (_view, event) => {
         if (event.dataTransfer?.files?.length) return true;

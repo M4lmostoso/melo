@@ -17,6 +17,12 @@ export interface ParagraphResult {
   misspellings: MisspellingRange[];
 }
 
+/** Rust's per-paragraph answer: also says whether the language came from the context. */
+interface ParagraphResponse extends ParagraphResult {
+  /** True when the paragraph's own text did not decide its language (previous / hint / default did). */
+  languageFromFallback?: boolean;
+}
+
 interface CachedEntry {
   language: string;
   misspellings: MisspellingRange[];
@@ -24,21 +30,40 @@ interface CachedEntry {
 
 interface CheckResponse {
   supported: boolean;
-  paragraphs: ParagraphResult[];
+  paragraphs: ParagraphResponse[];
+  /** Bumped by Rust when its language setup reloads with different dictionaries. */
+  setupVersion?: number;
 }
 
 const MAX_CACHE_ENTRIES = 5000;
 const MAX_SUGGESTIONS = 5;
 
 const cache = new Map<string, CachedEntry>();
+/**
+ * Bumped by clearSpellCache(): a check that was already in flight when the
+ * cache was cleared (Ignore / Add to dictionary) may still return its result,
+ * but must not store it — it predates the word list change.
+ */
+let cacheGeneration = 0;
+/** Rust language-setup version the cached results were computed with (null: none seen yet). */
+let lastSetupVersion: number | null = null;
 let unsupported = false;
 
 function inTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-function cacheKey(docTag: number, p: ParagraphInput): string {
-  return `${docTag}\u0000${p.previousLanguage ?? ""}\u0000${p.text}`;
+/**
+ * Cache keys. A paragraph whose language came from its own text has the same
+ * result whatever precedes it: keyed by text (+ doc tag + hint). One whose
+ * language was a fallback depends on the previous paragraph's language too.
+ */
+function ownKey(docTag: number, hint: string | null, p: ParagraphInput): string {
+  return `own\u0000${docTag}\u0000${hint ?? ""}\u0000${p.text}`;
+}
+
+function fallbackKey(docTag: number, hint: string | null, p: ParagraphInput): string {
+  return `fb\u0000${docTag}\u0000${hint ?? ""}\u0000${p.previousLanguage ?? ""}\u0000${p.text}`;
 }
 
 function cacheGet(key: string): CachedEntry | undefined {
@@ -65,8 +90,24 @@ export function isSpellcheckSupported(): boolean {
   return !unsupported && inTauri();
 }
 
+/**
+ * Melo's checker works only inside Tauri on macOS (NSSpellChecker). Sync, so
+ * an editor can decide at creation whether to keep the webview's native
+ * checker on (everywhere else) or turn it off (no double underline).
+ */
+export function spellcheckPlatformSupported(): boolean {
+  if (!inTauri() || typeof navigator === "undefined") return false;
+  return navigator.userAgent.includes("Mac") || (navigator.platform ?? "").includes("Mac");
+}
+
+/** Value of the editors' `spellcheck` attribute: the native checker stays on where Melo's does not run. */
+export function nativeSpellcheckAttr(): "true" | "false" {
+  return spellcheckPlatformSupported() ? "false" : "true";
+}
+
 export function clearSpellCache(): void {
   cache.clear();
+  cacheGeneration++;
 }
 
 export async function checkParagraphs(
@@ -80,20 +121,21 @@ export async function checkParagraphs(
   });
   if (!isSpellcheckSupported()) return paragraphs.map(empty);
 
+  let generation = cacheGeneration;
+  const hint = opts.hintLanguage;
   const results = new Map<number, ParagraphResult>();
-  const toSend: { index: number; key: string; input: ParagraphInput }[] = [];
+  const toSend: { index: number; input: ParagraphInput }[] = [];
 
   paragraphs.forEach((p, index) => {
     if (p.text.trim() === "") {
       results.set(index, empty(p));
       return;
     }
-    const key = cacheKey(opts.docTag, p);
-    const hit = cacheGet(key);
+    const hit = cacheGet(ownKey(opts.docTag, hint, p)) ?? cacheGet(fallbackKey(opts.docTag, hint, p));
     if (hit) {
       results.set(index, { id: p.id, ...hit });
     } else {
-      toSend.push({ index, key, input: p });
+      toSend.push({ index, input: p });
     }
   });
 
@@ -111,14 +153,37 @@ export async function checkParagraphs(
       unsupported = true;
       return paragraphs.map(empty);
     }
+    // Dictionaries added / removed since the cached results were computed: drop them.
+    // This answer already comes from the new setup, so it may still be stored.
+    // Versions only go up: an older one arriving late (a check that started
+    // before the reload) is answered but neither cached nor allowed to lower it.
+    const version = response.setupVersion;
+    let staleSetup = false;
+    if (typeof version === "number") {
+      if (lastSetupVersion === null) {
+        lastSetupVersion = version;
+      } else if (version > lastSetupVersion) {
+        const unchanged = generation === cacheGeneration;
+        clearSpellCache();
+        if (unchanged) generation = cacheGeneration;
+        lastSetupVersion = version;
+      } else if (version < lastSetupVersion) {
+        staleSetup = true;
+      }
+    }
     const byId = new Map(response.paragraphs.map((r) => [r.id, r]));
-    for (const { index, key, input } of toSend) {
+    // The word lists or the setup changed while this check ran: answer, but do not cache.
+    const store = generation === cacheGeneration && !staleSetup;
+    for (const { index, input } of toSend) {
       const r = byId.get(input.id);
       const entry: CachedEntry = {
         language: r?.language ?? "",
         misspellings: r?.misspellings ?? [],
       };
-      if (r) cacheSet(key, entry);
+      if (r && store) {
+        const own = r.languageFromFallback === false;
+        cacheSet(own ? ownKey(opts.docTag, hint, input) : fallbackKey(opts.docTag, hint, input), entry);
+      }
       results.set(index, { id: input.id, ...entry });
     }
   }

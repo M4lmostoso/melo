@@ -14,6 +14,7 @@ import {
 import type { ConversationMessage } from "@/services/ai/types";
 import { useComposerStore } from "@/stores/composerStore";
 import { stripSignatureEcho } from "@/utils/stripSignatureEcho";
+import { reseedUserRangesFromHtml } from "./spellcheck/SpellCheckExtension";
 
 interface AiMessage {
   role: "user" | "assistant";
@@ -122,6 +123,8 @@ export function AiAssistPanel({ editor, isReplyMode, threadMessages, senderPastR
     if (!editor) return;
     const cleaned = stripSignatureEcho(html.replace(/^```html\s*/i, "").replace(/```$/gm, "").trim(), signatureHtml);
     editor.chain().focus().setContent(cleaned).run();
+    // A reopened draft checks only the user's part: re-seed it from the rewrite.
+    reseedUserRangesFromHtml(editor, cleaned);
     setBodyHtml(editor.getHTML());
     const el = editor.view.dom as HTMLElement;
     el.classList.add("ai-inserting");

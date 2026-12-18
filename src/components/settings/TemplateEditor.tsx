@@ -7,8 +7,8 @@ import Image from "@tiptap/extension-image";
 import { Trash2, Pencil, ChevronDown } from "lucide-react";
 import { EditorToolbar } from "@/components/composer/EditorToolbar";
 import { useAccountStore } from "@/stores/accountStore";
-import { useUIStore } from "@/stores/uiStore";
 import { SpellCheck } from "@/components/composer/spellcheck/SpellCheckExtension";
+import { nativeSpellcheckAttr } from "@/services/spellcheck/spellcheckClient";
 import { useSpellCheckMenu } from "@/components/composer/spellcheck/useSpellCheckMenu";
 import {
   getTemplatesForAccount,
@@ -33,14 +33,15 @@ export function TemplateEditor() {
       StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false } }),
       Image.configure({ inline: true, allowBase64: true }),
       Placeholder.configure({ placeholder: t("settings.templateEditor.body") + "..." }),
-      SpellCheck.configure({ enabled: () => useUIStore.getState().spellcheckEnabled }),
+      SpellCheck,
     ],
     content: "",
     editorProps: {
       attributes: {
         class: "prose prose-sm max-w-none px-3 py-2 min-h-[80px] focus:outline-none text-text-primary text-xs",
-        // Melo's checker replaces the native one (no double underline).
-        spellcheck: "false",
+        // Melo's checker replaces the native one on macOS (no double underline);
+        // elsewhere the webview's native checker stays on.
+        spellcheck: nativeSpellcheckAttr(),
       },
     },
   });

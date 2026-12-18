@@ -1,13 +1,8 @@
 import { createElement, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Editor } from "@tiptap/core";
 import { ContextMenu, type ContextMenuItem } from "@/components/ui/ContextMenu";
-import { clearSpellCache, ignoreWord, learnWord, suggest } from "@/services/spellcheck/spellcheckClient";
-import {
-  dropWordDecorations,
-  misspellingAt,
-  replaceMisspelling,
-  spellCheckPluginKey,
-} from "./SpellCheckExtension";
+import { ignoreWord, learnWord, suggest } from "@/services/spellcheck/spellcheckClient";
+import { dropWordDecorations, misspellingAt, replaceMisspelling, spellDocTag } from "./SpellCheckExtension";
 import { buildSpellMenuItems } from "./SpellCheckMenu";
 
 interface OpenMenu {
@@ -50,8 +45,10 @@ export function useSpellCheckMenu(editor: Editor | null): { menu: ReactNode } {
       if (!target?.closest?.(MISSPELLED_SELECTOR)) return;
       const coords = editor.view.posAtCoords({ left: e.clientX, top: e.clientY });
       if (!coords) return;
+      // The target check above already rules out the character after the word:
+      // `pos === to` is the right half of its last letter.
       const hit = misspellingAt(editor.state, coords.pos);
-      if (!hit || coords.pos >= hit.to) return;
+      if (!hit) return;
       e.preventDefault();
       e.stopPropagation();
 
@@ -71,18 +68,16 @@ export function useSpellCheckMenu(editor: Editor | null): { menu: ReactNode } {
         replaceMisspelling(editor, { from, to }, replacement);
         editor.view.focus();
       };
+      // The client clears its own cache after ignore / learn.
       const onIgnore = () => {
-        const docTag = spellCheckPluginKey.getState(editor.state)?.docTag ?? 0;
         dropWordDecorations(editor, word);
-        ignoreWord(word, docTag)
-          .then(clearSpellCache)
+        spellDocTag(editor)
+          .then((docTag) => ignoreWord(word, docTag))
           .catch((err) => console.warn("[spellcheck] ignore failed", err));
       };
       const onLearn = () => {
         dropWordDecorations(editor, word);
-        learnWord(word)
-          .then(clearSpellCache)
-          .catch((err) => console.warn("[spellcheck] learn failed", err));
+        learnWord(word).catch((err) => console.warn("[spellcheck] learn failed", err));
       };
 
       suggest(word, language)

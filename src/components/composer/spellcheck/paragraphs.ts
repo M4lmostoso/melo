@@ -21,7 +21,7 @@ export interface ExtractedParagraph {
   onlyRanges?: Array<[number, number]>;
 }
 
-const OBJECT_REPLACEMENT = "￼";
+const OBJECT_REPLACEMENT = "\uFFFC";
 /** A line break is a sure word separator for the native checker (1 UTF-16 unit, like U+FFFC). */
 const HARD_BREAK = "\n";
 
@@ -32,9 +32,10 @@ const EXCLUDED_CLASSES = ["q-quote", "gmail_quote", "fw-blk", "fw-body", "melo-s
 const EXCLUDED_MARKS = new Set(["link", "code"]);
 
 // A hardBreak ("\n", in `\s`) and U+FFFC (image) both end a token: `\S` would glue the next word to an image.
-const URL_RE = /\b(?:https?:\/\/|www\.)[^\s￼]+/g;
-const EMAIL_RE = /[^\s￼]+@[^\s￼]+\.[^\s￼]+/g;
-const WORD_CHAR_RE = /[\p{L}\p{M}\p{N}]/u;
+// Trailing sentence punctuation (`.` `,` `;` `:` `!` `?` closing brackets, quotes, `»`) is not part of a URL.
+const URL_RE = /\b(?:https?:\/\/|www\.)[^\s\uFFFC]*[^\s\uFFFC.,;:!?)\]}'"»]/g;
+const EMAIL_RE = /[^\s\uFFFC]+@[^\s\uFFFC]+\.[^\s\uFFFC]+/g;
+const WORD_CHAR_RE = /^[\p{L}\p{M}\p{N}]$/u;
 
 function isExcludedNode(node: PMNode): boolean {
   if (EXCLUDED_NODE_TYPES.has(node.type.name)) return true;
@@ -131,12 +132,38 @@ export function extractParagraphs(
   return out;
 }
 
-/** Widen [start, end) to the whole word around it (letters, marks, digits). */
+/** The code point ending at UTF-16 offset `i` (a surrogate pair counts as one). */
+function codePointBefore(text: string, i: number): string {
+  const low = text.charCodeAt(i - 1);
+  if (i >= 2 && low >= 0xdc00 && low <= 0xdfff) {
+    const high = text.charCodeAt(i - 2);
+    if (high >= 0xd800 && high <= 0xdbff) return text.slice(i - 2, i);
+  }
+  return text.charAt(i - 1);
+}
+
+/** The code point starting at UTF-16 offset `i`. */
+function codePointAt(text: string, i: number): string {
+  return String.fromCodePoint(text.codePointAt(i)!);
+}
+
+/**
+ * Widen [start, end) to the whole word around it (letters, marks, digits),
+ * one code point at a time: a letter outside the BMP is a surrogate pair.
+ */
 function wordBounds(text: string, start: number, end: number): [number, number] {
   let s = start;
   let e = end;
-  while (s > 0 && WORD_CHAR_RE.test(text.charAt(s - 1))) s--;
-  while (e < text.length && WORD_CHAR_RE.test(text.charAt(e))) e++;
+  while (s > 0) {
+    const ch = codePointBefore(text, s);
+    if (!WORD_CHAR_RE.test(ch)) break;
+    s -= ch.length;
+  }
+  while (e < text.length) {
+    const ch = codePointAt(text, e);
+    if (!WORD_CHAR_RE.test(ch)) break;
+    e += ch.length;
+  }
   return [s, e];
 }
 
