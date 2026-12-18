@@ -4,6 +4,21 @@
 
 ---
 
+## [0.2.2](https://github.com/M4lmostoso/melo/compare/v0.2.1...v0.2.2) (2026-12-18)
+
+
+### Features
+
+* add stable macOS download links and workflow step to upload stable dmg assets ([ad83d2e](https://github.com/M4lmostoso/melo/commit/ad83d2e28557a35c9a62fd05bad442f60c181c50))
+* add unread badge support for snoozed threads in sidebar ([8c3eac4](https://github.com/M4lmostoso/melo/commit/8c3eac437478e45b525ca3bde54877846c605f06))
+* replace swipe-to-archive with swipe-to-snooze on thread cards ([cff67ee](https://github.com/M4lmostoso/melo/commit/cff67eefdfed4aad4a445985089b94a19fcbea93))
+
+
+### Bug Fixes
+
+* disable right swipe snooze action in trash and drafts views ([b7065ac](https://github.com/M4lmostoso/melo/commit/b7065ac4f7eeef7dc81da4baad70cbb1acf52a62))
+* portal AccountSwitcher menu to body when collapsed to prevent clipping ([4beded0](https://github.com/M4lmostoso/melo/commit/4beded08918f12d7212decd6e4aa09d752559d8a))
+
 ## [0.2.1](https://github.com/M4lmostoso/melo/compare/v0.2.0...v0.2.1) (2026-12-18)
 
 
