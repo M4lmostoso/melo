@@ -28,6 +28,23 @@ It is **offline-first**, **privacy-first**, and, if we're being honest, **featur
 
 ---
 
+## ⬇️ Download
+
+macOS only, for now. Grab the dmg for your Mac:
+
+- **Apple Silicon** (M1 and later): [Melo_aarch64.dmg](https://github.com/M4lmostoso/melo/releases/latest/download/Melo_aarch64.dmg)
+- **Intel**: [Melo_x64.dmg](https://github.com/M4lmostoso/melo/releases/latest/download/Melo_x64.dmg)
+
+Both links always point to the [latest release](https://github.com/M4lmostoso/melo/releases/latest). Open the dmg and drag Melo into Applications. After that, Melo updates itself.
+
+**First launch**: Melo isn't signed with an Apple Developer certificate (yet), so macOS will refuse to open it the first time. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. If macOS instead says the app "is damaged", it isn't: run this once in Terminal and open it again:
+
+```bash
+xattr -cr /Applications/Melo.app
+```
+
+---
+
 ## ✨ Features
 
 ### 📬 Email (you know, the thing)

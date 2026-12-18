@@ -141,3 +141,25 @@ jobs:
         with:
           tagName: ${{ env.RELEASE_TAG }}
           args: --target ${{ matrix.target }} --config src-tauri/tauri.updater.conf.json
+
+      # tauri-action names the dmg Melo_<version>_<arch>.dmg, so no link to it survives
+      # the next release. Upload a second copy under a version-free name: then
+      # releases/latest/download/Melo_<arch>.dmg (linked from the README) always serves
+      # the newest build. --clobber makes a workflow_dispatch re-run replace it.
+      - name: Upload dmg under a stable name
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          case "${{ matrix.target }}" in
+            aarch64-apple-darwin) ARCH=aarch64 ;;
+            x86_64-apple-darwin)  ARCH=x64 ;;
+            *) echo "unknown target ${{ matrix.target }}"; exit 1 ;;
+          esac
+          shopt -s nullglob
+          DMGS=(src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg)
+          if [ "${#DMGS[@]}" -ne 1 ]; then
+            echo "expected exactly one dmg, found ${#DMGS[@]}: ${DMGS[*]:-none}"; exit 1
+          fi
+          cp "${DMGS[0]}" "Melo_${ARCH}.dmg"
+          gh release upload "$RELEASE_TAG" "Melo_${ARCH}.dmg" --clobber --repo "$GITHUB_REPOSITORY"
