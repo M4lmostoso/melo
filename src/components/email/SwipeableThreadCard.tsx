@@ -1,16 +1,11 @@
 import { useRef, useState, useCallback, useEffect } from "react";
 import { ThreadCard } from "./ThreadCard";
 import type { Thread } from "@/stores/threadStore";
-import { Archive, Trash2 } from "lucide-react";
+import { Clock, Trash2 } from "lucide-react";
 import { t } from "@/i18n";
 import { useActiveLabel } from "@/hooks/useRouteNavigation";
 import { useAccountStore } from "@/stores/accountStore";
-import {
-  archiveThread,
-  trashLatestMessage,
-  deleteDraftThread,
-} from "@/services/emailActions";
-import { createUndoBatch, commitUndoBatch, undoMessage } from "@/services/undo/undoActions";
+import { trashLatestMessage, deleteDraftThread } from "@/services/emailActions";
 import { useThreadStore } from "@/stores/threadStore";
 import { scrollTracker } from "@/utils/scrollTracker";
 
@@ -112,9 +107,11 @@ export function SwipeableThreadCard(props: SwipeableThreadCardProps) {
           await trashLatestMessage(accountId, thread.id, isTrashViewRef.current);
         }
       } else {
-        const undo = createUndoBatch();
-        await archiveThread(accountId, thread.id, [], { undo });
-        commitUndoBatch(undo, undoMessage("archive", 1));
+        // Snooze opens the shared SnoozeDialog (ContextMenuPortal), which
+        // removes the thread from the list once a time is picked.
+        window.dispatchEvent(
+          new CustomEvent("melo-snooze", { detail: { threadIds: [thread.id], accountId } }),
+        );
       }
     },
     [activeAccountId, thread.accountId, thread.id],
@@ -131,12 +128,14 @@ export function SwipeableThreadCard(props: SwipeableThreadCardProps) {
     if (Math.abs(currentRaw) >= SWIPE_THRESHOLD) {
       const dir = currentRaw < 0 ? "left" : "right";
 
-      // No archive swipe inside trash view
-      if (dir === "right" && isTrashViewRef.current) {
+      // Right swipe = snooze: the card snaps back and the snooze dialog
+      // opens (the user may still cancel). Not available in Trash or Drafts.
+      if (dir === "right") {
         rawX.current = 0;
         setTranslateX(0);
         setPhase("snapping");
         setTimeout(() => setPhase("idle"), 350);
+        if (!isTrashViewRef.current && !isDraftsViewRef.current) void executeActionRef.current("right");
         return;
       }
 
@@ -250,7 +249,7 @@ export function SwipeableThreadCard(props: SwipeableThreadCardProps) {
 
       if (Math.abs(dx) > SWIPE_DEAD_ZONE) {
         e.stopPropagation();
-        const capped = isTrashView
+        const capped = isTrashView || isDraftsView
           ? Math.max(-(SWIPE_MAX * 2), Math.min(0, dx))
           : Math.max(-(SWIPE_MAX * 2), Math.min(SWIPE_MAX * 2, dx));
         rawX.current = capped;
@@ -258,7 +257,7 @@ export function SwipeableThreadCard(props: SwipeableThreadCardProps) {
         setPhase("dragging");
       }
     },
-    [isTrashView],
+    [isTrashView, isDraftsView],
   );
 
   const snapBack = useCallback(() => {
@@ -349,15 +348,15 @@ export function SwipeableThreadCard(props: SwipeableThreadCardProps) {
            </div>
          </div>
 
-         {/* Right reveal — Archive (not shown in Trash) */}
-         {!isTrashView && (
+         {/* Right reveal — Snooze (not shown in Trash or Drafts) */}
+         {!isTrashView && !isDraftsView && (
            <div
              aria-hidden
              style={{
                position: "absolute", top: 0, bottom: 0, left: 0, right: 0,
                display: "flex", alignItems: "center", justifyContent: "flex-start",
                paddingLeft: "28px",
-               background: "linear-gradient(to right, #064e3b 0%, #059669 60%, #10b981 100%)",
+               background: "linear-gradient(to right, #78350f 0%, #d97706 60%, #f59e0b 100%)",
                opacity: rightReveal,
                transition: isDragging ? "none" : "opacity 150ms ease",
              }}
@@ -369,9 +368,9 @@ export function SwipeableThreadCard(props: SwipeableThreadCardProps) {
                transition: isDragging ? "none" : "transform 150ms ease",
                minWidth: "54px",
              }}>
-               <Archive size={20} strokeWidth={2.5} />
+               <Clock size={20} strokeWidth={2.5} />
                <span style={{ fontSize: "10px", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>
-                 {t("contextMenu.archive")}
+                 {t("contextMenu.snooze")}
                </span>
              </div>
            </div>
