@@ -267,10 +267,12 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
   const globalUnreadCounts = useLabelStore((s) => s.globalUnreadCounts);
   const scheduledCounts = useLabelStore((s) => s.scheduledCounts);
   const draftCounts = useLabelStore((s) => s.draftCounts);
+  const snoozedCounts = useLabelStore((s) => s.snoozedCounts);
   const refreshLabelUnreadCounts = useLabelStore((s) => s.refreshUnreadCounts);
   const refreshGlobalUnreadCounts = useLabelStore((s) => s.refreshGlobalUnreadCounts);
   const refreshScheduledCounts = useLabelStore((s) => s.refreshScheduledCounts);
   const refreshDraftCounts = useLabelStore((s) => s.refreshDraftCounts);
+  const refreshSnoozedCounts = useLabelStore((s) => s.refreshSnoozedCounts);
   const deleteLabel = useLabelStore((s) => s.deleteLabel);
   const smartFolders = useSmartFolderStore((s) => s.folders);
   const smartFolderCounts = useSmartFolderStore((s) => s.unreadCounts);
@@ -527,8 +529,9 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
       refreshGlobalUnreadCounts(allIds);
       refreshScheduledCounts(allIds);
       refreshDraftCounts(allIds);
+      refreshSnoozedCounts(allIds);
     }
-  }, [accounts, refreshGlobalUnreadCounts, refreshScheduledCounts, refreshDraftCounts]);
+  }, [accounts, refreshGlobalUnreadCounts, refreshScheduledCounts, refreshDraftCounts, refreshSnoozedCounts]);
 
   // Load global smart folder counts when accounts or folders change
   useEffect(() => {
@@ -566,6 +569,7 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
           refreshGlobalUnreadCounts(allIds);
           refreshScheduledCounts(allIds);
           refreshDraftCounts(allIds);
+          refreshSnoozedCounts(allIds);
           loadAllAccountLabels(allIds);
           refreshSmartFolderGlobalCounts(allIds);
         }
@@ -578,7 +582,7 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
       window.removeEventListener("melo-sync-done", handler);
       if (timer) clearTimeout(timer);
     };
-  }, [activeAccountId, loadLabels, loadAllAccountLabels, refreshSmartFolderCounts, refreshSmartFolderGlobalCounts, refreshGlobalUnreadCounts, refreshScheduledCounts, refreshDraftCounts, refreshTaskBadges]);
+  }, [activeAccountId, loadLabels, loadAllAccountLabels, refreshSmartFolderCounts, refreshSmartFolderGlobalCounts, refreshGlobalUnreadCounts, refreshScheduledCounts, refreshDraftCounts, refreshSnoozedCounts, refreshTaskBadges]);
 
   // Immediate badge refresh after user actions (trash, archive, markRead, spam).
   // No debounce — the DB is already updated by the time this event fires.
@@ -592,12 +596,13 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
       if (allIds.length > 0) {
         refreshGlobalUnreadCounts(allIds);
         refreshDraftCounts(allIds);
+        refreshSnoozedCounts(allIds);
         refreshSmartFolderGlobalCounts(allIds);
       }
     };
     window.addEventListener("melo-badges-refresh", handler);
     return () => window.removeEventListener("melo-badges-refresh", handler);
-  }, [activeAccountId, refreshLabelUnreadCounts, refreshSmartFolderCounts, refreshGlobalUnreadCounts, refreshDraftCounts, refreshSmartFolderGlobalCounts]);
+  }, [activeAccountId, refreshLabelUnreadCounts, refreshSmartFolderCounts, refreshGlobalUnreadCounts, refreshDraftCounts, refreshSnoozedCounts, refreshSmartFolderGlobalCounts]);
 
   // Refresh scheduled badge immediately when a scheduled email is cancelled/edited,
   // and periodically (every 60s) to catch emails sent automatically by scheduledSendManager.
@@ -836,6 +841,8 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
                   ? globalAccounts.reduce((sum, a) => sum + (scheduledCounts[a.id] ?? 0), 0)
                   : gi.id === "drafts"
                     ? globalAccounts.reduce((sum, a) => sum + (draftCounts[a.id] ?? 0), 0)
+                  : gi.id === "snoozed"
+                    ? globalAccounts.reduce((sum, a) => sum + (snoozedCounts[a.id] ?? 0), 0)
                     : unreadKey
                       ? globalAccounts.reduce(
                           (sum, a) => sum + (globalUnreadCounts[a.id]?.[unreadKey] ?? 0),
@@ -900,6 +907,8 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
                                 ? (scheduledCounts[account.id] ?? 0)
                                 : gi.id === "drafts"
                                   ? (draftCounts[account.id] ?? 0)
+                                : gi.id === "snoozed"
+                                  ? (snoozedCounts[account.id] ?? 0)
                                   : unreadKey ? (globalUnreadCounts[account.id]?.[unreadKey] ?? 0) : 0;
                             }
                             const isAccountActive =
@@ -1112,7 +1121,7 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
           const isInbox = item.id === "inbox";
 
           // Show unread badge on Inbox; scheduled count badge on Scheduled;
-          // total draft count (read or not) on Drafts.
+          // total draft count (read or not) on Drafts; total snoozed threads on Snoozed.
           const unreadCount =
             item.id === "inbox"
               ? (unreadCounts["INBOX"] ?? 0)
@@ -1120,6 +1129,8 @@ export function Sidebar({ collapsed, onAddAccount }: SidebarProps) {
                 ? (scheduledCounts[activeAccountId] ?? 0)
                 : item.id === "drafts" && activeAccountId
                   ? (draftCounts[activeAccountId] ?? 0)
+                : item.id === "snoozed" && activeAccountId
+                  ? (snoozedCounts[activeAccountId] ?? 0)
                   : 0;
 
           return (

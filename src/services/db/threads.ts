@@ -1226,6 +1226,32 @@ export async function getDraftCountsByAccounts(
   return result;
 }
 
+/**
+ * Count snoozed threads per account for the sidebar "Snoozed" badge.
+ * Like drafts, ALL of them (read or not): mirrors the Snoozed folder list
+ * (getThreadsByLabel(accountId, "SNOOZED")), one row per thread.
+ */
+export async function getSnoozedCountsByAccounts(
+  accountIds: string[],
+): Promise<Record<string, number>> {
+  const result: Record<string, number> = {};
+  if (accountIds.length === 0) return result;
+  const db = await getDb();
+  const placeholders = accountIds.map((_, i) => `$${i + 1}`).join(", ");
+  const rows = await db.select<{ account_id: string; count: number }[]>(
+    `SELECT tl.account_id, COUNT(*) AS count
+     FROM thread_labels tl
+     WHERE tl.account_id IN (${placeholders})
+       AND tl.label_id = 'SNOOZED'
+     GROUP BY tl.account_id`,
+    accountIds,
+  );
+  for (const row of rows) {
+    result[row.account_id] = row.count;
+  }
+  return result;
+}
+
 export async function getGlobalUnreadCounts(
   accountIds: string[],
 ): Promise<Map<string, Map<string, number>>> {

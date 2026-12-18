@@ -89,6 +89,7 @@ interface LabelState {
   globalUnreadCounts: Record<string, Record<string, number>>;
   scheduledCounts: Record<string, number>;
   draftCounts: Record<string, number>;
+  snoozedCounts: Record<string, number>;
   isLoading: boolean;
   loadLabels: (accountId: string) => Promise<void>;
   loadAllAccountLabels: (accountIds: string[]) => Promise<void>;
@@ -96,6 +97,7 @@ interface LabelState {
   refreshGlobalUnreadCounts: (accountIds: string[]) => Promise<void>;
   refreshScheduledCounts: (accountIds: string[]) => Promise<void>;
   refreshDraftCounts: (accountIds: string[]) => Promise<void>;
+  refreshSnoozedCounts: (accountIds: string[]) => Promise<void>;
   clearLabels: () => void;
   createLabel: (accountId: string, name: string, color?: { textColor: string; backgroundColor: string }) => Promise<void>;
   updateLabel: (accountId: string, labelId: string, updates: { name?: string; color?: { textColor: string; backgroundColor: string } | null }) => Promise<void>;
@@ -112,6 +114,7 @@ export const useLabelStore = create<LabelState>((set, get) => ({
   globalUnreadCounts: {},
   scheduledCounts: {},
   draftCounts: {},
+  snoozedCounts: {},
   isLoading: false,
 
   loadLabels: async (accountId: string) => {
@@ -200,6 +203,16 @@ export const useLabelStore = create<LabelState>((set, get) => ({
     }
   },
 
+  refreshSnoozedCounts: async (accountIds: string[]) => {
+    try {
+      const { getSnoozedCountsByAccounts } = await import("@/services/db/threads");
+      const snoozedCounts = await getSnoozedCountsByAccounts(accountIds);
+      set({ snoozedCounts });
+    } catch (err) {
+      console.error("Failed to refresh snoozed counts:", err);
+    }
+  },
+
   clearLabels: () =>
     set({
       labels: [],
@@ -209,6 +222,7 @@ export const useLabelStore = create<LabelState>((set, get) => ({
       globalUnreadCounts: {},
       scheduledCounts: {},
       draftCounts: {},
+      snoozedCounts: {},
       isLoading: false,
     }),
 

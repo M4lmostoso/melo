@@ -132,6 +132,8 @@ export async function snoozeThread(
       [accountId, threadId],
     );
   });
+  // Sidebar Snoozed/Inbox badges follow at once.
+  window.dispatchEvent(new Event("melo-badges-refresh"));
 }
 
 /**
@@ -150,6 +152,7 @@ export async function unsnoozeThread(accountId: string, threadId: string): Promi
       [accountId, threadId],
     );
   });
+  window.dispatchEvent(new Event("melo-badges-refresh"));
 }
 
 /**
