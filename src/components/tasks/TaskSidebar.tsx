@@ -166,6 +166,7 @@ export function TaskSidebar({ accountId, threadId, messages = [] }: TaskSidebarP
   const handleToggleMonitor = useCallback(async () => {
     const turningOn = !isMonitored;
     toggleAiMonitor(threadId);
+    setConfirmError(null);
 
     if (turningOn && messages.length > 0) {
       setDraftLoading(true);
@@ -193,6 +194,10 @@ export function TaskSidebar({ accountId, threadId, messages = [] }: TaskSidebarP
       } catch (err) {
         console.warn("AI task extraction failed:", err);
         clearDraftTasks();
+        // Say so and switch the toggle back off, so one click retries: the panel
+        // used to close silently and leave "AI on" with nothing to show.
+        setConfirmError(t("tasks.sidebar.extractFailed", { error: err instanceof Error ? err.message : String(err) }));
+        if (useTaskStore.getState().aiMonitoredThreads.has(threadId)) toggleAiMonitor(threadId);
       }
     } else {
       clearDraftTasks();
@@ -325,7 +330,7 @@ export function TaskSidebar({ accountId, threadId, messages = [] }: TaskSidebarP
       </div>
 
       {/* Draft review panel */}
-      {(showDrafts || isDraftLoading) && (
+      {(showDrafts || isDraftLoading || confirmError) && (
         <div className="border-b border-accent/20 bg-accent/5 px-4 py-3 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-accent flex items-center gap-1">

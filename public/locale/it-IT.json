@@ -534,6 +534,7 @@
       "acceptAll": "Accetta tutti",
       "discardAll": "Scarta tutti",
       "analyzingThread": "Analisi thread in corso...",
+      "extractFailed": "L'AI non è riuscita a estrarre i task: {error}",
       "accept": "Accetta",
       "discard": "Scarta"
     },

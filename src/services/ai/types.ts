@@ -18,6 +18,13 @@ export interface AiCompletionRequest {
   systemPrompt: string;
   userContent: string;
   maxTokens?: number;
+  /**
+   * Cap on the model's hidden reasoning, for providers that support one (NVIDIA
+   * NIM's `reasoning_budget`); ignored elsewhere. Without it Nemotron spent
+   * ~9.6K reasoning tokens (~2 min) on one task extraction and ran out of
+   * `max_tokens` before answering. 0 turns reasoning off.
+   */
+  reasoningBudget?: number;
   conversationHistory?: ConversationMessage[];
   /**
    * Called with the provider's reported `usage.total_tokens` (gateway providers),

@@ -56,6 +56,22 @@ describe("nvidiaProvider", () => {
     });
   });
 
+  it("passes a reasoning budget through the chat template", async () => {
+    mockCreate.mockResolvedValue({ choices: [{ message: { content: "[]" } }] });
+    await createNvidiaProvider("k", "m").complete({ systemPrompt: "s", userContent: "u", reasoningBudget: 1024 });
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ chat_template_kwargs: { reasoning_budget: 1024 } }),
+    );
+  });
+
+  it("turns thinking off for a zero reasoning budget", async () => {
+    mockCreate.mockResolvedValue({ choices: [{ message: { content: "[]" } }] });
+    await createNvidiaProvider("k", "m").complete({ systemPrompt: "s", userContent: "u", reasoningBudget: 0 });
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ chat_template_kwargs: { enable_thinking: false } }),
+    );
+  });
+
   it("reuses one client per key and rebuilds it when the key changes", () => {
     createNvidiaProvider("a", "m");
     createNvidiaProvider("a", "m2");

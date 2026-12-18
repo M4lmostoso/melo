@@ -17,6 +17,12 @@ export interface GatewayConfig {
   baseURL: string;
   /** Extra headers on every request (e.g. app attribution). */
   defaultHeaders?: Record<string, string>;
+  /**
+   * Extra body fields that cap the model's reasoning, when the router has a way
+   * to (`AiCompletionRequest.reasoningBudget`). Routers without one leave it
+   * unset: Groq refuses unknown body fields.
+   */
+  reasoningBudgetBody?: (budget: number) => Record<string, unknown>;
 }
 
 /**
@@ -70,9 +76,14 @@ export function createGatewayProviderFactory(config: GatewayConfig): {
           role: m.role as "user" | "assistant",
           content: m.content,
         }));
+        const reasoning =
+          req.reasoningBudget !== undefined && config.reasoningBudgetBody
+            ? config.reasoningBudgetBody(req.reasoningBudget)
+            : {};
         const response = await client.chat.completions.create({
           model,
           max_tokens: req.maxTokens ?? GATEWAY_MAX_TOKENS,
+          ...reasoning,
           messages: [
             { role: "system", content: req.systemPrompt },
             ...history,

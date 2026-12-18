@@ -12,7 +12,21 @@ import { createGatewayProviderFactory } from "./openAiGateway";
  */
 export { NVIDIA_BASE_URL };
 
-const gateway = createGatewayProviderFactory({ name: "NVIDIA", baseURL: NVIDIA_BASE_URL });
+/**
+ * Nemotron's chat template reads `enable_thinking` and `reasoning_budget` (tokens
+ * of hidden reasoning before it must answer). Measured 2026-12-18 on a task
+ * extraction with nemotron-3.5-super: no cap = 9.6K reasoning tokens, 117 s
+ * (and an empty answer at max_tokens 8192); budget 1024 = 16 s; thinking off =
+ * 3 s, same tasks and valid JSON. `reasoning_effort: "low"` changed nothing.
+ * Budget 0 turns thinking off. Templates that don't know the keys ignore them.
+ */
+const gateway = createGatewayProviderFactory({
+  name: "NVIDIA",
+  baseURL: NVIDIA_BASE_URL,
+  reasoningBudgetBody: (budget) => ({
+    chat_template_kwargs: budget <= 0 ? { enable_thinking: false } : { reasoning_budget: budget },
+  }),
+});
 
 export function createNvidiaProvider(apiKey: string, model: string): AiProviderClient {
   return gateway.create(apiKey, model);

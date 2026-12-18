@@ -534,6 +534,7 @@
       "acceptAll": "Accept all",
       "discardAll": "Discard all",
       "analyzingThread": "Analyzing thread...",
+      "extractFailed": "AI couldn't extract tasks: {error}",
       "accept": "Accept",
       "discard": "Discard"
     },

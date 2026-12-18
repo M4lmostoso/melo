@@ -41,6 +41,8 @@ interface CallAiOptions {
   purpose?: AiPurpose;
   /** The composer appends the user's signature: tell the model not to write one. */
   signatureAppended?: boolean;
+  /** See `AiCompletionRequest.reasoningBudget`. */
+  reasoningBudget?: number;
 }
 
 /** Options the composer passes to its writing calls. */
@@ -97,6 +99,7 @@ async function callAi(systemPrompt: string, userContent: string, options?: CallA
       systemPrompt: finalSystemPrompt,
       userContent,
       conversationHistory: options?.conversationHistory,
+      reasoningBudget: options?.reasoningBudget,
     });
   } catch (err) {
     const aiErr = toAiError(err);
@@ -421,10 +424,14 @@ export async function extractTaskFromThread(
   const subject = messages[0]?.subject ?? "No subject";
   const formatted = messages.map(formatMessageForSummary).join("\n---\n");
   const combined = `<email_content>Subject: ${subject}\n\n${formatted}</email_content>`.slice(0, 6000);
-  // Inject current timestamp so the AI can compute relative due dates
-  const nowTs = Math.floor(Date.now() / 1000).toString();
-  let prompt = EXTRACT_TASK_PROMPT.replace("CURRENT_UNIX_TS", nowTs).replace("CURRENT_UNIX_TS", nowTs);
-  // The timestamp injection produces a new string that no longer matches the EXTRACT_TASK_PROMPT
+  // The model gets today's date and answers with calendar dates: asked for Unix
+  // timestamps it wrote `"dueDate": 1797618581 + 172800` — arithmetic inside the
+  // JSON, which fails to parse and dropped every task for the generic fallback.
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const weekday = now.toLocaleDateString("en-US", { weekday: "long" });
+  let prompt = EXTRACT_TASK_PROMPT.replaceAll("CURRENT_DATE", `${today} (${weekday})`);
+  // The date injection produces a new string that no longer matches the EXTRACT_TASK_PROMPT
   // constant, so callAi's textPrompts.includes() check would skip language injection.
   // Apply the language setting manually here instead.
   try {
@@ -435,7 +442,11 @@ export async function extractTaskFromThread(
   } catch {
     // Continue without language setting
   }
-  return callAi(prompt, combined, { skipLanguage: true });
+  // Reasoning off: unbounded, Nemotron reasoned for ~2 minutes and ran out of
+  // max_tokens before writing the JSON (2026-12-16, 2026-12-18); capped at 1024
+  // it still took 16 s. Off it answers in ~3 s with the same tasks — the user is
+  // waiting on the sidebar spinner, and the dates are resolved in code anyway.
+  return callAi(prompt, combined, { skipLanguage: true, reasoningBudget: 0 });
 }
 
 /** `purpose: "composer"` tests the composer provider/model (Settings → AI → Composer). */

@@ -80,6 +80,12 @@ describe("groqProvider", () => {
     expect(onUsage).toHaveBeenCalledWith(3479);
   });
 
+  it("does not send a reasoning budget (Groq refuses unknown body fields)", async () => {
+    mockCreate.mockResolvedValue({ choices: [{ message: { content: "ok" } }] });
+    await createGroqProvider("k", "m").complete({ systemPrompt: "s", userContent: "u", reasoningBudget: 1024 });
+    expect(mockCreate.mock.calls.at(-1)?.[0]).not.toHaveProperty("chat_template_kwargs");
+  });
+
   it("testConnection reports failure instead of throwing", async () => {
     mockCreate.mockRejectedValue(new Error("401"));
     vi.spyOn(console, "error").mockImplementation(() => {});
