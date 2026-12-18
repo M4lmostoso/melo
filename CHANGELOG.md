@@ -4,6 +4,30 @@
 
 ---
 
+## [0.2.1](https://github.com/M4lmostoso/melo/compare/v0.2.0...v0.2.1) (2026-12-18)
+
+
+### Features
+
+* add attachment name matching to vector search and ask inbox pipeline ([86ad1d8](https://github.com/M4lmostoso/melo/commit/86ad1d845ff097210df2a76a40663b85dc945093))
+* add macOS-backed spell checker, TipTap decorations, and right-click menu ([5703317](https://github.com/M4lmostoso/melo/commit/57033175c0c97562fe54cc32325a4578d6fac903))
+* add NavIconBadge component to display unread counts in collapsed sidebar ([34dab1e](https://github.com/M4lmostoso/melo/commit/34dab1e2095b38652f6729631239bb41e6a26876))
+* add transparent background detection and caching for signature images ([33fdc7a](https://github.com/M4lmostoso/melo/commit/33fdc7ad6e93c0f66bed0994c505bd690ceac5b0))
+* skip white-to-alpha filter on signature images with transparent backgrounds ([5e918a4](https://github.com/M4lmostoso/melo/commit/5e918a4167bc1566625e096894d7b1a42e089b10))
+
+
+### Bug Fixes
+
+* **composer:** harden spell checker after review ([497cac0](https://github.com/M4lmostoso/melo/commit/497cac0daf6eed75b1588f62feabffa6c92dea12))
+* filter embedding backfill counts by chunk index to match message totals ([7bb7410](https://github.com/M4lmostoso/melo/commit/7bb7410120da818452c13b5a0175b4e2b56fbee1))
+* improve AI task extraction speed and date handling with reasoning controls ([524d18a](https://github.com/M4lmostoso/melo/commit/524d18aba0f8cf3db51382b62f67960e0ff9ead8))
+* preserve user and AI auto-labels when recalculating thread stats ([537ccad](https://github.com/M4lmostoso/melo/commit/537ccad66e612194b55e4ec8761e08cc6e63a361))
+
+
+### Performance Improvements
+
+* optimize contact search query performance using unary plus for index affinity bypass ([75776f0](https://github.com/M4lmostoso/melo/commit/75776f06f355d945ed8bfdc2ff14f861b02da0c2))
+
 ## [0.2.0](https://github.com/M4lmostoso/melo/compare/v0.1.16...v0.2.0) (2026-12-13)
 
 
