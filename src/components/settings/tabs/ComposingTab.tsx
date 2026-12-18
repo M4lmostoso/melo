@@ -88,6 +88,7 @@ export function ComposingTab() {
           description={t("settings.composing.spellcheckDesc")}
           checked={spellcheckEnabled}
           onToggle={() => setSpellcheckEnabled(!spellcheckEnabled)}
+          tip="spellcheck"
         />
       </Section>
 

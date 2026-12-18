@@ -40,7 +40,7 @@ cd src-tauri && cargo build
 - **Setup:** `src/test/setup.ts` (imports `@testing-library/jest-dom/vitest`)
 - **Config:** `globals: true` -- no imports needed for `describe`, `it`, `expect`
 - **Location:** Tests are colocated with source files (e.g., `uiStore.test.ts` next to `uiStore.ts`)
-- **Count:** 208 test files across stores (10), services (125), utils (21), components (43), constants (3), hooks (4), router (1), and config (1)
+- **Count:** 225 test files across stores (10), services (131), utils (22), components (49), constants (3), hooks (7), router (1), config (1), and styles (1)
 
 ### Zustand test pattern
 

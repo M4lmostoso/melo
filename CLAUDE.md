@@ -45,9 +45,9 @@ cargo test
 
 Tauri v2 desktop app: Rust backend + React 19 frontend communicating via Tauri IPC.
 
-**Rust backend** (`src-tauri/`): System tray, minimize-to-tray, splash screen, OAuth PKCE server (port 17248), single-instance enforcement, autostart. Tauri commands: `start_oauth_server`, `oauth_exchange_token`, `oauth_refresh_token`, `close_splashscreen`, `set_tray_tooltip`, `open_devtools`, 38 IMAP commands and 2 SMTP commands (see `src-tauri/src/lib.rs:89`). Rust IMAP uses `async-imap` + `mail-parser`, SMTP uses `lettre`. Plugins: sql, notification, opener, log, dialog, fs, http, single-instance, autostart, deep-link (`mailto:`), global-shortcut.
+**Rust backend** (`src-tauri/`): System tray, minimize-to-tray, splash screen, OAuth PKCE server (port 17248), single-instance enforcement, autostart. Tauri commands: `start_oauth_server`, `oauth_exchange_token`, `oauth_refresh_token`, `close_splashscreen`, `set_tray_tooltip`, `open_devtools`, 38 IMAP commands, 2 SMTP commands and 7 spell-check commands (`spellcheck.rs`, macOS only) (see `src-tauri/src/lib.rs:89`). Rust IMAP uses `async-imap` + `mail-parser`, SMTP uses `lettre`. Plugins: sql, notification, opener, log, dialog, fs, http, single-instance, autostart, deep-link (`mailto:`), global-shortcut.
 
-**Service layer** (`src/services/`): All business logic. Plain async functions (not classes, except `GmailClient`). Key subdirs: `db/` (SQLite, migrations, FTS5), `email/` (`EmailProvider` abstraction), `gmail/`, `imap/`, `threading/` (JWZ), `ai/` (8 providers: Claude, OpenAI, Gemini, Ollama local, Copilot, Kilo Gateway, Groq, NVIDIA NIM), `composer/`, `search/`, `filters/`, `queue/`, `tasks/`, `smartLabels/`. Root-level: `emailActions.ts` (offline-aware operations), `badgeManager.ts`, `deepLinkHandler.ts`, `globalShortcut.ts`.
+**Service layer** (`src/services/`): All business logic. Plain async functions (not classes, except `GmailClient`). Key subdirs: `db/` (SQLite, migrations, FTS5), `email/` (`EmailProvider` abstraction), `gmail/`, `imap/`, `threading/` (JWZ), `ai/` (8 providers: Claude, OpenAI, Gemini, Ollama local, Copilot, Kilo Gateway, Groq, NVIDIA NIM), `composer/`, `search/`, `filters/`, `queue/`, `tasks/`, `smartLabels/`, `spellcheck/`. Root-level: `emailActions.ts` (offline-aware operations), `badgeManager.ts`, `deepLinkHandler.ts`, `globalShortcut.ts`.
 
 **UI layer** (`src/components/`, `src/stores/`): Nine Zustand stores (`uiStore`, `accountStore`, `threadStore`, `composerStore`, `labelStore`, `contextMenuStore`, `shortcutStore`, `smartFolderStore`, `taskStore`) — simple synchronous state, no middleware.
 
@@ -79,7 +79,7 @@ UI style (Settings → General → Interface style, `ui_style` setting, `uiStore
 
 ## Testing
 
-Vitest + jsdom. `globals: true`. Tests colocated with source. Zustand pattern: `useStore.setState()` in `beforeEach`, assert via `.getState()`. ~208 test files.
+Vitest + jsdom. `globals: true`. Tests colocated with source. Zustand pattern: `useStore.setState()` in `beforeEach`, assert via `.getState()`. ~225 test files.
 
 ## Internationalization (i18n)
 
@@ -171,6 +171,7 @@ The locale is bundled at build time via a static Vite import — no async loadin
 - **Phishing detection**: 10 heuristic rules, sensitivity configurable (low/default/high), cached in `link_scan_results`
 - **Mute threads**: Sets `is_muted` and drops `urgency_score` to 0.05. Does NOT archive. Suppressed from notifications during delta sync
 - **Smart folders**: Dynamic tokens `__LAST_7_DAYS__`, `__LAST_30_DAYS__`, `__TODAY__` in saved searches
+- **Composer spell check** (macOS, `spellcheck_enabled`, default on): Rust `spellcheck.rs` wraps NSSpellChecker + NLLanguageRecognizer, one main-thread hop per paragraph, offsets in UTF-16. The TipTap `SpellCheck` extension (`components/composer/spellcheck/`) draws decorations only — never markup in the sent HTML — and the native WKWebView checker is turned off (`spellcheck="false"`) where Melo's works. Language is per paragraph: a short paragraph inherits the previous one's (`previousLanguage`), then the replied-to message's. Quotes and signatures must never be underlined: QuoteEditor and REOPENED drafts (whose body carries signature + quote, flattened into paragraphs) run in user-range mode — only text the user adds is checked, the boundary found by `findUserPartEnd` (`userPart.ts`); undo never turns original text into user text
 - **Help page**: In-app at `/help/$topic`. Content in `src/constants/helpContent.ts`. After adding a new feature, run `/document-feature`
 - **Cross-component events**: `melo-sync-done`, `melo-toggle-command-palette`, `melo-toggle-shortcuts-help`, `melo-toggle-ask-inbox`, `melo-move-to-folder`. Tray emits `tray-check-mail` via Tauri event system
 - **Draft visible after Send (big DavMail mail, 2026-11-09)**: three gaps, all closed. (1) The sync imported the autosave copy as a SECOND draft in its own thread: the stable-UUID draft row carries the copy's `imap_uid`/`imap_folder` but not its Message-ID, so Filter 2 can't match it — Rust Filter 1b (`load_draft_coord_uids`) now skips any UID already claimed by a draft row whose id is not UID-derived. (2) The local draft was purged only when the main window received the hand-off (a 10 MB raw over IPC) — the composer now purges it when the undo window expires, only if the undo row was persisted (Undo must keep the draft: it is the way back). (3) The server draft was deleted only after the Sent-folder probe (~95 s) — `imapSmtpProvider.sendMessage` fires `fireSmtpAccepted` (`email/sendHooks.ts`, keyed by Message-ID) right after the 250 and App.tsx drops the draft then; the raw is safe in the Outgoing row, so the draft is no longer the last copy. A refused send never fires the hook

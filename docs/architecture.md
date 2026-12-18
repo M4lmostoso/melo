@@ -58,7 +58,8 @@ melo/
 │   │   │                     # AuthBadge, AuthWarningBanner, PhishingBanner,
 │   │   │                     # LinkConfirmDialog, CategoryTabs
 │   │   ├── composer/         # Composer, AddressInput, EditorToolbar,
-│   │   │                     # AiAssistPanel, ScheduleSendDialog, FromSelector
+│   │   │                     # AiAssistPanel, ScheduleSendDialog, FromSelector,
+│   │   │                     # spellcheck/ (TipTap SpellCheck extension, menu)
 │   │   ├── search/           # CommandPalette, SearchBar, ShortcutsHelp, AskInbox
 │   │   ├── settings/         # SettingsPage, FilterEditor, LabelEditor,
 │   │   │                     # SubscriptionManager, ContactEditor,
@@ -102,6 +103,7 @@ melo/
 │   │   ├── queue/            # Offline queue processor
 │   │   ├── tasks/            # Task recurrence manager
 │   │   ├── smartLabels/      # AI-powered auto-labeling
+│   │   ├── spellcheck/       # Spell-check IPC client + per-paragraph cache
 │   │   ├── emailActions.ts   # Centralized email action service (offline-aware)
 │   │   ├── backgroundCheckers.ts # Factory for interval-based background checkers
 │   │   ├── updateManager.ts  # In-app update checker and installer
@@ -121,7 +123,7 @@ melo/
 │   └── styles/               # Tailwind CSS v4 globals
 ├── src-tauri/
 │   ├── src/                  # Rust backend (tray, OAuth, splash, single-instance,
-│   │   │                     # IMAP client, SMTP client, Tauri commands)
+│   │   │                     # IMAP client, SMTP client, spellcheck.rs, Tauri commands)
 │   ├── capabilities/         # Tauri v2 permissions
 │   └── icons/                # App icons (all platforms)
 ├── docs/                     # Documentation
@@ -144,7 +146,7 @@ The Rust layer (`src-tauri/src/`) handles system integration and performance-cri
 - **Custom titlebar** -- Overlay on macOS, frameless on Windows/Linux
 - **Windows AUMID** -- Set for proper notification identity
 
-**Tauri commands:** `start_oauth_server`, `oauth_exchange_token`, `oauth_refresh_token`, `close_splashscreen`, `set_tray_tooltip`, `open_devtools`, 38 IMAP commands (`imap_test_connection`, `imap_list_folders`, `imap_fetch_messages`, `imap_fetch_new_uids`, `imap_search_all_uids`, `imap_fetch_message_body`, `imap_fetch_raw_message`, `imap_set_flags`, `imap_move_messages`, `imap_delete_messages`, `imap_get_folder_status`, `imap_fetch_attachment`, `imap_append_message`, `imap_search_folder`, `imap_sync_folder`, `imap_raw_fetch_diagnostic`, `imap_fetch_list_headers`, `imap_delta_check`, …), 2 SMTP commands (`smtp_send_email`, `smtp_test_connection`)
+**Tauri commands:** `start_oauth_server`, `oauth_exchange_token`, `oauth_refresh_token`, `close_splashscreen`, `set_tray_tooltip`, `open_devtools`, 38 IMAP commands (`imap_test_connection`, `imap_list_folders`, `imap_fetch_messages`, `imap_fetch_new_uids`, `imap_search_all_uids`, `imap_fetch_message_body`, `imap_fetch_raw_message`, `imap_set_flags`, `imap_move_messages`, `imap_delete_messages`, `imap_get_folder_status`, `imap_fetch_attachment`, `imap_append_message`, `imap_search_folder`, `imap_sync_folder`, `imap_raw_fetch_diagnostic`, `imap_fetch_list_headers`, `imap_delta_check`, …), 2 SMTP commands (`smtp_send_email`, `smtp_test_connection`), 7 spell-check commands (`spell_check_paragraphs`, `spell_suggest`, `spell_detect_language`, `spell_learn`, `spell_ignore`, `spell_open_document`, `spell_close_document`; macOS only, stubs elsewhere)
 
 **Plugins (14):** sql, notification, opener, log, dialog, fs, http, single-instance, autostart, deep-link, global-shortcut, updater, process, os
 
@@ -180,6 +182,7 @@ All business logic lives in `src/services/` as plain async functions (except `Gm
 | `queue/` | Offline queue processor with exponential backoff |
 | `tasks/` | Task recurrence manager |
 | `smartLabels/` | AI-powered auto-labeling with two-phase matching (criteria + AI) |
+| `spellcheck/` | Client for the macOS spell-check commands (NSSpellChecker + per-paragraph language), result cache keyed by text/language/setup version |
 
 **Root-level services:** `emailActions.ts` (centralized offline-aware email actions), `backgroundCheckers.ts` (factory for interval checkers), `updateManager.ts` (in-app updates), `badgeManager.ts` (taskbar badge), `deepLinkHandler.ts` (mailto: protocol), `globalShortcut.ts` (system-wide compose)
 

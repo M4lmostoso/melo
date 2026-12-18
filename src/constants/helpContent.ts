@@ -18,6 +18,7 @@ import {
   Eye,
   Layout,
   Undo2,
+  SpellCheck,
   CalendarClock,
   Archive,
   FileSignature,
@@ -403,6 +404,21 @@ export const HELP_CATEGORIES: HelpCategory[] = [
           { text: "Turn it on in Settings > Composing > Signatures. It only has an effect in dark mode." },
           { text: "Only signature images are affected. Melo recognises them by the signature block the sender's mail app marks, or as a logo-sized image at the end of a message or next to the contact details. Photos and screenshots are left alone." },
           { text: "White inside a logo becomes transparent too, and very light colours fade slightly." },
+        ],
+        relatedSettingsTab: "composing",
+      },
+      {
+        id: "spell-check",
+        icon: SpellCheck,
+        title: "Spell check",
+        summary: "Misspelled words are underlined as you write.",
+        description:
+          "While you write, Melo underlines words that look misspelled, using your Mac's dictionaries. The language is recognised paragraph by paragraph, so a reply in English above an Italian greeting is checked correctly. Right-click an underlined word to pick one of up to five suggestions, ignore it for this email, or add it to your dictionary.",
+        tips: [
+          { text: "Works in the composer, quick reply, the quote editor and templates." },
+          { text: "Quotes, signatures, links and email addresses are never underlined. In an edited quote, only the text you add is checked." },
+          { text: "\"Add to dictionary\" saves the word in your Mac's dictionary, so other apps accept it too." },
+          { text: "Turn it off in Settings > Composing. Available on macOS only." },
         ],
         relatedSettingsTab: "composing",
       },
@@ -1412,6 +1428,11 @@ export const CONTEXTUAL_TIPS: Record<string, ContextualTip> = {
   "signature-white-transparent": {
     title: "Transparent white in signature logos",
     body: "In dark mode, the white background of signature logos becomes transparent. Only changes how they look on screen.",
+    helpTopic: "composing",
+  },
+  "spellcheck": {
+    title: "Spell check",
+    body: "Underlines misspelled words while you write, in the language of each paragraph. Right-click a word for suggestions.",
     helpTopic: "composing",
   },
   "undo-send": {
