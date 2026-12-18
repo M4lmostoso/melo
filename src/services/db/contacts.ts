@@ -102,11 +102,16 @@ export async function searchContacts(
 ): Promise<DbContact[]> {
   const db = await getDb();
   const pattern = `%${query}%`;
+  // `= +c.email`, never `= c.email`: the column's TEXT affinity would be
+  // applied to LOWER(from_address), which then no longer matches the
+  // affinity-less expression index idx_messages_from_lower — SQLite falls
+  // back to scanning messages once per contact (2.4 s per keystroke on a
+  // 1.3 GB DB, 205 contacts). The unary + strips the affinity: ~10 ms.
   return db.select<DbContact[]>(
     `SELECT c.id, c.email,
        COALESCE(c.display_name, (
          SELECT from_name FROM messages
-         WHERE LOWER(from_address) = c.email AND from_name IS NOT NULL AND from_name != ''
+         WHERE LOWER(from_address) = +c.email AND from_name IS NOT NULL AND from_name != ''
          ORDER BY date DESC LIMIT 1
        )) as display_name,
        c.avatar_url, c.frequency, c.last_contacted_at, c.notes
@@ -115,14 +120,14 @@ export async function searchContacts(
         OR c.display_name LIKE $1
         OR EXISTS (
           SELECT 1 FROM messages
-          WHERE LOWER(from_address) = c.email AND from_name LIKE $1
+          WHERE LOWER(from_address) = +c.email AND from_name LIKE $1
         )
      ORDER BY
        CASE
          -- Tier 0: matches a stored contact name (display_name in the DB)
          WHEN c.display_name LIKE $1 THEN 0
          -- Tier 1: matches a name associated with the email in past messages
-         WHEN EXISTS (SELECT 1 FROM messages WHERE LOWER(from_address) = c.email AND from_name LIKE $1) THEN 1
+         WHEN EXISTS (SELECT 1 FROM messages WHERE LOWER(from_address) = +c.email AND from_name LIKE $1) THEN 1
          -- Tier 2: matches only on the email address itself
          ELSE 2
        END,

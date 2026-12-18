@@ -15,7 +15,7 @@ import {
   getContactsFromSameDomain, getLatestAuthResult,
   applyContactNames, mergePhones, importContact, toContactProfile, ensureContactRow,
   saveExtractedProfile, saveManualProfileField, searchContactAttachments,
-  getAllContactsFromSameDomain,
+  getAllContactsFromSameDomain, searchContacts,
   type DbContact,
 } from "./contacts";
 import { createMockDb } from "@/test/mocks";
@@ -63,6 +63,17 @@ describe("contacts service", () => {
     it("skips the query for an empty list", async () => {
       expect(await applyContactNames([])).toEqual([]);
       expect(mockDb.select).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("searchContacts", () => {
+    it("keeps the messages lookups on idx_messages_from_lower (no affinity on c.email)", async () => {
+      mockDb.select.mockResolvedValueOnce([]);
+      await searchContacts("ma", 5);
+      const sql = mockDb.select.mock.calls[0]![0] as string;
+      expect(sql).not.toMatch(/LOWER\(from_address\) = c\.email/);
+      expect(sql.match(/LOWER\(from_address\) = \+c\.email/g)).toHaveLength(3);
+      expect(mockDb.select.mock.calls[0]![1]).toEqual(["%ma%", 5]);
     });
   });
 
