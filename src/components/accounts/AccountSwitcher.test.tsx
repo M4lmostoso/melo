@@ -124,4 +124,32 @@ describe("AccountSwitcher", () => {
     expect(screen.getByText("Jane Smith")).toBeInTheDocument();
     expect(screen.getByText("Add account")).toBeInTheDocument();
   });
+
+  it("collapsed: opens the menu outside the sidebar and switches account", () => {
+    useAccountStore.setState({
+      accounts: [
+        { id: "1", email: "john@example.com", displayName: "John Doe", avatarUrl: null, isActive: true },
+        { id: "2", email: "jane@example.com", displayName: "Jane Smith", avatarUrl: null, isActive: false },
+      ],
+      activeAccountId: "1",
+    });
+
+    const { container } = render(
+      <aside className="overflow-hidden">
+        <AccountSwitcher collapsed={true} onAddAccount={() => {}} />
+      </aside>,
+    );
+
+    fireEvent.click(container.querySelector("button")!);
+
+    const jane = screen.getByText("Jane Smith");
+    // Portaled to <body>: not clipped by the sidebar container
+    expect(container.contains(jane)).toBe(false);
+
+    // mousedown inside the portaled menu must not close it before the click
+    fireEvent.mouseDown(jane);
+    fireEvent.click(jane);
+    expect(useAccountStore.getState().activeAccountId).toBe("2");
+    expect(screen.queryByText("Jane Smith")).not.toBeInTheDocument();
+  });
 });

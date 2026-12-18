@@ -1,7 +1,7 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect, useLayoutEffect, type ReactElement } from "react";
+import { createPortal } from "react-dom";
 import { useAccountStore, type Account } from "@/stores/accountStore";
 import { ChevronDown, Check, Plus, UserPlus, Calendar } from "lucide-react";
-import { useClickOutside } from "@/hooks/useClickOutside";
 import { t } from "@/i18n";
 import { navigateToLabel, getActiveLabel } from "@/router/navigate";
 
@@ -19,8 +19,42 @@ export function AccountSwitcher({
   const { accounts, activeAccountId, viewingAccountId, setActiveAccount } = useAccountStore();
   const [open, setOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
 
-  useClickOutside(dropdownRef, () => setOpen(false));
+  // Collapsed sidebar: the menu opens to the RIGHT of the sidebar, outside it.
+  // Inside the <aside> it was clipped (cards: overflow-hidden) or painted under
+  // the thread list (glass-panel's backdrop-filter is a stacking context), so it
+  // is portaled to <body> and positioned from the trigger.
+  useLayoutEffect(() => {
+    if (!open || !collapsed || !triggerRef.current) {
+      setMenuPos(null);
+      return;
+    }
+    const r = triggerRef.current.getBoundingClientRect();
+    setMenuPos({ top: r.top, left: r.right + 8 });
+  }, [open, collapsed]);
+
+  // Click outside — the portaled menu is not inside dropdownRef, check it too.
+  useEffect(() => {
+    if (!open) return;
+    const listener = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (dropdownRef.current?.contains(target)) return;
+      if (menuRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", listener);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", listener);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   const activeAccount = accounts.find((a) => a.id === activeAccountId)
     ?? accounts.find((a) => a.id === viewingAccountId);
@@ -64,6 +98,7 @@ export function AccountSwitcher({
     <div className="relative p-2" ref={dropdownRef}>
       {/* Trigger button */}
       <button
+        ref={triggerRef}
         onClick={() => setOpen((v) => !v)}
         className={`flex items-center w-full rounded-lg p-1.5 hover:bg-sidebar-hover transition-colors ${
           collapsed ? "justify-center" : "gap-2.5"
@@ -91,11 +126,13 @@ export function AccountSwitcher({
       </button>
 
       {/* Dropdown */}
-      {open && (
+      {open && (!collapsed || menuPos) && renderMenu(
         <div
-          className={`absolute z-50 mt-1 py-1 rounded-lg border border-border-primary bg-bg-primary shadow-lg glass-panel ${
-            collapsed ? "left-full ml-1 top-0 w-64" : "left-2 right-2"
+          ref={menuRef}
+          className={`z-50 py-1 rounded-lg border border-border-primary bg-bg-primary shadow-lg glass-panel ${
+            collapsed ? "fixed w-64" : "absolute mt-1 left-2 right-2"
           }`}
+          style={collapsed && menuPos ? { top: menuPos.top, left: menuPos.left } : undefined}
         >
           {accounts.length > 1 && (
             <div className="px-3 py-1.5 text-[0.625rem] font-medium text-text-tertiary uppercase tracking-wider">
@@ -150,10 +187,14 @@ export function AccountSwitcher({
             </div>
             <span>{t("accounts.accountSwitcher.addAccount")}</span>
           </button>
-        </div>
+        </div>,
       )}
     </div>
   );
+
+  function renderMenu(menu: ReactElement) {
+    return collapsed ? createPortal(menu, document.body) : menu;
+  }
 }
 
 /** The main avatar shown in the trigger — slightly larger */
