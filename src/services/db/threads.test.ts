@@ -70,6 +70,21 @@ describe("threads service - recalculateThreadStats IMAP label derivation", () =>
     expect(labels).toContain("INBOX");
     expect(labels).toContain("TRASH");
   });
+
+  it("keeps the user's own labels: they are not derivable from folders", async () => {
+    // A custom label on IMAP lives only in thread_labels (no mapped folder, or a
+    // mapped one whose folder label id differs). Wiping it here erased every AI
+    // auto-label as soon as the user saved a reply draft or sent a reply.
+    stubSelect({ nonTrashedFolderLabels: ["INBOX", "SENT"], trashedCount: 0 });
+
+    await recalculateThreadStats("acc-1", "th-1");
+
+    const wipes = mockDb.execute.mock.calls
+      .map((c) => String(c[0]))
+      .filter((sql) => sql.includes("DELETE FROM thread_labels"));
+    expect(wipes).toHaveLength(1);
+    expect(wipes[0]).toContain("NOT IN (SELECT id FROM user_labels WHERE account_id = $1)");
+  });
 });
 
 describe("threads service - deleteAllThreadsForAccount", () => {

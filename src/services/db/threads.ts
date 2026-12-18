@@ -515,7 +515,15 @@ export async function recalculateThreadStats(
           if (thread[0].is_read === 0) labels.add("UNREAD");
           if (thread[0].is_starred === 1) labels.add("STARRED");
         }
-        await db.execute("DELETE FROM thread_labels WHERE account_id = $1 AND thread_id = $2", [accountId, threadId]);
+        // Keep the user's own labels, like the Rust sync sink does: on IMAP they are
+        // NOT derivable from folders (unmapped ones live only here; a mapped folder's
+        // label is `folder-…`, not the user label id). Wiping them erased every AI
+        // auto-label as soon as the user saved a reply draft or sent a reply.
+        await db.execute(
+          `DELETE FROM thread_labels WHERE account_id = $1 AND thread_id = $2
+             AND label_id NOT IN (SELECT id FROM user_labels WHERE account_id = $1)`,
+          [accountId, threadId],
+        );
         for (const labelId of labels) {
           await db.execute(
             "INSERT OR IGNORE INTO thread_labels (account_id, thread_id, label_id) VALUES ($1, $2, $3)",
