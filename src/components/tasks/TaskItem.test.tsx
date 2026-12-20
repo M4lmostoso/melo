@@ -134,4 +134,56 @@ describe("TaskItem", () => {
       expect(screen.getByText("Tomorrow")).toBeInTheDocument();
     });
   });
+
+  describe("auto tasks", () => {
+    const auto = (o: Partial<DbTask> = {}) =>
+      makeTask({ source: "auto", evidence: "Ti mando i disegni lunedì", ...o } as Partial<DbTask>);
+
+    it("shows the auto badge only on automatic tasks", () => {
+      const { rerender } = render(<TaskItem task={auto()} onToggleComplete={vi.fn()} />);
+      expect(screen.getByText("auto")).toBeInTheDocument();
+      rerender(<TaskItem task={makeTask({ source: "manual" } as Partial<DbTask>)} onToggleComplete={vi.fn()} />);
+      expect(screen.queryByText("auto")).not.toBeInTheDocument();
+    });
+
+    it("shows the maybe-done row with its sentence and sender", () => {
+      render(
+        <TaskItem
+          task={auto({ done_hint_text: "in allegato i disegni", done_hint_from: "Rossi", done_hint_at: 1_800_000_000 } as Partial<DbTask>)}
+          onToggleComplete={vi.fn()}
+        />,
+      );
+      expect(screen.getByText(/Maybe done/)).toBeInTheDocument();
+      expect(screen.getByText(/in allegato i disegni/)).toBeInTheDocument();
+      expect(screen.getByText(/Rossi/)).toBeInTheDocument();
+    });
+
+    it("hides the maybe-done row on a completed task", () => {
+      render(
+        <TaskItem
+          task={auto({ is_completed: 1, done_hint_text: "in allegato i disegni" } as Partial<DbTask>)}
+          onToggleComplete={vi.fn()}
+        />,
+      );
+      expect(screen.queryByText(/Maybe done/)).not.toBeInTheDocument();
+    });
+
+    it("Complete completes the task, Not yet dismisses the suggestion", () => {
+      const onToggle = vi.fn();
+      const onDismiss = vi.fn();
+      render(
+        <TaskItem
+          task={auto({ done_hint_text: "in allegato i disegni", done_hint_from: "Rossi" } as Partial<DbTask>)}
+          onToggleComplete={onToggle}
+          onDismissDoneHint={onDismiss}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Complete" }));
+      expect(onToggle).toHaveBeenCalledWith("t1", true);
+      expect(onDismiss).toHaveBeenCalledWith("t1");
+      onDismiss.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
+      expect(onDismiss).toHaveBeenCalledWith("t1");
+    });
+  });
 });

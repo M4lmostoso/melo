@@ -55,6 +55,10 @@ import {
   stopFollowUpChecker,
 } from "./services/followup/followupManager";
 import {
+  startCommitmentChecker,
+  stopCommitmentChecker,
+} from "./services/commitments/commitmentChecker";
+import {
   startBundleChecker,
   stopBundleChecker,
 } from "./services/bundles/bundleManager";
@@ -1204,6 +1208,7 @@ export default function App() {
         startSnoozeChecker();
         startScheduledSendChecker();
         startFollowUpChecker();
+        startCommitmentChecker();
         startBundleChecker();
         startCalendarReminderChecker();
         startDbMaintenanceChecker();
@@ -1298,6 +1303,7 @@ export default function App() {
       stopSnoozeChecker();
       stopScheduledSendChecker();
       stopFollowUpChecker();
+      stopCommitmentChecker();
       stopBundleChecker();
       stopCalendarReminderChecker();
       stopDbMaintenanceChecker();

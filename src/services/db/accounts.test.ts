@@ -336,3 +336,56 @@ describe("accounts", () => {
     });
   });
 });
+
+describe("commitment extraction per account", () => {
+  beforeEach(() => { mockExecute.mockReset(); mockSelect.mockReset(); });
+
+  it("ticking never moves an existing watermark", async () => {
+    const { setAccountCommitmentEnabled } = await import("./accounts");
+    await setAccountCommitmentEnabled("a1", true);
+    const [sql, params] = mockExecute.mock.calls[0]!;
+    expect(sql).toMatch(/commitment_enabled_at = \$1 WHERE id = \$2 AND commitment_enabled_at IS NULL/);
+    expect(params[1]).toBe("a1");
+    expect(typeof params[0]).toBe("number");
+  });
+
+  it("unticking clears the watermark", async () => {
+    const { setAccountCommitmentEnabled } = await import("./accounts");
+    await setAccountCommitmentEnabled("a1", false);
+    expect(mockExecute.mock.calls[0]![0]).toMatch(/commitment_enabled_at = NULL WHERE id = \$1/);
+  });
+
+  it("enableCommitmentsForAllAccounts only fills empty watermarks", async () => {
+    const { enableCommitmentsForAllAccounts } = await import("./accounts");
+    await enableCommitmentsForAllAccounts();
+    expect(mockExecute.mock.calls[0]![0]).toMatch(/WHERE commitment_enabled_at IS NULL/);
+  });
+
+  it("getCommitmentAccounts returns only ticked accounts", async () => {
+    const { getCommitmentAccounts } = await import("./accounts");
+    mockSelect.mockResolvedValueOnce([{ id: "a1", commitment_enabled_at: 5 }]);
+    expect(await getCommitmentAccounts()).toEqual([{ id: "a1", enabledAt: 5 }]);
+    expect(mockSelect.mock.calls[0]![0]).toMatch(/commitment_enabled_at IS NOT NULL/);
+  });
+});
+
+describe("resetCommitmentWatermarks", () => {
+  it("moves every ticked account's watermark to now, leaving un-ticked ones alone", async () => {
+    const { resetCommitmentWatermarks } = await import("./accounts");
+    mockExecute.mockReset();
+    await resetCommitmentWatermarks();
+    expect(mockExecute.mock.calls[0]![0]).toMatch(/SET commitment_enabled_at = \$1 WHERE commitment_enabled_at IS NOT NULL/);
+  });
+});
+
+describe("deleteAccount cleanup", () => {
+  it("removes the account's commitment queue and tombstones", async () => {
+    const { deleteAccount } = await import("./accounts");
+    mockExecute.mockReset();
+    mockExecute.mockResolvedValue(undefined);
+    await deleteAccount("acc-1");
+    const sqls = mockExecute.mock.calls.map((c) => c[0] as string);
+    expect(sqls.some((s) => /DELETE FROM commitment_scan_queue WHERE account_id = \$1/.test(s))).toBe(true);
+    expect(sqls.some((s) => /DELETE FROM auto_task_tombstones WHERE account_id = \$1/.test(s))).toBe(true);
+  });
+});

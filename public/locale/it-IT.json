@@ -586,7 +586,20 @@
     "dayPanel": {
       "noTasks": "Nessuna attività",
       "highlight": "Evidenzia attività"
-    }
+    },
+    "auto": {
+      "rescheduledNote": "Rinviata dal {from} al {to}: «{evidence}» — {sender}, {date}",
+      "badge": "auto",
+      "badgeTooltip": "Creata automaticamente da: «{evidence}»",
+      "maybeDone": "Forse completata",
+      "complete": "Completa",
+      "notYet": "Non ancora",
+      "filterLabel": "Attività automatiche",
+      "filterAll": "Tutte le attività",
+      "filterOnly": "Solo attività automatiche",
+      "filterHide": "Nascondi attività automatiche"
+    },
+    "filterToConfirm": "Da confermare"
   },
   "attachments": {
     "library": {
@@ -1792,7 +1805,8 @@
         "behavioralIntelligence": "Intelligenza comportamentale",
         "senderReputation": "Reputazione mittente",
         "automation": "Automazione",
-        "composer": "Composer"
+        "composer": "Composer",
+        "commitments": "Impegni e promesse"
       },
       "providerDesc": "Scegli quale provider AI usare per riepilogazione, assistenza alla composizione e categorizzazione smart.",
       "aiProvider": "Provider AI",
@@ -1904,7 +1918,11 @@
         "thu": "Gio",
         "fri": "Ven",
         "sat": "Sab"
-      }
+      },
+      "commitmentExtraction": "Rileva impegni e promesse nelle mail nuove",
+      "commitmentExtractionDesc": "Crea attività automatiche (badge auto) dalle promesse e richieste con una scadenza nelle mail inviate e ricevute da quando lo attivi. Analizza solo il testo nuovo di ogni mail.",
+      "commitmentAccounts": "Account analizzati",
+      "commitmentsSectionDesc": "Trasforma in attività le promesse e le richieste trovate nelle mail. I filtri dedicati nella pagina Attività compaiono solo quando è attivo."
     },
     "sounds": {
       "sections": {

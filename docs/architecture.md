@@ -39,7 +39,7 @@ Melo follows a **three-layer architecture** with clear separation of concerns.
 ## Data Flow
 
 1. **Sync** -- Background sync every 60s. Gmail accounts use Gmail History API (delta sync, falls back to full sync if history expires ~30 days). IMAP accounts use UIDVALIDITY/last_uid tracking for efficient delta sync.
-2. **Storage** -- All messages, threads, labels, contacts, calendar events, and AI results stored in local SQLite (40 tables) with FTS5 full-text indexing.
+2. **Storage** -- All messages, threads, labels, contacts, calendar events, and AI results stored in local SQLite (42 tables) with FTS5 full-text indexing.
 3. **State** -- Ten Zustand stores manage UI state. No middleware, no persistence needed -- ephemeral state rebuilds from SQLite on startup.
 4. **Rendering** -- Email HTML is sanitized with DOMPurify and rendered in sandboxed iframes. Remote images blocked by default.
 5. **Background services** -- Multiple interval checkers run continuously: sync (60s), snooze (60s), scheduled send (60s), follow-up reminders (60s), newsletter bundles (60s), offline queue processor (30s), attachment pre-cache (15min), and update checker.
@@ -93,6 +93,7 @@ melo/
 │   │   ├── categorization/   # Rule-based categorization engine
 │   │   ├── phishing/         # Link scoring, heuristic rules, allowlist
 │   │   ├── snooze/           # Snooze & scheduled send checkers
+│   │   ├── commitments/      # Automatic commitment extraction (scanner, prefilter, processor)
 │   │   ├── followup/         # Follow-up reminder checker
 │   │   ├── bundles/          # Newsletter bundle manager
 │   │   ├── notifications/    # OS notification manager
@@ -158,7 +159,7 @@ All business logic lives in `src/services/` as plain async functions (except `Gm
 
 | Service | Description |
 |---------|-------------|
-| `db/` | SQLite queries, migrations (72 versions), FTS5 search |
+| `db/` | SQLite queries, migrations (83 versions), FTS5 search |
 | `email/` | EmailProvider abstraction, provider factory, Gmail/IMAP adapters |
 | `gmail/` | Gmail client, token management, sync engine |
 | `imap/` | IMAP sync, folder-to-label mapping, auto-discovery, Tauri command wrappers |
@@ -172,6 +173,7 @@ All business logic lives in `src/services/` as plain async functions (except `Gm
 | `categorization/` | Rule-based categorization before AI fallback |
 | `phishing/` | Link heuristic scoring (10 rules), sensitivity config, per-sender allowlist |
 | `snooze/` | Snooze & scheduled send background checkers |
+| `commitments/` | Automatic commitment extraction: scanner, local prefilter, new-text extraction, evidence validation, checker |
 | `followup/` | Follow-up reminder checker |
 | `bundles/` | Newsletter bundling with delivery schedules |
 | `notifications/` | OS notifications with VIP filtering |
@@ -205,9 +207,9 @@ Ten Zustand stores manage ephemeral UI state:
 
 ## Database
 
-SQLite via Tauri SQL plugin. 71 migrations (version-tracked in `_migrations`, transactional), 40 tables total.
+SQLite via Tauri SQL plugin. 83 migrations (version-tracked in `_migrations`, transactional), 42 tables total.
 
-Key tables: `accounts` (with `provider` "gmail_api"|"imap", IMAP/SMTP fields, encrypted `imap_password`, optional `imap_username`), `messages` (FTS5 index `messages_fts`, `auth_results`, IMAP headers, `imap_uid`, `imap_folder`), `threads` (`is_pinned`, `is_muted`), `thread_labels`, `labels` (`imap_folder_path`, `imap_special_use`), `contacts`, `attachments` (`imap_part_id`, `cached_at`, `cache_size`), `filter_rules` (criteria/actions as JSON), `scheduled_emails`, `templates`, `signatures`, `image_allowlist`, `settings` (key-value), `ai_cache`, `thread_categories`, `calendar_events`, `follow_up_reminders`, `notification_vips`, `unsubscribe_actions`, `bundle_rules`, `bundled_threads`, `send_as_aliases`, `smart_folders`, `link_scan_results`, `phishing_allowlist`, `quick_steps`, `folder_sync_state` (IMAP UIDVALIDITY/last_uid/modseq tracking), `pending_operations` (offline queue with retry/backoff), `local_drafts` (schema exists, unused at code level — superseded by two-tier draft system in `messages`), `deleted_imap_uids` (tombstone — prevents re-import of deleted messages during sync), `imap_unfetchable_uids` (skip-list for UIDs the server lists but won't serve — `reason` 'error'|'duplicate', `ignored` flag excludes an entry from the sidebar sync warning), `draft_kill_list` (RFC Message-IDs of server drafts the app deliberately deleted — the sync sweeps re-imported phantom copies after a DavMail/Exchange UID renumber defeats the UID-targeted EXPUNGE), `writing_style_profiles`, `tasks` (priorities, subtasks, recurrence), `task_tags`, `smart_label_rules`, `_migrations`.
+Key tables: `accounts` (with `provider` "gmail_api"|"imap", IMAP/SMTP fields, encrypted `imap_password`, optional `imap_username`), `messages` (FTS5 index `messages_fts`, `auth_results`, IMAP headers, `imap_uid`, `imap_folder`), `threads` (`is_pinned`, `is_muted`), `thread_labels`, `labels` (`imap_folder_path`, `imap_special_use`), `contacts`, `attachments` (`imap_part_id`, `cached_at`, `cache_size`), `filter_rules` (criteria/actions as JSON), `scheduled_emails`, `templates`, `signatures`, `image_allowlist`, `settings` (key-value), `ai_cache`, `thread_categories`, `calendar_events`, `follow_up_reminders`, `notification_vips`, `unsubscribe_actions`, `bundle_rules`, `bundled_threads`, `send_as_aliases`, `smart_folders`, `link_scan_results`, `phishing_allowlist`, `quick_steps`, `folder_sync_state` (IMAP UIDVALIDITY/last_uid/modseq tracking), `pending_operations` (offline queue with retry/backoff), `local_drafts` (schema exists, unused at code level — superseded by two-tier draft system in `messages`), `deleted_imap_uids` (tombstone — prevents re-import of deleted messages during sync), `imap_unfetchable_uids` (skip-list for UIDs the server lists but won't serve — `reason` 'error'|'duplicate', `ignored` flag excludes an entry from the sidebar sync warning), `draft_kill_list` (RFC Message-IDs of server drafts the app deliberately deleted — the sync sweeps re-imported phantom copies after a DavMail/Exchange UID renumber defeats the UID-targeted EXPUNGE), `writing_style_profiles`, `tasks` (priorities, subtasks, recurrence; `source` manual|auto, `evidence`, `done_hint_*` for automatic commitment tasks), `task_tags`, `commitment_scan_queue` (messages seen by the commitment scanner, keyed per local row, dedup by RFC Message-ID), `auto_task_tombstones` (deleted auto tasks, so a postponement never recreates them), `smart_label_rules`, `_migrations`.
 
 ## Startup Sequence
 

@@ -104,3 +104,12 @@ describe("taskStore", () => {
     expect(useTaskStore.getState().searchQuery).toBe("test");
   });
 });
+
+describe("autoTaskFilter", () => {
+  it("defaults to all and can be changed", () => {
+    expect(useTaskStore.getState().autoTaskFilter).toBe("all");
+    useTaskStore.getState().setAutoTaskFilter("only");
+    expect(useTaskStore.getState().autoTaskFilter).toBe("only");
+    useTaskStore.getState().setAutoTaskFilter("all");
+  });
+});

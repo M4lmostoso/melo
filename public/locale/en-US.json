@@ -586,7 +586,20 @@
     "dayPanel": {
       "noTasks": "No tasks due",
       "highlight": "Highlight task"
-    }
+    },
+    "auto": {
+      "rescheduledNote": "Postponed from {from} to {to}: «{evidence}» — {sender}, {date}",
+      "badge": "auto",
+      "badgeTooltip": "Created automatically from: «{evidence}»",
+      "maybeDone": "Maybe done",
+      "complete": "Complete",
+      "notYet": "Not yet",
+      "filterLabel": "Automatic tasks",
+      "filterAll": "All tasks",
+      "filterOnly": "Only automatic tasks",
+      "filterHide": "Hide automatic tasks"
+    },
+    "filterToConfirm": "To confirm"
   },
   "attachments": {
     "library": {
@@ -1792,7 +1805,8 @@
         "behavioralIntelligence": "Behavioral Intelligence",
         "senderReputation": "Sender Reputation",
         "automation": "Automation",
-        "composer": "Composer"
+        "composer": "Composer",
+        "commitments": "Commitments and promises"
       },
       "providerDesc": "Choose which AI provider to use for summarization, compose assistance, and smart categorization.",
       "aiProvider": "AI Provider",
@@ -1904,7 +1918,11 @@
         "thu": "Thu",
         "fri": "Fri",
         "sat": "Sat"
-      }
+      },
+      "commitmentExtraction": "Detect commitments in new mail",
+      "commitmentExtractionDesc": "Creates automatic tasks (auto badge) from promises and requests with a deadline in mail sent and received from now on. Only each mail's new text is analysed.",
+      "commitmentAccounts": "Analysed accounts",
+      "commitmentsSectionDesc": "Turns promises and requests found in your mail into tasks. The Tasks page shows its filters only while this is on."
     },
     "sounds": {
       "sections": {

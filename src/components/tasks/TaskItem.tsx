@@ -65,6 +65,8 @@ interface TaskItemProps {
   onDueDateChange?: (id: string, dueDate: number | null) => void;
   onEdit?: (id: string, updates: Partial<TaskEditData>) => void;
   onLinkEmail?: (id: string) => void;
+  /** Auto tasks: clear the "maybe done" suggestion (Not yet, or after Complete). */
+  onDismissDoneHint?: (id: string) => void;
   /** Task is linked to a thread that no longer exists — allow re-linking even though thread_id is set. */
   isOrphanedLink?: boolean;
   isSelected?: boolean;
@@ -82,6 +84,7 @@ export function TaskItem({
   onDueDateChange,
   onEdit,
   onLinkEmail,
+  onDismissDoneHint,
   isOrphanedLink,
   isSelected,
   isHighlighted,
@@ -305,7 +308,53 @@ export function TaskItem({
             >
               {task.title}
             </span>
+            {task.source === "auto" && (
+              <span
+                className="shrink-0 text-[0.625rem] leading-none px-1 py-0.5 rounded bg-bg-tertiary text-text-tertiary"
+                title={task.evidence ? t("tasks.auto.badgeTooltip", { evidence: task.evidence }) : undefined}
+              >
+                {t("tasks.auto.badge")}
+              </span>
+            )}
           </div>
+
+          {task.done_hint_text && !task.is_completed && (
+            <div className="mt-1 text-[0.6875rem] text-text-secondary">
+              <span className="text-accent font-medium">✓? {t("tasks.auto.maybeDone")}:</span>{" "}
+              <span className="italic">«{task.done_hint_text}»</span>
+              {(task.done_hint_from || task.done_hint_at) && (
+                <span className="text-text-tertiary">
+                  {" "}
+                  {[task.done_hint_from, task.done_hint_at ? new Date(task.done_hint_at * 1000).toLocaleDateString() : null]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              )}
+              <span className="inline-flex gap-1.5 ml-2">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleComplete(task.id, true);
+                    onDismissDoneHint?.(task.id);
+                  }}
+                  className="px-1.5 py-0.5 rounded bg-accent/10 text-accent hover:bg-accent/20"
+                >
+                  {t("tasks.auto.complete")}
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDismissDoneHint?.(task.id);
+                  }}
+                  className="px-1.5 py-0.5 rounded bg-bg-tertiary text-text-secondary hover:bg-bg-hover"
+                >
+                  {t("tasks.auto.notYet")}
+                </button>
+              </span>
+            </div>
+          )}
 
           {!compact && (
             <div className="flex items-center gap-2 mt-1 flex-wrap">

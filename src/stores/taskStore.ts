@@ -4,8 +4,11 @@ import { getTaskBadgeCounts } from "@/services/db/tasks";
 import type { ExtractedTask } from "@/services/ai/taskExtraction";
 
 export type TaskGroupBy = "none" | "priority" | "dueDate" | "tag";
-export type TaskFilterStatus = "all" | "incomplete" | "completed" | "deleted";
+/** `to_confirm`: open tasks with a "maybe done" suggestion (auto tasks). */
+export type TaskFilterStatus = "all" | "incomplete" | "completed" | "deleted" | "to_confirm";
 export type TaskDirectionFilter = "all" | "incoming" | "outgoing";
+/** Automatic (commitment) tasks in the Tasks page: all tasks, only automatic ones, or none of them. */
+export type AutoTaskFilter = "all" | "only" | "hide";
 
 interface TaskState {
   tasks: DbTask[];
@@ -40,6 +43,9 @@ interface TaskState {
   setFilterPriority: (priority: TaskPriority | "all") => void;
   setFilterDirection: (direction: TaskDirectionFilter) => void;
   setSearchQuery: (query: string) => void;
+  /** Persisted as `tasks_show_auto`. */
+  autoTaskFilter: AutoTaskFilter;
+  setAutoTaskFilter: (filter: AutoTaskFilter) => void;
 
   toggleAiMonitor: (threadId: string) => void;
   isThreadMonitored: (threadId: string) => boolean;
@@ -122,6 +128,8 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   setFilterPriority: (priority) => set({ filterPriority: priority }),
   setFilterDirection: (direction) => set({ filterDirection: direction }),
   setSearchQuery: (searchQuery) => set({ searchQuery }),
+  autoTaskFilter: "all",
+  setAutoTaskFilter: (autoTaskFilter) => set({ autoTaskFilter }),
 
   toggleAiMonitor: (threadId) =>
     set((state) => {

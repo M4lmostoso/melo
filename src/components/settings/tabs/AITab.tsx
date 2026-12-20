@@ -168,6 +168,8 @@ export function AITab() {
   const [aiAutoCategorize, setAiAutoCategorize] = useState(true);
   const [aiAutoSummarize, setAiAutoSummarize] = useState(true);
   const [aiAutoSmartReplies, setAiAutoSmartReplies] = useState(false);
+  const [commitmentsEnabled, setCommitmentsEnabled] = useState(false);
+  const [commitmentAccounts, setCommitmentAccounts] = useState<Record<string, boolean>>({});
   const [phishingAiVerdictEnabled, setPhishingAiVerdictEnabled] = useState(true);
   const [aiKeySaved, setAiKeySaved] = useState(false);
   const [aiTesting, setAiTesting] = useState(false);
@@ -235,6 +237,9 @@ export function AITab() {
       setAiAutoSummarize(aiSum !== "false");
       const aiReplies = await getSetting("ai_auto_smart_replies");
       setAiAutoSmartReplies(aiReplies === "true");
+      setCommitmentsEnabled((await getSetting("ai_commitment_extraction")) === "true");
+      const { getCommitmentAccounts } = await import("@/services/db/accounts");
+      setCommitmentAccounts(Object.fromEntries((await getCommitmentAccounts()).map((a) => [a.id, true])));
       const phishingAi = await getSetting("phishing_ai_verdict_enabled");
       setPhishingAiVerdictEnabled(phishingAi !== "false");
       const aiDraft = await getSetting("ai_auto_draft_enabled");
@@ -739,6 +744,42 @@ export function AITab() {
             <option value="Dutch">Nederlands</option>
           </select>
         </SettingRow>
+      </Section>
+
+      <Section title={t("settings.ai.sections.commitments")} description={t("settings.ai.commitmentsSectionDesc")}>
+        <ToggleRow
+          label={t("settings.ai.commitmentExtraction")}
+          description={t("settings.ai.commitmentExtractionDesc")}
+          checked={commitmentsEnabled}
+          onToggle={async () => {
+            const newVal = !commitmentsEnabled;
+            setCommitmentsEnabled(newVal);
+            const { setCommitmentExtractionEnabled } = await import("@/services/commitments/commitmentSettings");
+            await setCommitmentExtractionEnabled(newVal);
+            if (newVal) {
+              const { getCommitmentAccounts } = await import("@/services/db/accounts");
+              setCommitmentAccounts(Object.fromEntries((await getCommitmentAccounts()).map((a) => [a.id, true])));
+            }
+          }}
+        />
+        {commitmentsEnabled && accounts.length > 0 && (
+          <div className="pl-4 space-y-2">
+            <p className="text-xs text-text-tertiary">{t("settings.ai.commitmentAccounts")}</p>
+            {accounts.map((acc) => (
+              <ToggleRow
+                key={acc.id}
+                label={acc.email}
+                checked={commitmentAccounts[acc.id] ?? false}
+                onToggle={async () => {
+                  const next = !(commitmentAccounts[acc.id] ?? false);
+                  setCommitmentAccounts((prev) => ({ ...prev, [acc.id]: next }));
+                  const { setAccountCommitmentEnabled } = await import("@/services/db/accounts");
+                  await setAccountCommitmentEnabled(acc.id, next);
+                }}
+              />
+            ))}
+          </div>
+        )}
       </Section>
 
       <Section title={t("settings.ai.sections.autoDraftReplies")}>

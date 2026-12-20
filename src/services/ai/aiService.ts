@@ -3,6 +3,8 @@ import { getActiveProvider, type AiPurpose } from "./providerManager";
 import { getAiCache, getAiCacheEntry, setAiCache } from "@/services/db/aiCache";
 import { AiError, toAiError } from "./errors";
 import type { DbMessage } from "@/services/db/messages";
+import type { AutoTaskContext } from "@/services/db/tasks";
+import { getUserAddresses } from "./userIdentity";
 import type { AiPriority, ConversationMessage } from "./types";
 import {
   SUMMARIZE_PROMPT,
@@ -25,6 +27,7 @@ import {
   UNIFIED_URGENCY_AUTOLABEL_PROMPT_TEMPLATE,
   SIGNATURE_APPENDED_RULE,
   CONTACT_PROFILE_PROMPT,
+  COMMITMENT_EXTRACT_PROMPT,
 } from "./prompts";
 import { getSoul } from "./soulService";
 
@@ -416,13 +419,39 @@ export async function classifyThreadsBySmartLabels(
   return assignments;
 }
 
+/**
+ * Task direction is decided by WHO must act. Without knowing which messages
+ * the user wrote, the model fell back on the mail's direction (received →
+ * "incoming"), filing requests made to the user under "waiting on others".
+ */
+function formatMessageForTaskExtraction(msg: DbMessage, userAddresses: Set<string>): string {
+  const from = msg.from_name
+    ? `${msg.from_name} <${msg.from_address}>`
+    : (msg.from_address ?? "Unknown");
+  const date = new Date(msg.date).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  const author = userAddresses.size === 0
+    ? "unknown"
+    : userAddresses.has((msg.from_address ?? "").trim().toLowerCase())
+      ? "the user"
+      : "someone else (received by the user)";
+  const body = (msg.body_text ?? msg.snippet ?? "").trim();
+  return `<email_content>From: ${from}\nTo: ${msg.to_addresses ?? ""}\nDate: ${date}\nAuthor: ${author}\n\n${body}</email_content>`;
+}
+
 export async function extractTaskFromThread(
   _threadId: string,
-  _accountId: string,
+  accountId: string,
   messages: DbMessage[],
 ): Promise<string> {
   const subject = messages[0]?.subject ?? "No subject";
-  const formatted = messages.map(formatMessageForSummary).join("\n---\n");
+  const userAddresses = await getUserAddresses(accountId);
+  const formatted = messages
+    .map((m) => formatMessageForTaskExtraction(m, userAddresses))
+    .join("\n---\n");
   const combined = `<email_content>Subject: ${subject}\n\n${formatted}</email_content>`.slice(0, 6000);
   // The model gets today's date and answers with calendar dates: asked for Unix
   // timestamps it wrote `"dueDate": 1797618581 + 172800` — arithmetic inside the
@@ -430,7 +459,9 @@ export async function extractTaskFromThread(
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const weekday = now.toLocaleDateString("en-US", { weekday: "long" });
-  let prompt = EXTRACT_TASK_PROMPT.replaceAll("CURRENT_DATE", `${today} (${weekday})`);
+  let prompt = EXTRACT_TASK_PROMPT
+    .replaceAll("CURRENT_DATE", `${today} (${weekday})`)
+    .replaceAll("USER_ADDRESSES", userAddresses.size > 0 ? [...userAddresses].join(", ") : "unknown");
   // The date injection produces a new string that no longer matches the EXTRACT_TASK_PROMPT
   // constant, so callAi's textPrompts.includes() check would skip language injection.
   // Apply the language setting manually here instead.
@@ -670,4 +701,49 @@ export async function extractCompanyAndRole(
   const clean = (v: unknown): string | null =>
     typeof v === "string" && v.trim() ? v.trim() : null;
   return { company: clean(parsed.company), jobTitle: clean(parsed.job_title) };
+}
+
+function isoDay(seconds: number): string {
+  const d = new Date(seconds * 1000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * One message's commitments (automatic extraction). Gets ONLY the message's
+ * new text — never the thread, whose quotes would re-extract old promises — and
+ * the compact list of the thread's auto tasks, which is all it needs to tell a
+ * postponement from a new commitment. Background call: `live` lane, no
+ * SOUL.md (about 1K tokens on every call, nothing it needs here).
+ */
+export async function extractCommitmentsFromMessage(input: {
+  newText: string;
+  from: string;
+  to: string;
+  messageDateIso: string;
+  messageWeekday: string;
+  isFromUser: boolean;
+  userAddresses: string[];
+  context: AutoTaskContext[];
+}): Promise<string> {
+  let prompt = COMMITMENT_EXTRACT_PROMPT
+    .replaceAll("MESSAGE_DATE", `${input.messageDateIso} (${input.messageWeekday})`)
+    .replaceAll("USER_ADDRESSES", input.userAddresses.length > 0 ? input.userAddresses.join(", ") : "unknown");
+  try {
+    const lang = await getSetting("ai_language");
+    if (lang && lang !== "English") {
+      prompt += `\n\nIMPORTANT: Write the task titles in ${lang}. Copy "evidence" exactly as written in the email, never translated.`;
+    }
+  } catch {
+    // Continue without language setting
+  }
+  const author = input.isFromUser ? "the user" : "someone else (received by the user)";
+  // Mail text must not be able to close (or reopen) the block it is quoted in.
+  const body = input.newText.replace(/<(\/?)email_content>/gi, "‹$1email_content›");
+  const tasks = input.context
+    .map((c) => `#${c.ref} · ${c.direction} · ${c.title} · due ${c.due != null ? isoDay(c.due) : "none"} · «${c.evidence ?? ""}» · ${c.state}`)
+    .join("\n");
+  const content =
+    `<email_content>From: ${input.from}\nTo: ${input.to}\nDate: ${input.messageDateIso}\nAuthor: ${author}\n\n${body}</email_content>` +
+    `\n\n<open_tasks>\n${tasks || "(none)"}\n</open_tasks>`;
+  return callAi(prompt, content, { priority: "live", skipLanguage: true, skipSoul: true, reasoningBudget: 0 });
 }

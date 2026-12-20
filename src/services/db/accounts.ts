@@ -37,6 +37,8 @@ export interface DbAccount {
   calendar_provider: string | null;
   accept_invalid_certs: number;
   rag_enabled: number;
+  /** ms; NULL = not analysed for commitments. */
+  commitment_enabled_at: number | null;
   pec_enabled: number;
   color: string | null;
   include_in_global: number;
@@ -253,6 +255,9 @@ export async function updateAccountAllTokens(
 export async function deleteAccount(id: string): Promise<void> {
   const db = await getDb();
   await db.execute("DELETE FROM accounts WHERE id = $1", [id]);
+  // No foreign keys on the commitment tables: clean them by hand.
+  await db.execute("DELETE FROM commitment_scan_queue WHERE account_id = $1", [id]);
+  await db.execute("DELETE FROM auto_task_tombstones WHERE account_id = $1", [id]);
 }
 
 export async function insertImapAccount(account: {
@@ -552,5 +557,48 @@ export async function setAccountAutoLabelEnabled(accountId: string, enabled: boo
   await db.execute(
     "UPDATE accounts SET ai_auto_label_enabled = $1 WHERE id = $2",
     [enabled ? 1 : 0, accountId],
+  );
+}
+
+/** Accounts ticked for commitment extraction, with their "new mail from here on" watermark (ms). */
+export async function getCommitmentAccounts(): Promise<{ id: string; enabledAt: number }[]> {
+  const db = await getDb();
+  const rows = await db.select<{ id: string; commitment_enabled_at: number }[]>(
+    "SELECT id, commitment_enabled_at FROM accounts WHERE commitment_enabled_at IS NOT NULL",
+  );
+  return rows.map((r) => ({ id: r.id, enabledAt: r.commitment_enabled_at }));
+}
+
+/**
+ * Ticking sets the watermark only when the account had none, so re-ticking
+ * never moves it; unticking clears it (re-ticking later starts from then).
+ */
+export async function setAccountCommitmentEnabled(accountId: string, enabled: boolean): Promise<void> {
+  const db = await getDb();
+  if (enabled) {
+    await db.execute(
+      "UPDATE accounts SET commitment_enabled_at = $1 WHERE id = $2 AND commitment_enabled_at IS NULL",
+      [Date.now(), accountId],
+    );
+  } else {
+    await db.execute("UPDATE accounts SET commitment_enabled_at = NULL WHERE id = $1", [accountId]);
+  }
+}
+
+/** First activation of the feature: every existing account starts from now. */
+export async function enableCommitmentsForAllAccounts(): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "UPDATE accounts SET commitment_enabled_at = $1 WHERE commitment_enabled_at IS NULL",
+    [Date.now()],
+  );
+}
+
+/** Re-activation of the feature: ticked accounts start again from now (the off period is not analysed). */
+export async function resetCommitmentWatermarks(): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    "UPDATE accounts SET commitment_enabled_at = $1 WHERE commitment_enabled_at IS NOT NULL",
+    [Date.now()],
   );
 }

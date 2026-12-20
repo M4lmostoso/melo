@@ -532,4 +532,44 @@ export const MIGRATIONS_IMAP = [
       CREATE INDEX IF NOT EXISTS idx_messages_from_lower ON messages(LOWER(from_address));
     `,
   },
+  {
+    version: 83,
+    description:
+      "Automatic commitment extraction. commitment_scan_queue records every message the scanner has seen (pending/done/skipped/duplicate/failed), so each mail is analysed at most once — keyed per local row and checked by RFC Message-ID, because the same mail can live in Sent and another folder. auto_task_tombstones keeps auto tasks the user deleted after the 7-day purge, so a later postponement does not resurrect them. accounts.commitment_enabled_at is the per-account 'new mail from here on' watermark (NULL = account not analysed).",
+    sql: `
+      CREATE TABLE IF NOT EXISTS commitment_scan_queue (
+        account_id TEXT NOT NULL,
+        message_id TEXT NOT NULL,
+        message_key TEXT NOT NULL,
+        thread_id TEXT NOT NULL,
+        status TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT,
+        created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+        processed_at INTEGER,
+        PRIMARY KEY (account_id, message_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_cq_key ON commitment_scan_queue(account_id, message_key);
+      CREATE INDEX IF NOT EXISTS idx_cq_status ON commitment_scan_queue(status, created_at);
+      CREATE TABLE IF NOT EXISTS auto_task_tombstones (
+        id TEXT PRIMARY KEY,
+        account_id TEXT,
+        thread_id TEXT,
+        thread_account_id TEXT,
+        direction TEXT,
+        title TEXT,
+        evidence TEXT,
+        deleted_at INTEGER NOT NULL DEFAULT (unixepoch())
+      );
+      CREATE INDEX IF NOT EXISTS idx_auto_tombstones_thread ON auto_task_tombstones(thread_account_id, thread_id);
+      ALTER TABLE accounts ADD COLUMN commitment_enabled_at INTEGER;
+      ALTER TABLE tasks ADD COLUMN source TEXT NOT NULL DEFAULT 'manual';
+      ALTER TABLE tasks ADD COLUMN source_message_key TEXT;
+      ALTER TABLE tasks ADD COLUMN evidence TEXT;
+      ALTER TABLE tasks ADD COLUMN done_hint_text TEXT;
+      ALTER TABLE tasks ADD COLUMN done_hint_from TEXT;
+      ALTER TABLE tasks ADD COLUMN done_hint_at INTEGER;
+      ALTER TABLE tasks ADD COLUMN done_hint_message_key TEXT;
+    `,
+  },
 ];

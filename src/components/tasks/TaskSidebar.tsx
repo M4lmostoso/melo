@@ -28,6 +28,7 @@ import {
   getSubtasks,
   getIncompleteTaskCount,
   updateTask,
+  setDoneHint,
 } from "@/services/db/tasks";
 import type { DbTask, TaskDirection, TaskPriority } from "@/services/db/tasks";
 import type { ExtractedTask } from "@/services/ai/taskExtraction";
@@ -82,6 +83,13 @@ export function TaskSidebar({ accountId, threadId, messages = [] }: TaskSidebarP
     const deleted = await getDeletedTasksForThread(accountId, threadId);
     setDeletedCount(deleted.length);
   }, [accountId, threadId, setThreadTasks]);
+
+  // Automatic commitment tasks are created in the background.
+  useEffect(() => {
+    const onChanged = () => { void refreshTasks(); };
+    window.addEventListener("melo-tasks-changed", onChanged);
+    return () => window.removeEventListener("melo-tasks-changed", onChanged);
+  }, [refreshTasks]);
 
   const handleRestoreDeleted = useCallback(async () => {
     await restoreDeletedTasksByThread(accountId, threadId);
@@ -140,6 +148,11 @@ export function TaskSidebar({ accountId, threadId, messages = [] }: TaskSidebarP
     await softDeleteTask(id);
     await refreshTasks();
     await useTaskStore.getState().refreshTaskBadges();
+  }, [refreshTasks]);
+
+  const handleDismissDoneHint = useCallback(async (id: string) => {
+    await setDoneHint(id, null);
+    await refreshTasks();
   }, [refreshTasks]);
 
   const handleEdit = useCallback(async (
@@ -466,6 +479,7 @@ export function TaskSidebar({ accountId, threadId, messages = [] }: TaskSidebarP
                 onToggleComplete={handleToggleComplete}
                 onDelete={handleDelete}
                 onEdit={handleEdit}
+                onDismissDoneHint={handleDismissDoneHint}
               />
             ))}
           </div>

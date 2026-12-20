@@ -17,6 +17,7 @@ interface TaskGroupProps {
   onDueDateChange: (id: string, dueDate: number | null) => void;
   onEdit?: (id: string, updates: { title?: string; direction?: import("@/services/db/tasks").TaskDirection; dueDate?: number | null }) => void;
   onLinkEmail?: (id: string) => void;
+  onDismissDoneHint?: (id: string) => void;
   onCompleteAll?: (taskIds: string[]) => void;
   selectedTaskId?: string | null;
   highlightedTaskId?: string | null;
@@ -39,6 +40,7 @@ export function TaskGroup({
   onDueDateChange,
   onEdit,
   onLinkEmail,
+  onDismissDoneHint,
   onCompleteAll,
   selectedTaskId,
   highlightedTaskId,
@@ -158,6 +160,7 @@ export function TaskGroup({
               onDueDateChange={onDueDateChange}
               onEdit={onEdit}
               onLinkEmail={onLinkEmail}
+              onDismissDoneHint={onDismissDoneHint}
               isOrphanedLink={isOrphanedLink}
               isSelected={selectedTaskId === task.id}
               isHighlighted={highlightedTaskId === task.id}

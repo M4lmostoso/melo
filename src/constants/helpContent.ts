@@ -67,6 +67,7 @@ import {
   Tags,
   FolderInput,
   LayoutGrid,
+  Handshake,
 } from "lucide-react";
 
 // ---------- Types ----------
@@ -1163,6 +1164,23 @@ export const HELP_CATEGORIES: HelpCategory[] = [
           { text: "Edit the extracted fields before creating the task." },
           { text: "The task links back to the original email thread." },
           { text: "Requires an active AI provider (Claude, GPT, or Gemini)." },
+        ],
+        relatedSettingsTab: "ai",
+      },
+      {
+        id: "commitment-detection",
+        icon: Handshake,
+        title: "Automatic commitment detection",
+        summary: "Promises and requests in new mail become tasks.",
+        description:
+          "Turn it on in Settings → AI → Commitments and promises and Melo reads the new mail you send and receive for commitments with a deadline: \"I'll send it tomorrow\", \"can you send me the quote by Thursday?\", \"waiting for the drawings by the 15th\". Each one becomes a task with no priority, an auto badge and a link to its email. Only the new text of each mail is read, never the quoted history, and a task is created only when the exact sentence is found in the mail. When a later mail postpones a commitment, the task's due date moves; when it looks fulfilled, the task is marked \"Maybe done\" for you to confirm.",
+        tips: [
+          { text: "Choose which accounts are analysed under the switch in Settings → AI. Only mail arriving after you tick an account is read." },
+          { text: "Outgoing = you have to act (your promise, or a request made to you); Incoming = you are waiting for someone else." },
+          { text: "\"Maybe done\" never completes a task by itself: click Complete or Not yet." },
+          { text: "Use the \"To confirm\" filter on the Tasks page to see every task marked \"Maybe done\"." },
+          { text: "On the Tasks page, the automatic-tasks menu shows all tasks (default), only automatic ones, or hides them. It and the \"To confirm\" filter appear only while the feature is on." },
+          { text: "A deleted automatic task is not recreated by a later postponement." },
         ],
         relatedSettingsTab: "ai",
       },

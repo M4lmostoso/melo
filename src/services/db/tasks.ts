@@ -28,6 +28,29 @@ export interface DbTask {
   created_at: number;
   updated_at: number;
   deleted_at: number | null;
+  /** 'auto' = created by the commitment extractor (badge "auto"). */
+  source: TaskSource;
+  source_message_key: string | null;
+  /** Verbatim sentence the auto task was extracted from. */
+  evidence: string | null;
+  /** "Maybe done" suggestion: never completes the task by itself. */
+  done_hint_text: string | null;
+  done_hint_from: string | null;
+  done_hint_at: number | null;
+  done_hint_message_key: string | null;
+}
+
+export type TaskSource = "manual" | "auto";
+
+/** An auto task as the commitment prompt sees it (`ref` is 1-based). */
+export interface AutoTaskContext {
+  ref: number;
+  taskId: string | null;
+  direction: TaskDirection;
+  title: string;
+  due: number | null;
+  evidence: string | null;
+  state: "open" | "discarded";
 }
 
 export interface DbTaskTag {
@@ -168,12 +191,15 @@ export async function insertTask(task: {
   sortOrder?: number;
   recurrenceRule?: string | null;
   tagsJson?: string;
+  source?: TaskSource;
+  sourceMessageKey?: string | null;
+  evidence?: string | null;
 }): Promise<string> {
   const db = await getDb();
   const id = task.id ?? crypto.randomUUID();
   await db.execute(
-    `INSERT INTO tasks (id, account_id, title, description, priority, direction, due_date, parent_id, thread_id, thread_account_id, sort_order, recurrence_rule, tags_json)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+    `INSERT INTO tasks (id, account_id, title, description, priority, direction, due_date, parent_id, thread_id, thread_account_id, sort_order, recurrence_rule, tags_json, source, source_message_key, evidence)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
     [
       id,
       task.accountId,
@@ -188,6 +214,9 @@ export async function insertTask(task: {
       task.sortOrder ?? 0,
       task.recurrenceRule ?? null,
       task.tagsJson ?? "[]",
+      task.source ?? "manual",
+      task.sourceMessageKey ?? null,
+      task.evidence ?? null,
     ],
   );
   return id;
@@ -267,8 +296,8 @@ export async function updateTask(
 }
 
 export async function deleteTask(id: string): Promise<void> {
-  const db = await getDb();
-  await db.execute("DELETE FROM tasks WHERE id = $1", [id]);
+  // Same as hardDeleteTask: a deleted auto task must stay known to the extractor.
+  await hardDeleteTask(id);
 }
 
 export async function softDeleteTask(id: string): Promise<void> {
@@ -346,13 +375,28 @@ export async function restoreDeletedTasksByThread(
   );
 }
 
+// A deleted auto task must stay known to the commitment extractor after the
+// row is gone, or the next postponement in its thread would recreate it.
 export async function hardDeleteTask(id: string): Promise<void> {
   const db = await getDb();
+  await db.execute(
+    `INSERT OR IGNORE INTO auto_task_tombstones (id, account_id, thread_id, thread_account_id, direction, title, evidence)
+     SELECT id, account_id, thread_id, thread_account_id, direction, title, evidence FROM tasks
+     WHERE id = $1 AND source = 'auto' AND thread_id IS NOT NULL`,
+    [id],
+  );
   await db.execute("DELETE FROM tasks WHERE id = $1", [id]);
 }
 
 export async function purgeOldDeletedTasks(retentionDays = 7): Promise<void> {
   const db = await getDb();
+  await db.execute(
+    `INSERT OR IGNORE INTO auto_task_tombstones (id, account_id, thread_id, thread_account_id, direction, title, evidence)
+     SELECT id, account_id, thread_id, thread_account_id, direction, title, evidence FROM tasks
+     WHERE source = 'auto' AND thread_id IS NOT NULL
+       AND deleted_at IS NOT NULL AND deleted_at < (unixepoch() - $1 * 86400)`,
+    [retentionDays],
+  );
   await db.execute(
     "DELETE FROM tasks WHERE deleted_at IS NOT NULL AND deleted_at < (unixepoch() - $1 * 86400)",
     [retentionDays],
@@ -459,4 +503,80 @@ export async function deleteTaskTag(
     "DELETE FROM task_tags WHERE tag = $1 AND account_id = $2",
     [tag, accountId],
   );
+}
+
+/**
+ * The auto tasks of a thread as context for the commitment extractor: open
+ * ones (can be postponed or marked maybe-done) and discarded ones (soft-deleted
+ * or tombstoned — the model must not recreate them). Completed tasks are left out.
+ */
+export async function getAutoTasksForThread(
+  threadAccountId: string,
+  threadId: string,
+): Promise<AutoTaskContext[]> {
+  const db = await getDb();
+  const tasks = await db.select<
+    { id: string; direction: TaskDirection; title: string; due_date: number | null; evidence: string | null; deleted_at: number | null }[]
+  >(
+    `SELECT id, direction, title, due_date, evidence, deleted_at FROM tasks
+     WHERE thread_account_id = $1 AND thread_id = $2 AND source = 'auto' AND is_completed = 0
+     ORDER BY created_at ASC`,
+    [threadAccountId, threadId],
+  );
+  const tombs = await db.select<{ id: string; direction: TaskDirection; title: string; evidence: string | null }[]>(
+    `SELECT id, direction, title, evidence FROM auto_task_tombstones
+     WHERE thread_account_id = $1 AND thread_id = $2 ORDER BY deleted_at ASC`,
+    [threadAccountId, threadId],
+  );
+  const ctx: AutoTaskContext[] = tasks.map((t, i) => ({
+    ref: i + 1,
+    taskId: t.id,
+    direction: t.direction,
+    title: t.title,
+    due: t.due_date,
+    evidence: t.evidence,
+    state: t.deleted_at == null ? "open" : "discarded",
+  }));
+  for (const t of tombs) {
+    ctx.push({ ref: ctx.length + 1, taskId: null, direction: t.direction, title: t.title, due: null, evidence: t.evidence, state: "discarded" });
+  }
+  return ctx;
+}
+
+export async function setDoneHint(
+  id: string,
+  hint: { text: string; from: string; at: number; messageKey: string } | null,
+): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    `UPDATE tasks SET done_hint_text = $1, done_hint_from = $2, done_hint_at = $3, done_hint_message_key = $4,
+       updated_at = unixepoch() WHERE id = $5`,
+    [hint?.text ?? null, hint?.from ?? null, hint?.at ?? null, hint?.messageKey ?? null, id],
+  );
+}
+
+/** A postponement: new due date, with the previous one kept as a note in the description. */
+export async function rescheduleAutoTask(id: string, dueDate: number | null, note: string): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    `UPDATE tasks SET due_date = $1,
+       description = CASE WHEN description IS NULL OR description = '' THEN $2 ELSE description || char(10) || char(10) || $2 END,
+       updated_at = unixepoch()
+     WHERE id = $3`,
+    [dueDate, note, id],
+  );
+}
+
+/**
+ * An auto task from this message and sentence already exists (deleted ones
+ * included): a retry after a failed DB write must not insert it again.
+ */
+export async function autoTaskExists(sourceMessageKey: string, evidence: string): Promise<boolean> {
+  const db = await getDb();
+  const rows = await db.select<{ x: number }[]>(
+    `SELECT 1 AS x FROM tasks
+     WHERE source = 'auto' AND source_message_key = $1 AND evidence = $2 LIMIT 1`,
+    [sourceMessageKey, evidence],
+  );
+  return rows.length > 0;
 }

@@ -13,7 +13,7 @@ import { t } from "@/i18n";
 import { useAccountStore } from "@/stores/accountStore";
 import { useShortcutKey } from "@/hooks/useShortcutHint";
 import { KBD_CLASS } from "@/components/ui/ShortcutHint";
-import { useTaskStore, type TaskFilterStatus, type TaskDirectionFilter } from "@/stores/taskStore";
+import { useTaskStore, type TaskFilterStatus, type TaskDirectionFilter, type AutoTaskFilter } from "@/stores/taskStore";
 import {
   getTasksWithSubjects,
   getDeletedTasksWithSubjects,
@@ -26,11 +26,13 @@ import {
   getSubtasks,
   getIncompleteTaskCount,
   updateTask,
+  setDoneHint,
   type DbTask,
   type DbTaskWithSubject,
   type TaskPriority,
 } from "@/services/db/tasks";
-import { getSetting } from "@/services/db/settings";
+import { getSetting, setSetting } from "@/services/db/settings";
+import { filterTasks, autoTaskControls, parseAutoTaskFilter } from "./taskFilters";
 import { handleRecurringTaskCompletion } from "@/services/tasks/taskManager";
 import { TaskGroup } from "./TaskGroup";
 import { TaskQuickAdd } from "./TaskQuickAdd";
@@ -148,6 +150,23 @@ export function TasksPage() {
     setDeletedTasks(loaded);
   }, [accountId]);
 
+  const autoTaskFilter = useTaskStore((s) => s.autoTaskFilter);
+  const setAutoTaskFilter = useTaskStore((s) => s.setAutoTaskFilter);
+  const [commitmentsOn, setCommitmentsOn] = useState(false);
+  useEffect(() => {
+    getSetting("tasks_show_auto").then((raw) => setAutoTaskFilter(parseAutoTaskFilter(raw)));
+    getSetting("ai_commitment_extraction").then((raw) => setCommitmentsOn(raw === "true"));
+  }, [setAutoTaskFilter]);
+  // The automatic-tasks menu and the "to confirm" filter exist only while the feature is on.
+  const autoControls = autoTaskControls(commitmentsOn, autoTaskFilter, filterStatus);
+  useEffect(() => {
+    if (autoControls.status !== filterStatus) setFilterStatus(autoControls.status);
+  }, [autoControls.status, filterStatus, setFilterStatus]);
+  const changeAutoTaskFilter = useCallback(async (value: AutoTaskFilter) => {
+    setAutoTaskFilter(value);
+    await setSetting("tasks_show_auto", value);
+  }, [setAutoTaskFilter]);
+
   useEffect(() => {
     getSetting("task_auto_archive_completed_hours").then((raw) => {
       if (raw) {
@@ -158,6 +177,13 @@ export function TasksPage() {
   }, []);
 
   useEffect(() => { loadTasks(); }, [loadTasks]);
+
+  // Automatic commitment tasks are created in the background.
+  useEffect(() => {
+    const onChanged = () => { void loadTasks(); };
+    window.addEventListener("melo-tasks-changed", onChanged);
+    return () => window.removeEventListener("melo-tasks-changed", onChanged);
+  }, [loadTasks]);
 
   useEffect(() => {
     if (filterStatus === "deleted") loadDeletedTasks();
@@ -178,34 +204,16 @@ export function TasksPage() {
   }, [allTasks]);
 
   const filteredTasks = useMemo(() => {
-    if (filterStatus === "deleted") return [];
-
-    const now = Math.floor(Date.now() / 1000);
-    let result = allTasks;
-
-    if (filterStatus === "completed") {
-      result = result.filter((t) => t.is_completed);
-    } else if (filterStatus === "incomplete") {
-      result = result.filter((t) => {
-        if (!t.is_completed) return true;
-        if (archiveHours > 0 && t.completed_at !== null) {
-          return t.completed_at > now - archiveHours * 3600;
-        }
-        return false;
-      });
-    }
-
-    if (filterPriority !== "all") result = result.filter((t) => t.priority === filterPriority);
-    if (filterDirection !== "all") result = result.filter((t) => t.direction === filterDirection);
-
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      result = result.filter(
-        (t) => t.title.toLowerCase().includes(q) || t.description?.toLowerCase().includes(q),
-      );
-    }
-    return result;
-  }, [allTasks, filterStatus, filterPriority, filterDirection, searchQuery, archiveHours]);
+    return filterTasks(allTasks, {
+      status: autoControls.status,
+      priority: filterPriority,
+      direction: filterDirection,
+      query: searchQuery,
+      archiveHours,
+      autoFilter: autoControls.autoFilter,
+      nowS: Math.floor(Date.now() / 1000),
+    });
+  }, [allTasks, autoControls.status, filterPriority, filterDirection, searchQuery, archiveHours, autoControls.autoFilter]);
 
   const filteredDeletedTasks = useMemo(() => {
     if (filterStatus !== "deleted") return [];
@@ -226,6 +234,11 @@ export function TasksPage() {
     await loadTasks();
     await useTaskStore.getState().refreshTaskBadges();
   }, [accountId, defaultAccountId, accounts, loadTasks]);
+
+  const handleDismissDoneHint = useCallback(async (id: string) => {
+    await setDoneHint(id, null);
+    await loadTasks();
+  }, [loadTasks]);
 
   const handleToggleComplete = useCallback(async (id: string, completed: boolean) => {
     if (completed) {
@@ -411,8 +424,22 @@ export function TasksPage() {
             <option value="incomplete">{t("tasks.filterActive")}</option>
             <option value="all">{t("tasks.filterAll")}</option>
             <option value="completed">{t("tasks.filterCompleted")}</option>
+            {autoControls.visible && <option value="to_confirm">{t("tasks.filterToConfirm")}</option>}
             <option value="deleted">{t("tasks.page.trash")}</option>
           </select>
+
+          {!isTrash && autoControls.visible && (
+            <select
+              value={autoControls.autoFilter}
+              onChange={(e) => void changeAutoTaskFilter(e.target.value as AutoTaskFilter)}
+              aria-label={t("tasks.auto.filterLabel")}
+              className="bg-bg-tertiary text-text-primary text-xs px-2.5 py-1.5 rounded-lg border border-border-primary"
+            >
+              <option value="all">{t("tasks.auto.filterAll")}</option>
+              <option value="only">{t("tasks.auto.filterOnly")}</option>
+              <option value="hide">{t("tasks.auto.filterHide")}</option>
+            </select>
+          )}
 
           {!isTrash && (
             <select
@@ -528,6 +555,7 @@ export function TasksPage() {
               onDueDateChange={handleDueDateChange}
               onEdit={handleEdit}
               onLinkEmail={handleLinkEmail}
+              onDismissDoneHint={handleDismissDoneHint}
               onCompleteAll={handleCompleteAll}
               selectedTaskId={selectedTaskId}
               highlightedTaskId={highlightedTaskId}

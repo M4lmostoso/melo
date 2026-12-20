@@ -203,3 +203,94 @@ describe("tasks DB service", () => {
     });
   });
 });
+
+describe("auto-task helpers", () => {
+  it("purgeOldDeletedTasks keeps a tombstone of auto tasks before deleting them", async () => {
+    const { purgeOldDeletedTasks } = await import("./tasks");
+    mockDb.execute.mockResolvedValue({ rowsAffected: 0 });
+    await purgeOldDeletedTasks(7);
+    const sqls = mockDb.execute.mock.calls.map((c) => c[0] as string);
+    const tomb = sqls.findIndex((s) => /INSERT OR IGNORE INTO auto_task_tombstones/.test(s) && /source = 'auto'/.test(s));
+    const del = sqls.findIndex((s) => /DELETE FROM tasks/.test(s));
+    expect(tomb).toBeGreaterThanOrEqual(0);
+    expect(del).toBeGreaterThan(tomb);
+  });
+
+  it("hardDeleteTask keeps a tombstone of an auto task before deleting it", async () => {
+    const { hardDeleteTask } = await import("./tasks");
+    mockDb.execute.mockResolvedValue({ rowsAffected: 0 });
+    await hardDeleteTask("t1");
+    const sqls = mockDb.execute.mock.calls.map((c) => c[0] as string);
+    expect(sqls[0]).toMatch(/INSERT OR IGNORE INTO auto_task_tombstones/);
+    expect(sqls[1]).toMatch(/DELETE FROM tasks/);
+  });
+
+  it("getAutoTasksForThread numbers open, deleted and tombstoned tasks", async () => {
+    const { getAutoTasksForThread } = await import("./tasks");
+    mockDb.select
+      .mockResolvedValueOnce([
+        { id: "t1", direction: "incoming", title: "Ricevere offerta", due_date: 100, evidence: "ti mando", deleted_at: null },
+        { id: "t2", direction: "outgoing", title: "Inviare disegni", due_date: null, evidence: null, deleted_at: 5 },
+      ])
+      .mockResolvedValueOnce([
+        { id: "x", direction: "outgoing", title: "Vecchia", evidence: "e" },
+      ]);
+    const ctx = await getAutoTasksForThread("acc", "th");
+    expect(ctx).toEqual([
+      { ref: 1, taskId: "t1", direction: "incoming", title: "Ricevere offerta", due: 100, evidence: "ti mando", state: "open" },
+      { ref: 2, taskId: "t2", direction: "outgoing", title: "Inviare disegni", due: null, evidence: null, state: "discarded" },
+      { ref: 3, taskId: null, direction: "outgoing", title: "Vecchia", due: null, evidence: "e", state: "discarded" },
+    ]);
+    expect(mockDb.select.mock.calls[0]![0]).toMatch(/source = 'auto'[\s\S]*is_completed = 0/);
+  });
+
+  it("rescheduleAutoTask appends the note to the description", async () => {
+    const { rescheduleAutoTask } = await import("./tasks");
+    mockDb.execute.mockResolvedValue({ rowsAffected: 1 });
+    await rescheduleAutoTask("t1", 200, "Rinviata");
+    const [sql, params] = mockDb.execute.mock.calls[0]!;
+    expect(sql).toMatch(/description = CASE WHEN description IS NULL OR description = '' THEN \$2 ELSE description \|\| char\(10\) \|\| char\(10\) \|\| \$2 END/);
+    expect(params).toEqual([200, "Rinviata", "t1"]);
+  });
+
+  it("setDoneHint sets and clears the suggestion", async () => {
+    const { setDoneHint } = await import("./tasks");
+    mockDb.execute.mockResolvedValue({ rowsAffected: 1 });
+    await setDoneHint("t1", { text: "ecco", from: "Rossi", at: 9, messageKey: "k" });
+    expect(mockDb.execute.mock.calls[0]![1]).toEqual(["ecco", "Rossi", 9, "k", "t1"]);
+    await setDoneHint("t1", null);
+    expect(mockDb.execute.mock.calls[1]![1]).toEqual([null, null, null, null, "t1"]);
+  });
+
+  it("insertTask stores source, message key and evidence", async () => {
+    mockDb.execute.mockResolvedValue({ rowsAffected: 1 });
+    await insertTask({ accountId: "a", title: "x", source: "auto", sourceMessageKey: "k", evidence: "ev" });
+    const [sql, params] = mockDb.execute.mock.calls[0]!;
+    expect(sql).toMatch(/source, source_message_key, evidence/);
+    expect(params!.slice(-3)).toEqual(["auto", "k", "ev"]);
+  });
+});
+
+describe("autoTaskExists", () => {
+  it("matches an auto task of the same message and sentence, deleted ones included", async () => {
+    const { autoTaskExists } = await import("./tasks");
+    mockDb.select.mockResolvedValueOnce([{ x: 1 }]);
+    expect(await autoTaskExists("k@x", "ti mando")).toBe(true);
+    const [sql, params] = mockDb.select.mock.calls[0]!;
+    expect(sql).toMatch(/source_message_key = \$1 AND evidence = \$2/);
+    expect(sql).not.toMatch(/deleted_at IS NULL/);
+    expect(params).toEqual(["k@x", "ti mando"]);
+    mockDb.select.mockResolvedValueOnce([]);
+    expect(await autoTaskExists("k@x", "ti mando")).toBe(false);
+  });
+});
+
+describe("deleteTask tombstone", () => {
+  it("keeps a tombstone of an auto task before deleting it", async () => {
+    mockDb.execute.mockResolvedValue({ rowsAffected: 0 });
+    await deleteTask("t1");
+    const sqls = mockDb.execute.mock.calls.map((c) => c[0] as string);
+    expect(sqls[0]).toMatch(/INSERT OR IGNORE INTO auto_task_tombstones/);
+    expect(sqls[1]).toMatch(/DELETE FROM tasks/);
+  });
+});
