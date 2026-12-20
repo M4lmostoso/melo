@@ -831,7 +831,10 @@ export function EmailList({ width, listRef }: { width?: number; listRef?: React.
         );
       }
 
-      const mapped = await mapDbThreads(dbThreads, activeLabel === "drafts");
+      // A thread can already be in the list ahead of its page (the open thread
+      // re-fetched by id, or kept across a refresh): never add it twice.
+      const loaded = new Set(threads.map((t) => t.id));
+      const mapped = (await mapDbThreads(dbThreads, activeLabel === "drafts")).filter((t) => !loaded.has(t.id));
       if (mapped.length > 0) {
         setThreads([...threads, ...mapped]);
       }

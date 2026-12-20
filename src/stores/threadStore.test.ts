@@ -317,3 +317,27 @@ describe("threadStore", () => {
     expect(other?.isRead).toBe(true); // was already true
   });
 });
+
+describe("addThreads keeps the folder order", () => {
+  const at = (id: string, lastMessageAt: number, isPinned = false): Thread =>
+    ({ ...mockThread, id, lastMessageAt, isPinned });
+
+  beforeEach(() => {
+    useThreadStore.getState().setThreads([at("p", 10, true), at("new", 900), at("mid", 500), at("old", 100)]);
+  });
+
+  it("puts a re-fetched older thread at its date, not at the top of the inbox", () => {
+    useThreadStore.getState().addThreads([at("x", 300)]);
+    expect(useThreadStore.getState().threads.map((t) => t.id)).toEqual(["p", "new", "mid", "x", "old"]);
+  });
+
+  it("keeps pinned threads first and appends threads older than the loaded page", () => {
+    useThreadStore.getState().addThreads([at("q", 5, true), at("ancient", 1)]);
+    expect(useThreadStore.getState().threads.map((t) => t.id)).toEqual(["p", "q", "new", "mid", "old", "ancient"]);
+  });
+
+  it("ignores a thread that is already listed", () => {
+    useThreadStore.getState().addThreads([at("mid", 999)]);
+    expect(useThreadStore.getState().threads.map((t) => t.id)).toEqual(["p", "new", "mid", "old"]);
+  });
+});

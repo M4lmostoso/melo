@@ -93,6 +93,12 @@ function selectionOrder(state: ThreadState): string[] {
     : state.threads.map((t) => t.id);
 }
 
+/** List order of every folder query: `is_pinned DESC, last_message_at DESC`. */
+function comesBefore(a: Thread, b: Thread): boolean {
+  if (a.isPinned !== b.isPinned) return a.isPinned;
+  return a.lastMessageAt > b.lastMessageAt;
+}
+
 export const useThreadStore = create<ThreadState>((set, get) => ({
   threads: [],
   visibleThreadIds: [],
@@ -292,7 +298,16 @@ export const useThreadStore = create<ThreadState>((set, get) => ({
       const existingIds = new Set(state.threads.map((t) => t.id));
       const filteredNew = newThreads.filter((t) => !existingIds.has(t.id));
 
-      const threads = [...filteredNew, ...state.threads];
+      // Put each thread where the folder query would have: pinned first, then
+      // newest message first. Prepending it put an old conversation at the top
+      // of the inbox whenever the open thread was re-fetched by id (it had dropped
+      // out of the loaded list), until the next restart reloaded the list.
+      const threads = [...state.threads];
+      for (const t of filteredNew) {
+        const idx = threads.findIndex((x) => comesBefore(t, x));
+        if (idx === -1) threads.push(t);
+        else threads.splice(idx, 0, t);
+      }
       const threadMap = new Map(state.threadMap);
       for (const t of filteredNew) threadMap.set(t.id, t);
 
