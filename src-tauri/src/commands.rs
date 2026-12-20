@@ -1416,6 +1416,198 @@ fn load_draft_coord_uids(
     Ok(uids)
 }
 
+/// Writes a Gmail thread's attachments: for every message that has any, the set
+/// sent now REPLACES the message's rows. The row id used to embed Gmail's
+/// `attachmentId`, an opaque token that changes on every `messages.get`, so each
+/// re-store of a thread inserted a whole new set of rows next to the old ones
+/// (one message held 248 copies of the same .docx). Ids are now built from the
+/// part id (stable: Gmail messages are immutable), and rows of the message not in
+/// the new set are dropped — after handing their cached file (local_path,
+/// cached_at, cache_size) to the new row with the same name and size, so an
+/// attachment already downloaded is not fetched again. A message that sends no
+/// attachments keeps its rows untouched.
+fn store_gmail_attachments(
+    conn: &rusqlite::Connection,
+    account_id: &str,
+    attachments: &[GmailAttachment],
+) -> Result<(), String> {
+    use std::collections::{BTreeMap, HashSet};
+
+    let mut by_message: BTreeMap<&str, Vec<&GmailAttachment>> = BTreeMap::new();
+    for att in attachments {
+        by_message.entry(att.message_id.as_str()).or_default().push(att);
+    }
+
+    for (message_id, atts) in by_message {
+        for att in &atts {
+            conn.execute(
+                "INSERT INTO attachments \
+                 (id, message_id, account_id, filename, mime_type, size, \
+                  gmail_attachment_id, imap_part_id, content_id, is_inline) \
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,NULL,?8,?9) \
+                 ON CONFLICT(id) DO UPDATE SET \
+                   filename=?4, mime_type=?5, size=?6, \
+                   gmail_attachment_id=?7, content_id=?8, is_inline=?9",
+                rusqlite::params![
+                    att.id,
+                    att.message_id,
+                    account_id,
+                    att.filename,
+                    att.mime_type,
+                    att.size.map(|v| v as i64),
+                    att.gmail_attachment_id,
+                    att.content_id,
+                    att.is_inline as i32,
+                ],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+
+        let keep: HashSet<&str> = atts.iter().map(|a| a.id.as_str()).collect();
+        struct Row {
+            id: String,
+            filename: Option<String>,
+            size: Option<i64>,
+            local_path: Option<String>,
+            cached_at: Option<i64>,
+            cache_size: Option<i64>,
+        }
+        let rows: Vec<Row> = {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT id, filename, size, local_path, cached_at, cache_size \
+                     FROM attachments WHERE account_id = ?1 AND message_id = ?2",
+                )
+                .map_err(|e| e.to_string())?;
+            let mapped = stmt
+                .query_map(rusqlite::params![account_id, message_id], |r| {
+                    Ok(Row {
+                        id: r.get(0)?,
+                        filename: r.get(1)?,
+                        size: r.get(2)?,
+                        local_path: r.get(3)?,
+                        cached_at: r.get(4)?,
+                        cache_size: r.get(5)?,
+                    })
+                })
+                .map_err(|e| e.to_string())?;
+            mapped.collect::<Result<_, _>>().map_err(|e| e.to_string())?
+        };
+        let (current, stale): (Vec<&Row>, Vec<&Row>) =
+            rows.iter().partition(|r| keep.contains(r.id.as_str()));
+
+        let mut used: HashSet<&str> = HashSet::new();
+        for row in current.iter().filter(|r| r.cached_at.is_none()) {
+            let donor = stale.iter().find(|o| {
+                o.cached_at.is_some()
+                    && !used.contains(o.id.as_str())
+                    && o.filename == row.filename
+                    && o.size == row.size
+            });
+            if let Some(donor) = donor {
+                used.insert(donor.id.as_str());
+                conn.execute(
+                    "UPDATE attachments SET local_path = ?1, cached_at = ?2, cache_size = ?3 \
+                     WHERE id = ?4",
+                    rusqlite::params![donor.local_path, donor.cached_at, donor.cache_size, row.id],
+                )
+                .map_err(|e| e.to_string())?;
+            }
+        }
+
+        for row in &stale {
+            conn.execute(
+                "DELETE FROM attachments WHERE id = ?1 AND account_id = ?2",
+                rusqlite::params![row.id, account_id],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod gmail_attachment_store_tests {
+    use super::store_gmail_attachments;
+    use crate::imap::types::GmailAttachment;
+
+    fn db() -> rusqlite::Connection {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE attachments (id TEXT PRIMARY KEY, message_id TEXT NOT NULL, \
+             account_id TEXT NOT NULL, filename TEXT, mime_type TEXT, size INTEGER, \
+             gmail_attachment_id TEXT, content_id TEXT, is_inline INTEGER DEFAULT 0, \
+             local_path TEXT, cached_at INTEGER, cache_size INTEGER, imap_part_id TEXT);",
+        )
+        .unwrap();
+        conn
+    }
+
+    fn att(id: &str, msg: &str, name: &str, size: u32, token: &str) -> GmailAttachment {
+        GmailAttachment {
+            id: id.into(),
+            message_id: msg.into(),
+            filename: Some(name.into()),
+            mime_type: Some("application/pdf".into()),
+            size: Some(size),
+            gmail_attachment_id: Some(token.into()),
+            content_id: None,
+            is_inline: false,
+        }
+    }
+
+    fn ids(conn: &rusqlite::Connection, msg: &str) -> Vec<String> {
+        let mut stmt = conn
+            .prepare("SELECT id FROM attachments WHERE message_id = ?1 ORDER BY id")
+            .unwrap();
+        stmt.query_map([msg], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
+    }
+
+    #[test]
+    fn re_storing_a_message_with_a_new_token_does_not_add_rows() {
+        let conn = db();
+        store_gmail_attachments(&conn, "acc", &[att("m1_p2", "m1", "Note.pdf", 100, "tok-A")]).unwrap();
+        store_gmail_attachments(&conn, "acc", &[att("m1_p2", "m1", "Note.pdf", 100, "tok-B")]).unwrap();
+        assert_eq!(ids(&conn, "m1"), vec!["m1_p2"]);
+        let token: String = conn
+            .query_row("SELECT gmail_attachment_id FROM attachments WHERE id='m1_p2'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(token, "tok-B");
+    }
+
+    #[test]
+    fn old_token_rows_are_replaced_and_hand_over_their_cache() {
+        let conn = db();
+        conn.execute_batch(
+            "INSERT INTO attachments (id, message_id, account_id, filename, size, local_path, cached_at, cache_size) VALUES \
+             ('m1_tokOld1','m1','acc','Note.pdf',100,'/cache/note.pdf',1700,100), \
+             ('m1_tokOld2','m1','acc','Note.pdf',100,NULL,NULL,NULL), \
+             ('m2_tokX','m2','acc','Other.pdf',5,NULL,NULL,NULL);",
+        )
+        .unwrap();
+        store_gmail_attachments(&conn, "acc", &[att("m1_p2", "m1", "Note.pdf", 100, "tok-C")]).unwrap();
+
+        assert_eq!(ids(&conn, "m1"), vec!["m1_p2"]);
+        let (path, cached): (String, i64) = conn
+            .query_row("SELECT local_path, cached_at FROM attachments WHERE id='m1_p2'", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!((path.as_str(), cached), ("/cache/note.pdf", 1700));
+        // a message not in this store keeps its rows
+        assert_eq!(ids(&conn, "m2"), vec!["m2_tokX"]);
+    }
+
+    #[test]
+    fn two_identical_files_in_one_message_stay_two_rows() {
+        let conn = db();
+        let set = [att("m1_p2", "m1", "scan.pdf", 10, "a"), att("m1_p3", "m1", "scan.pdf", 10, "b")];
+        store_gmail_attachments(&conn, "acc", &set).unwrap();
+        store_gmail_attachments(&conn, "acc", &set).unwrap();
+        assert_eq!(ids(&conn, "m1"), vec!["m1_p2", "m1_p3"]);
+    }
+}
+
 #[cfg(test)]
 mod draft_coord_tests {
     use super::load_draft_coord_uids;
@@ -2244,30 +2436,8 @@ pub async fn gmail_store_thread(
         .map_err(|e| e.to_string())?;
     }
 
-    // 4. Upsert attachments
-    for att in &attachments {
-        conn.execute(
-            "INSERT INTO attachments \
-             (id, message_id, account_id, filename, mime_type, size, \
-              gmail_attachment_id, imap_part_id, content_id, is_inline) \
-             VALUES (?1,?2,?3,?4,?5,?6,?7,NULL,?8,?9) \
-             ON CONFLICT(id) DO UPDATE SET \
-               filename=?4, mime_type=?5, size=?6, \
-               gmail_attachment_id=?7, content_id=?8, is_inline=?9",
-            rusqlite::params![
-                att.id,
-                att.message_id,
-                account_id,
-                att.filename,
-                att.mime_type,
-                att.size.map(|v| v as i64),
-                att.gmail_attachment_id,
-                att.content_id,
-                att.is_inline as i32,
-            ],
-        )
-        .map_err(|e| e.to_string())?;
-    }
+    // 4. Attachments: each stored message's set replaces its old rows
+    store_gmail_attachments(&conn, &account_id, &attachments)?;
 
     conn.execute_batch("COMMIT").map_err(|e| e.to_string())?;
 

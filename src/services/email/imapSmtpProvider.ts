@@ -455,6 +455,7 @@ export class ImapSmtpProvider implements EmailProvider {
       mimeType: att.mime_type,
       size: att.size,
       gmailAttachmentId: att.part_id,
+      partId: att.part_id,
       contentId: att.content_id,
       isInline: att.is_inline,
     }));

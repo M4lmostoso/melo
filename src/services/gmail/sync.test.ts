@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { deltaSync } from "./sync";
+import { deltaSync, gmailAttachmentRowId } from "./sync";
 import { GmailClient } from "./client";
 import { gmailStoreThread } from "./tauriCommands";
 
@@ -265,5 +265,12 @@ describe("processAndStoreThread thread read-state", () => {
 
     const call = vi.mocked(gmailStoreThread).mock.calls.at(-1)?.[0];
     expect(call?.isRead).toBe(true);
+  });
+});
+
+describe("gmailAttachmentRowId", () => {
+  it("keys the row on the message and MIME part, never on Gmail's per-fetch token", () => {
+    expect(gmailAttachmentRowId("18c2f", "1.2")).toBe("18c2f_p1.2");
+    expect(gmailAttachmentRowId("18c2f", "")).toBe("18c2f_p0");
   });
 });

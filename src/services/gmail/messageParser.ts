@@ -8,6 +8,8 @@ export interface ParsedAttachment {
   mimeType: string;
   size: number;
   gmailAttachmentId: string;
+  /** MIME part id ("2", "1.3"): stable for the message, unlike gmailAttachmentId. */
+  partId: string;
   contentId: string | null;
   isInline: boolean;
 }
@@ -175,6 +177,7 @@ function collectAttachments(
         // the stable partId as a sentinel so the provider can re-fetch the message
         // and extract them at preview/download time.
         gmailAttachmentId: part.body.attachmentId ?? `inline:${part.partId}`,
+        partId: part.partId,
         contentId: contentIdHeader?.value?.replace(/[<>]/g, "") ?? null,
         isInline: isInline && !hasFilename,
       });

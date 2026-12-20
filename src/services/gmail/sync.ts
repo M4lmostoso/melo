@@ -17,6 +17,15 @@ import { getPendingOpResourceIds } from "../db/pendingOperations";
 import { processThreadUrgency } from "@/services/ai/urgencyPipeline";
 import { getDb } from "../db/connection";
 
+/**
+ * Row id of a Gmail attachment: message id + MIME part id. Never Gmail's
+ * attachmentId — that token changes on every fetch, so each re-sync used to
+ * insert the whole attachment set again (248 rows of one .docx on one message).
+ */
+export function gmailAttachmentRowId(messageId: string, partId: string): string {
+  return `${messageId}_p${partId || "0"}`;
+}
+
 async function loadAutoArchiveCategories(): Promise<Set<string>> {
   const raw = await getSetting("auto_archive_categories");
   if (!raw) return new Set();
@@ -82,7 +91,9 @@ async function processAndStoreThread(
 
   const attachments: GmailAttachment[] = parsedMessages.flatMap((msg) =>
     msg.attachments.map((att) => ({
-      id: `${msg.id}_${att.gmailAttachmentId}`,
+      // Gmail's attachmentId changes on every fetch: an id built from it added a
+      // new row per re-sync (see store_gmail_attachments in commands.rs).
+      id: gmailAttachmentRowId(msg.id, att.partId),
       message_id: msg.id,
       filename: att.filename,
       mime_type: att.mimeType,

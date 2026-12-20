@@ -49,6 +49,8 @@ describe("parseGmailMessage", () => {
 
     const parsed = parseGmailMessage(withAttachment);
     expect(parsed.hasAttachments).toBe(true);
+    // the part id is what keys the row: attachmentId changes on every fetch
+    expect(parsed.attachments[0]!.partId).toBe("2");
   });
 
   it("should collect small inline attachments delivered via body.data with no attachmentId", () => {
