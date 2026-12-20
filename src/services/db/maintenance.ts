@@ -19,6 +19,8 @@ export interface DbVacuumResult {
 const LAST_OPTIMIZE_KEY = "db_maintenance_last_optimize_at";
 const LAST_VACUUM_KEY = "db_maintenance_last_vacuum_at";
 const OPTIMIZE_EVERY_SECONDS = 24 * 60 * 60; // once a day is plenty for PRAGMA optimize
+const LAST_CACHE_SWEEP_KEY = "attachment_cache_last_sweep_at";
+const CACHE_SWEEP_EVERY_SECONDS = 24 * 60 * 60;
 
 export async function getDbStats(): Promise<DbStats> {
   return invoke<DbStats>("db_get_stats");
@@ -69,10 +71,38 @@ async function checkOptimizeDue(): Promise<void> {
   await runDbOptimize();
 }
 
+/**
+ * Once a day, removes attachment-cache files no attachment row points to any
+ * more (Rust `sweep_attachment_cache_orphans`). Rows disappear by many routes
+ * and none removes the file, while the LRU eviction only walks rows: orphans
+ * had grown to 3.3 GB of a 3.7 GB cache. Recorded only on success, so a failed
+ * sweep is retried at the next hourly check.
+ */
+export async function sweepAttachmentCacheIfDue(): Promise<void> {
+  const lastRun = await getSetting(LAST_CACHE_SWEEP_KEY);
+  const now = getCurrentUnixTimestamp();
+  if (lastRun && now - Number(lastRun) < CACHE_SWEEP_EVERY_SECONDS) return;
+  const { removed, freedBytes } = await invoke<{ removed: number; freedBytes: number }>(
+    "sweep_attachment_cache_orphans",
+  );
+  await setSetting(LAST_CACHE_SWEEP_KEY, String(now));
+  if (removed > 0) {
+    console.info(`[cache-sweep] removed ${removed} orphaned cache entries (${Math.round(freedBytes / 1_048_576)} MB)`);
+  }
+}
+
+async function runMaintenance(): Promise<void> {
+  // Independent tasks: one failing must not skip the other.
+  const results = await Promise.allSettled([checkOptimizeDue(), sweepAttachmentCacheIfDue()]);
+  for (const r of results) {
+    if (r.status === "rejected") console.warn("[DbMaintenance] task failed:", r.reason);
+  }
+}
+
 const dbMaintenanceChecker = createBackgroundChecker(
   "DbMaintenance",
-  checkOptimizeDue,
-  60 * 60 * 1000, // check hourly; actual optimize is throttled to once/day above
+  runMaintenance,
+  60 * 60 * 1000, // check hourly; optimize and cache sweep are throttled to once/day above
 );
 export const startDbMaintenanceChecker = dbMaintenanceChecker.start;
 export const stopDbMaintenanceChecker = dbMaintenanceChecker.stop;

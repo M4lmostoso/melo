@@ -500,6 +500,7 @@ pub fn run() {
             commands::imap_batch_resolve_cid_images,
             commands::gmail_fetch_and_cache_attachment,
             commands::cache_attachment_b64,
+            commands::sweep_attachment_cache_orphans,
             commands::imap_append_message,
             commands::imap_search_folder,
             commands::imap_sync_folder,

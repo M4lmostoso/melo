@@ -1526,6 +1526,169 @@ fn store_gmail_attachments(
     Ok(())
 }
 
+/// Entries of `attachment_cache` younger than this are never swept: a download
+/// writes the file first and records `local_path` after it completes.
+const CACHE_SWEEP_GRACE_SECS: u64 = 3600;
+
+/// Top-level cache entry (`<hash>` dir or `<hash>[.ext]` file) a `local_path` lives in.
+fn cache_entry_of(local_path: &str) -> Option<&str> {
+    let rest = local_path.strip_prefix("attachment_cache/")?;
+    let entry = rest.split('/').next()?;
+    (!entry.is_empty()).then_some(entry)
+}
+
+/// Names of top-level cache entries no attachment row points to any more.
+/// A `<file>.parts` dir (the .eml preview's extracted parts) follows its file.
+/// Entries modified within the grace window are kept.
+fn cache_orphans(
+    entries: &[(String, u64)],
+    referenced: &std::collections::HashSet<String>,
+) -> Vec<String> {
+    entries
+        .iter()
+        .filter(|(name, age_secs)| {
+            if *age_secs < CACHE_SWEEP_GRACE_SECS || referenced.contains(name) {
+                return false;
+            }
+            match name.strip_suffix(".parts") {
+                Some(base) => !referenced.contains(base),
+                None => true,
+            }
+        })
+        .map(|(name, _)| name.clone())
+        .collect()
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CacheSweepResult {
+    removed: u32,
+    freed_bytes: u64,
+}
+
+fn path_size(path: &std::path::Path) -> u64 {
+    match std::fs::symlink_metadata(path) {
+        Ok(m) if m.is_dir() => std::fs::read_dir(path)
+            .map(|it| it.flatten().map(|e| path_size(&e.path())).sum())
+            .unwrap_or(0),
+        Ok(m) => m.len(),
+        Err(_) => 0,
+    }
+}
+
+/// Removes files of `attachment_cache` that no `attachments.local_path` points
+/// to. Rows vanish by many routes (message delete cascade, re-sync replacing
+/// rows, Gmail attachment de-dup) and none of them removes the file, while the
+/// LRU eviction only walks rows — so orphans were never freed: on the field
+/// install 3.3 GB of a 3.7 GB cache (limit 500 MB). A failed DB read sweeps
+/// nothing.
+#[tauri::command]
+pub async fn sweep_attachment_cache_orphans(app: tauri::AppHandle) -> Result<CacheSweepResult, String> {
+    let app_data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    tokio::task::spawn_blocking(move || {
+        let cache_dir = app_data.join("attachment_cache");
+        if !cache_dir.is_dir() {
+            return Ok(CacheSweepResult { removed: 0, freed_bytes: 0 });
+        }
+        let conn = rusqlite::Connection::open(app_data.join("melo.db")).map_err(|e| e.to_string())?;
+        conn.busy_timeout(std::time::Duration::from_secs(10)).map_err(|e| e.to_string())?;
+        let referenced: std::collections::HashSet<String> = {
+            let mut stmt = conn
+                .prepare("SELECT local_path FROM attachments WHERE local_path IS NOT NULL")
+                .map_err(|e| e.to_string())?;
+            let paths = stmt
+                .query_map([], |r| r.get::<_, String>(0))
+                .map_err(|e| e.to_string())?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| e.to_string())?;
+            paths.iter().filter_map(|p| cache_entry_of(p)).map(str::to_owned).collect()
+        };
+
+        let now = std::time::SystemTime::now();
+        let entries: Vec<(String, u64)> = std::fs::read_dir(&cache_dir)
+            .map_err(|e| e.to_string())?
+            .flatten()
+            .filter_map(|e| {
+                let name = e.file_name().into_string().ok()?;
+                let modified = e.metadata().ok()?.modified().ok()?;
+                let age = now.duration_since(modified).map(|d| d.as_secs()).unwrap_or(0);
+                Some((name, age))
+            })
+            .collect();
+
+        let mut result = CacheSweepResult { removed: 0, freed_bytes: 0 };
+        for name in cache_orphans(&entries, &referenced) {
+            let path = cache_dir.join(&name);
+            let size = path_size(&path);
+            let removed = if path.is_dir() {
+                std::fs::remove_dir_all(&path)
+            } else {
+                std::fs::remove_file(&path)
+            };
+            match removed {
+                Ok(()) => {
+                    result.removed += 1;
+                    result.freed_bytes += size;
+                }
+                Err(e) => log::warn!("[cache-sweep] could not remove {name}: {e}"),
+            }
+        }
+        log::info!(
+            "[cache-sweep] removed {} of {} cache entries ({} MB)",
+            result.removed,
+            entries.len(),
+            result.freed_bytes / 1_048_576
+        );
+        Ok(result)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod cache_sweep_tests {
+    use super::{cache_entry_of, cache_orphans, CACHE_SWEEP_GRACE_SECS};
+    use std::collections::HashSet;
+
+    const OLD: u64 = CACHE_SWEEP_GRACE_SECS + 10;
+
+    fn referenced(paths: &[&str]) -> HashSet<String> {
+        paths.iter().filter_map(|p| cache_entry_of(p)).map(str::to_owned).collect()
+    }
+
+    #[test]
+    fn maps_both_cache_layouts_to_their_top_level_entry() {
+        assert_eq!(cache_entry_of("attachment_cache/1a2b_3c4d.png"), Some("1a2b_3c4d.png"));
+        assert_eq!(cache_entry_of("attachment_cache/9968d102/Preventivo.pdf"), Some("9968d102"));
+        assert_eq!(cache_entry_of("elsewhere/file.pdf"), None);
+    }
+
+    #[test]
+    fn sweeps_only_old_entries_no_row_points_to() {
+        let refs = referenced(&["attachment_cache/kept_file", "attachment_cache/keptdir/Note.pdf"]);
+        let entries = vec![
+            ("kept_file".to_string(), OLD),
+            ("keptdir".to_string(), OLD),
+            ("orphan_file.png".to_string(), OLD),
+            ("orphandir".to_string(), OLD),
+            ("fresh_download".to_string(), 30),
+        ];
+        let mut out = cache_orphans(&entries, &refs);
+        out.sort();
+        assert_eq!(out, vec!["orphan_file.png", "orphandir"]);
+    }
+
+    #[test]
+    fn eml_parts_follow_their_file() {
+        let refs = referenced(&["attachment_cache/mail_eml"]);
+        let entries = vec![
+            ("mail_eml.parts".to_string(), OLD),
+            ("gone_eml.parts".to_string(), OLD),
+        ];
+        assert_eq!(cache_orphans(&entries, &refs), vec!["gone_eml.parts"]);
+    }
+}
+
 #[cfg(test)]
 mod gmail_attachment_store_tests {
     use super::store_gmail_attachments;
