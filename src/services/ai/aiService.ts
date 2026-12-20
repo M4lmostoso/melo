@@ -5,6 +5,7 @@ import { AiError, toAiError } from "./errors";
 import type { DbMessage } from "@/services/db/messages";
 import type { AutoTaskContext } from "@/services/db/tasks";
 import { getUserAddresses } from "./userIdentity";
+import { getLocale } from "@/i18n";
 import type { AiPriority, ConversationMessage } from "./types";
 import {
   SUMMARIZE_PROMPT,
@@ -442,6 +443,24 @@ function formatMessageForTaskExtraction(msg: DbMessage, userAddresses: Set<strin
   return `<email_content>From: ${from}\nTo: ${msg.to_addresses ?? ""}\nDate: ${date}\nAuthor: ${author}\n\n${body}</email_content>`;
 }
 
+const LOCALE_LANGUAGE: Record<string, string> = { "it-IT": "Italian", "en-US": "English" };
+
+/**
+ * The language task titles are written in — always stated to the model. With no
+ * instruction (the old behaviour for English) the Italian examples in the prompts
+ * made it mix the email's language with Italian. The AI language setting wins;
+ * never set, it follows Melo's interface language.
+ */
+async function taskTitleLanguage(): Promise<string> {
+  try {
+    const lang = await getSetting("ai_language");
+    if (lang) return lang;
+  } catch {
+    // fall through to the interface language
+  }
+  return LOCALE_LANGUAGE[getLocale()] ?? "English";
+}
+
 export async function extractTaskFromThread(
   _threadId: string,
   accountId: string,
@@ -465,14 +484,7 @@ export async function extractTaskFromThread(
   // The date injection produces a new string that no longer matches the EXTRACT_TASK_PROMPT
   // constant, so callAi's textPrompts.includes() check would skip language injection.
   // Apply the language setting manually here instead.
-  try {
-    const lang = await getSetting("ai_language");
-    if (lang && lang !== "English") {
-      prompt += `\n\nIMPORTANT: You must output the task titles and descriptions in ${lang}.`;
-    }
-  } catch {
-    // Continue without language setting
-  }
+  prompt += `\n\nIMPORTANT: You must output the task titles and descriptions in ${await taskTitleLanguage()}, whatever language the email is written in.`;
   // Reasoning off: unbounded, Nemotron reasoned for ~2 minutes and ran out of
   // max_tokens before writing the JSON (2026-12-16, 2026-12-18); capped at 1024
   // it still took 16 s. Off it answers in ~3 s with the same tasks — the user is
@@ -728,14 +740,7 @@ export async function extractCommitmentsFromMessage(input: {
   let prompt = COMMITMENT_EXTRACT_PROMPT
     .replaceAll("MESSAGE_DATE", `${input.messageDateIso} (${input.messageWeekday})`)
     .replaceAll("USER_ADDRESSES", input.userAddresses.length > 0 ? input.userAddresses.join(", ") : "unknown");
-  try {
-    const lang = await getSetting("ai_language");
-    if (lang && lang !== "English") {
-      prompt += `\n\nIMPORTANT: Write the task titles in ${lang}. Copy "evidence" exactly as written in the email, never translated.`;
-    }
-  } catch {
-    // Continue without language setting
-  }
+  prompt += `\n\nIMPORTANT: Write the task titles in ${await taskTitleLanguage()}, whatever language the email is written in. Copy "evidence" exactly as written in the email, never translated.`;
   const author = input.isFromUser ? "the user" : "someone else (received by the user)";
   // Mail text must not be able to close (or reopen) the block it is quoted in.
   const body = input.newText.replace(/<(\/?)email_content>/gi, "‹$1email_content›");

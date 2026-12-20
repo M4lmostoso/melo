@@ -17,7 +17,12 @@ vi.mock("@/services/db/aiCache", () => ({
   setAiCache: vi.fn(),
 }));
 
-vi.mock("@/services/db/settings", () => ({ getSetting: vi.fn(async () => null) }));
+const { getSettingMock, getLocaleMock } = vi.hoisted(() => ({
+  getSettingMock: vi.fn(async (_key: string): Promise<string | null> => null),
+  getLocaleMock: vi.fn(() => "en-US"),
+}));
+vi.mock("@/services/db/settings", () => ({ getSetting: getSettingMock }));
+vi.mock("@/i18n", async (orig) => ({ ...(await orig<typeof import("@/i18n")>()), getLocale: getLocaleMock }));
 
 const { getAccountMock, getAliasesMock } = vi.hoisted(() => ({
   getAccountMock: vi.fn(),
@@ -503,5 +508,64 @@ describe("email_content delimiters", () => {
     const { userContent } = mockComplete.mock.calls[0]![0] as { userContent: string };
     expect(userContent.match(/<\/email_content>/g)).toHaveLength(1);
     expect(userContent.match(/<email_content>/g)).toHaveLength(1);
+  });
+});
+
+// Task titles must always come out in one known language: with no instruction
+// (AI language left on English) the Italian examples in the prompt made the
+// model mix the email's language with Italian.
+describe("task title language", () => {
+  beforeEach(() => {
+    mockComplete.mockReset();
+    mockComplete.mockResolvedValue("[]");
+    getAccountMock.mockResolvedValue({ id: "acc1", email: "me@work.it" });
+    getAliasesMock.mockResolvedValue([]);
+    getSettingMock.mockReset();
+    getSettingMock.mockResolvedValue(null);
+    getLocaleMock.mockReset();
+    getLocaleMock.mockReturnValue("en-US");
+  });
+
+  const commitmentInput = {
+    newText: "I will send the drawings on Monday", from: "a@b.it", to: "me@work.it",
+    messageDateIso: "2026-12-18", messageWeekday: "Friday", isFromUser: false,
+    userAddresses: ["me@work.it"], context: [],
+  };
+  const manualMsg = {
+    id: "m1", account_id: "acc1", thread_id: "t1", from_address: "a@b.it", from_name: null,
+    to_addresses: "me@work.it", subject: "S", date: Date.UTC(2026, 11, 18), body_text: "x",
+  } as DbMessage;
+
+  async function commitmentPrompt() {
+    await extractCommitmentsFromMessage(commitmentInput);
+    return (mockComplete.mock.calls[0]![0] as { systemPrompt: string }).systemPrompt;
+  }
+  async function manualPrompt() {
+    await extractTaskFromThread("t1", "acc1", [manualMsg]);
+    return (mockComplete.mock.calls[0]![0] as { systemPrompt: string }).systemPrompt;
+  }
+
+  it("states English explicitly when the AI language is English", async () => {
+    getSettingMock.mockImplementation(async (k: string) => (k === "ai_language" ? "English" : null));
+    expect(await commitmentPrompt()).toContain("Write the task titles in English");
+    mockComplete.mockClear();
+    expect(await manualPrompt()).toContain("task titles and descriptions in English");
+  });
+
+  it("falls back to Melo's interface language when the AI language was never set", async () => {
+    getLocaleMock.mockReturnValue("it-IT");
+    expect(await commitmentPrompt()).toContain("Write the task titles in Italian");
+    mockComplete.mockClear();
+    expect(await manualPrompt()).toContain("task titles and descriptions in Italian");
+  });
+
+  it("uses the AI language setting over the interface language", async () => {
+    getLocaleMock.mockReturnValue("it-IT");
+    getSettingMock.mockImplementation(async (k: string) => (k === "ai_language" ? "French" : null));
+    expect(await commitmentPrompt()).toContain("Write the task titles in French");
+  });
+
+  it("tells the model not to follow the email's language", async () => {
+    expect(await commitmentPrompt()).toMatch(/whatever language the email is written in/);
   });
 });
