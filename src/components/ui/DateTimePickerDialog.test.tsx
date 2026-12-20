@@ -86,8 +86,8 @@ describe("DateTimePickerDialog", () => {
     );
     // Presets without detail should show formatted date — just check buttons exist
     const buttons = screen.getAllByRole("button");
-    // 2 presets + close button + submit button = 4
-    expect(buttons.length).toBe(4);
+    // 2 presets + close button + date field + submit button = 5
+    expect(buttons.length).toBe(5);
   });
 
   it("disables submit button when no custom date is set", () => {
@@ -116,8 +116,8 @@ describe("DateTimePickerDialog", () => {
         submitLabel="Snooze"
       />,
     );
-    const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement;
-    fireEvent.change(dateInput, { target: { value: "2025-02-01" } });
+    fireEvent.click(screen.getByText("Pick a date"));
+    fireEvent.click(document.querySelector('[data-date]:not([tabindex="-1"])')!);
     const submitButton = screen.getByText("Snooze");
     expect(submitButton).not.toBeDisabled();
   });
@@ -138,11 +138,13 @@ describe("DateTimePickerDialog", () => {
       />,
     );
 
-    const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement;
-    const timeInput = document.querySelector('input[type="time"]') as HTMLInputElement;
-
-    fireEvent.change(dateInput, { target: { value: "2025-02-01" } });
+    // Calendar opens on today (15 Jan 2025): go to next month, pick the 1st.
+    fireEvent.click(screen.getByText("Pick a date"));
+    fireEvent.click(screen.getByLabelText("Next month"));
+    fireEvent.click(document.querySelector('[data-date="2025-02-01"]')!);
+    const timeInput = screen.getByLabelText("Time") as HTMLInputElement;
     fireEvent.change(timeInput, { target: { value: "14:30" } });
+    fireEvent.blur(timeInput);
 
     fireEvent.click(screen.getByText("Submit"));
 

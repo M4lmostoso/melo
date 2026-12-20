@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { t } from "@/i18n";
+import { TimeField } from "@/components/ui/DatePicker";
 import { useAccountStore } from "@/stores/accountStore";
 import { getSetting, setSetting, getSecureSetting, setSecureSetting } from "@/services/db/settings";
 import { PROVIDER_MODELS, DEFAULT_MODELS, API_KEY_SETTINGS, resolveModelId, type AiProvider } from "@/services/ai/types";
@@ -116,14 +117,12 @@ function BundleSettings() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-text-tertiary">{t("settings.ai.at")}</span>
-                  <input
-                    type="time"
+                  <TimeField
                     value={`${String(rule.hour).padStart(2, "0")}:${String(rule.minute).padStart(2, "0")}`}
-                    onChange={(e) => {
-                      const [h, m] = e.target.value.split(":").map(Number);
+                    onChange={(v) => {
+                      const [h, m] = v.split(":").map(Number);
                       saveRule(cat, { hour: h ?? 9, minute: m ?? 0 });
                     }}
-                    className="bg-bg-tertiary text-text-primary text-xs px-2 py-1 rounded border border-border-primary"
                   />
                 </div>
               </div>

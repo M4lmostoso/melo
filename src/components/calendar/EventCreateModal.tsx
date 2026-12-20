@@ -4,6 +4,7 @@ import { Modal } from "@/components/ui/Modal";
 import { TextField } from "@/components/ui/TextField";
 import type { DbCalendar } from "@/services/db/calendars";
 import { t } from "@/i18n";
+import { DateTimeField } from "@/components/ui/DatePicker";
 
 interface EventCreateModalProps {
   calendars?: DbCalendar[];
@@ -72,17 +73,15 @@ export function EventCreateModal({ calendars, onClose, onCreate }: EventCreateMo
         )}
 
         <div className="grid grid-cols-2 gap-3">
-          <TextField
+          <DateTimeField
             label={t("calendar.eventStart")}
-            type="datetime-local"
             value={startTime}
-            onChange={(e) => setStartTime(e.target.value)}
+            onChange={setStartTime}
           />
-          <TextField
+          <DateTimeField
             label={t("calendar.eventEnd")}
-            type="datetime-local"
             value={endTime}
-            onChange={(e) => setEndTime(e.target.value)}
+            onChange={setEndTime}
           />
         </div>
 

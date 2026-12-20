@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { X, Loader2, Sparkles, Calendar, Flag } from "lucide-react";
 import { t } from "@/i18n";
+import { DateField } from "@/components/ui/DatePicker";
 import { extractTask } from "@/services/ai/taskExtraction";
 import { insertTask } from "@/services/db/tasks";
 import type { TaskPriority } from "@/services/db/tasks";
@@ -161,11 +162,12 @@ export function AiTaskExtractDialog({
                     <Calendar size={11} className="inline mr-1" />
                     {t("tasks.aiExtract.fieldDueDate")}
                   </label>
-                  <input
-                    type="date"
+                  <DateField
                     value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-bg-tertiary border border-border-primary rounded-lg text-sm text-text-primary outline-none focus:border-accent"
+                    onChange={setDueDate}
+                    ariaLabel={t("tasks.aiExtract.fieldDueDate")}
+                    clearable
+                    className="w-full"
                   />
                 </div>
               </div>

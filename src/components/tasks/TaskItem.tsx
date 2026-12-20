@@ -12,10 +12,10 @@ import {
   AlertTriangle,
   Pencil,
   Check,
-  X,
   Link2,
 } from "lucide-react";
 import { t } from "@/i18n";
+import { DateField, DatePickerPopover } from "@/components/ui/DatePicker";
 import type { DbTask, TaskPriority, TaskDirection } from "@/services/db/tasks";
 
 const PRIORITY_COLORS: Record<TaskPriority, string> = {
@@ -90,13 +90,12 @@ export function TaskItem({
 }: TaskItemProps) {
   const [expanded, setExpanded] = useState(false);
   const [editingDate, setEditingDate] = useState(false);
-  const [dateDraft, setDateDraft] = useState<string>("");
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(task.title);
   const [editDirection, setEditDirection] = useState<TaskDirection>(task.direction);
   const [editPriority, setEditPriority] = useState<TaskPriority>(task.priority);
   const [editDueDate, setEditDueDate] = useState<string>(task.due_date ? tsToDateInput(task.due_date) : "");
-  const dateInputRef = useRef<HTMLInputElement>(null);
+  const dateChipRef = useRef<HTMLButtonElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
 
   const tags: string[] = (() => {
@@ -166,32 +165,16 @@ export function TaskItem({
   const handleDateClick = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
     if (!onDueDateChange) return;
-    setDateDraft(task.due_date ? tsToDateInput(task.due_date) : "");
-    setEditingDate(true);
-    setTimeout(() => dateInputRef.current?.focus(), 0);
-  }, [onDueDateChange, task.due_date]);
+    setEditingDate((o) => !o);
+  }, [onDueDateChange]);
 
-  // A date input reports an empty value while the user is halfway through a
-  // segment (typing "1" of "12"), so committing on every change would wipe the
-  // due date — and with it the chip that opens this editor. Keep the keystrokes
-  // local and only commit on blur / Enter.
-  const handleDateChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    setDateDraft(e.target.value);
-  }, []);
-
-  const commitDate = useCallback(() => {
-    setEditingDate(false);
+  const commitDate = useCallback((value: string) => {
     if (!onDueDateChange) return;
-    const ts = dateDraft ? Math.floor(new Date(dateDraft).getTime() / 1000) : null;
+    const ts = value ? Math.floor(new Date(value).getTime() / 1000) : null;
     if (ts !== null && !Number.isFinite(ts)) return;
     if (ts === (task.due_date ?? null)) return;
     onDueDateChange(task.id, ts);
-  }, [task.id, task.due_date, dateDraft, onDueDateChange]);
-
-  const handleDateKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") { e.preventDefault(); commitDate(); }
-    if (e.key === "Escape") { e.preventDefault(); setEditingDate(false); }
-  }, [commitDate]);
+  }, [task.id, task.due_date, onDueDateChange]);
 
   const dueDateClass = overdue
     ? "text-danger bg-danger/10 font-medium"
@@ -254,25 +237,13 @@ export function TaskItem({
             <option value="urgent">{t("tasks.priorityUrgent")}</option>
           </select>
 
-          <div className="flex items-center gap-1">
-            <Calendar size={11} className="text-text-tertiary" />
-            <input
-              type="date"
-              value={editDueDate}
-              onChange={(e) => setEditDueDate(e.target.value)}
-              onKeyDown={handleEditKeyDown}
-              className="bg-bg-tertiary border border-border-primary rounded px-2 py-0.5 text-[0.6875rem] text-text-primary outline-none focus:border-accent"
-            />
-            {editDueDate && (
-              <button
-                onClick={() => setEditDueDate("")}
-                className="text-text-tertiary hover:text-text-primary transition-colors"
-                title={t("tasks.item.clearDueDate")}
-              >
-                <X size={11} />
-              </button>
-            )}
-          </div>
+          <DateField
+            value={editDueDate}
+            onChange={setEditDueDate}
+            ariaLabel={t("tasks.item.dueDateLabel")}
+            placeholder={t("tasks.item.dueDateLabel")}
+            clearable
+          />
         </div>
 
         <div className="flex items-center gap-2 pt-0.5">
@@ -347,9 +318,12 @@ export function TaskItem({
                 {isIncoming ? t("tasks.sidebar.incoming") : t("tasks.page.outbox")}
               </span>
 
-              {task.due_date !== null && !editingDate && (
+              {task.due_date !== null && (
                 <button
+                  ref={dateChipRef}
                   onClick={handleDateClick}
+                  aria-haspopup={onDueDateChange ? "dialog" : undefined}
+                  aria-expanded={onDueDateChange ? editingDate : undefined}
                   className={`inline-flex items-center gap-1 text-[0.6875rem] px-1.5 py-0.5 rounded transition-opacity hover:opacity-80 ${dueDateClass}`}
                   title={onDueDateChange ? t("tasks.item.editTask") : undefined}
                 >
@@ -359,18 +333,14 @@ export function TaskItem({
                 </button>
               )}
 
-              {editingDate && (
-                <input
-                  ref={dateInputRef}
-                  type="date"
-                  value={dateDraft}
-                  onChange={handleDateChange}
-                  onKeyDown={handleDateKeyDown}
-                  onBlur={commitDate}
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-[0.6875rem] px-1.5 py-0.5 rounded bg-bg-tertiary border border-accent text-text-primary outline-none"
-                />
-              )}
+              <DatePickerPopover
+                anchorRef={dateChipRef}
+                open={editingDate && task.due_date !== null}
+                value={task.due_date ? tsToDateInput(task.due_date) : ""}
+                onSelect={commitDate}
+                onClose={() => setEditingDate(false)}
+                clearable
+              />
 
               {hasRecurrence && (
                 <span className="inline-flex items-center gap-0.5 text-[0.6875rem] text-text-tertiary">

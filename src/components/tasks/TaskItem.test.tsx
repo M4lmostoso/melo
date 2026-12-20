@@ -95,35 +95,42 @@ describe("TaskItem", () => {
         />,
       );
       fireEvent.click(screen.getByText("Tomorrow"));
-      return document.querySelector('input[type="date"]') as HTMLInputElement;
+      return screen.getByRole("dialog");
     }
 
-    it("does not clear the due date while the value is still incomplete", () => {
-      const onDueDateChange = vi.fn();
-      const input = openEditor(onDueDateChange);
-      // A date input reports "" mid-edit — that must not commit a null date
-      fireEvent.change(input, { target: { value: "" } });
-      expect(onDueDateChange).not.toHaveBeenCalled();
-      expect(document.querySelector('input[type="date"]')).toBeInTheDocument();
+    it("opens Melo's date picker, not the native input", () => {
+      openEditor(vi.fn());
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      expect(document.querySelector('input[type="date"]')).toBeNull();
     });
 
-    it("commits the new date on blur", () => {
+    it("commits the picked day", () => {
       const onDueDateChange = vi.fn();
-      const input = openEditor(onDueDateChange);
-      fireEvent.change(input, { target: { value: "2030-01-15" } });
-      fireEvent.blur(input);
+      const dialog = openEditor(onDueDateChange);
+      const today = new Date();
+      const pad = (n: number) => String(n).padStart(2, "0");
+      const value = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+      fireEvent.click(dialog.querySelector(`[data-date="${value}"]`)!);
       expect(onDueDateChange).toHaveBeenCalledWith(
         "t1",
-        Math.floor(new Date("2030-01-15").getTime() / 1000),
+        Math.floor(new Date(value).getTime() / 1000),
       );
+      expect(screen.queryByRole("dialog")).toBeNull();
     });
 
-    it("discards the edit on Escape", () => {
+    it("clears the due date from the picker", () => {
       const onDueDateChange = vi.fn();
-      const input = openEditor(onDueDateChange);
-      fireEvent.change(input, { target: { value: "2030-01-15" } });
-      fireEvent.keyDown(input, { key: "Escape" });
+      openEditor(onDueDateChange);
+      fireEvent.click(screen.getByText("Clear"));
+      expect(onDueDateChange).toHaveBeenCalledWith("t1", null);
+    });
+
+    it("discards on Escape", () => {
+      const onDueDateChange = vi.fn();
+      openEditor(onDueDateChange);
+      fireEvent.keyDown(window, { key: "Escape" });
       expect(onDueDateChange).not.toHaveBeenCalled();
+      expect(screen.queryByRole("dialog")).toBeNull();
       expect(screen.getByText("Tomorrow")).toBeInTheDocument();
     });
   });

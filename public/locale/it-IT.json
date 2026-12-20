@@ -570,7 +570,11 @@
       "linkEmail": "Collega a una mail",
       "relinkEmail": "Mail collegata mancante — ricollega a una mail",
       "clearDueDate": "Rimuovi scadenza",
-      "priorityLabel": "Priorità"
+      "priorityLabel": "Priorità",
+      "directionLabel": "Direzione",
+      "incomingHint": "In arrivo: attesa da altri",
+      "outgoingHint": "In uscita: azione richiesta a me",
+      "dueDateLabel": "Scadenza"
     },
     "linkEmail": {
       "title": "Collega l'attività a una mail",
@@ -1060,6 +1064,15 @@
     "inputDialog": {
       "defaultSubmit": "Salva",
       "cancel": "Annulla"
+    },
+    "datePicker": {
+      "title": "Scegli una data",
+      "previousMonth": "Mese precedente",
+      "nextMonth": "Mese successivo",
+      "today": "Oggi",
+      "clear": "Rimuovi",
+      "placeholder": "Scegli una data",
+      "time": "Ora"
     },
     "dateTimePicker": {
       "customDate": "Data e ora personalizzate",

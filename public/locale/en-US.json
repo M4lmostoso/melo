@@ -570,7 +570,11 @@
       "linkEmail": "Link to an email",
       "relinkEmail": "Linked email missing — re-link to an email",
       "clearDueDate": "Clear due date",
-      "priorityLabel": "Priority"
+      "priorityLabel": "Priority",
+      "directionLabel": "Direction",
+      "incomingHint": "Incoming: waiting on someone else",
+      "outgoingHint": "Outgoing: an action required from me",
+      "dueDateLabel": "Due date"
     },
     "linkEmail": {
       "title": "Link task to an email",
@@ -1060,6 +1064,15 @@
     "inputDialog": {
       "defaultSubmit": "Save",
       "cancel": "Cancel"
+    },
+    "datePicker": {
+      "title": "Choose a date",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "today": "Today",
+      "clear": "Clear",
+      "placeholder": "Pick a date",
+      "time": "Time"
     },
     "dateTimePicker": {
       "customDate": "Custom date & time",

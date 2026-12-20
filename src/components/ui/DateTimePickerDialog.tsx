@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { t } from "@/i18n";
+import { DateField, TimeField } from "./DatePicker";
 
 interface Preset {
   label: string;
@@ -77,18 +78,13 @@ export function DateTimePickerDialog({
           {t("ui.dateTimePicker.customDate")}
         </div>
         <div className="flex gap-2">
-          <input
-            type="date"
+          <DateField
             value={customDate}
-            onChange={(e) => setCustomDate(e.target.value)}
-            className="flex-1 bg-bg-tertiary text-text-primary text-xs px-2 py-1.5 rounded border border-border-primary"
+            onChange={setCustomDate}
+            ariaLabel={t("ui.dateTimePicker.customDate")}
+            className="flex-1 min-w-0"
           />
-          <input
-            type="time"
-            value={customTime}
-            onChange={(e) => setCustomTime(e.target.value)}
-            className="w-20 bg-bg-tertiary text-text-primary text-xs px-2 py-1.5 rounded border border-border-primary"
-          />
+          <TimeField value={customTime} onChange={setCustomTime} />
         </div>
         <Button
           variant="primary"

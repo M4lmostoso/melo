@@ -5,6 +5,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { TextField } from "@/components/ui/TextField";
+import { DateTimeField } from "@/components/ui/DatePicker";
 import type { DbCalendarEvent } from "@/services/db/calendarEvents";
 import type { DbCalendar } from "@/services/db/calendars";
 import { getCalendarProvider } from "@/services/calendar/providerFactory";
@@ -174,17 +175,15 @@ export function EventDetailModal({ event, calendars, accountId, onClose, onUpdat
           />
 
           <div className="grid grid-cols-2 gap-3">
-            <TextField
+            <DateTimeField
               label={t("calendar.eventStart")}
-              type="datetime-local"
               value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
+              onChange={setStartTime}
             />
-            <TextField
+            <DateTimeField
               label={t("calendar.eventEnd")}
-              type="datetime-local"
               value={endTime}
-              onChange={(e) => setEndTime(e.target.value)}
+              onChange={setEndTime}
             />
           </div>
 

@@ -35,6 +35,7 @@ import { handleRecurringTaskCompletion } from "@/services/tasks/taskManager";
 import { extractTasks } from "@/services/ai/taskExtraction";
 import { TaskItem } from "./TaskItem";
 import { TaskQuickAdd } from "./TaskQuickAdd";
+import type { TaskQuickAddDetails } from "./TaskQuickAdd";
 import { navigateToLabel } from "@/router/navigate";
 import type { DbMessage } from "@/services/db/messages";
 import { CARD_PANEL } from "@/constants/uiStyle";
@@ -101,11 +102,17 @@ export function TaskSidebar({ accountId, threadId, messages = [] }: TaskSidebarP
     }
   }, [draftTasks, draftThreadId, threadId]);
 
-  const handleAddTask = useCallback(async (title: string, priority: TaskPriority = "none") => {
+  const handleAddTask = useCallback(async (
+    title: string,
+    priority: TaskPriority = "none",
+    details?: TaskQuickAddDetails,
+  ) => {
     const id = await insertTask({
       accountId,
       title,
       priority,
+      direction: details?.direction,
+      dueDate: details?.dueDate ?? null,
       threadId,
       threadAccountId: accountId,
     });
@@ -467,7 +474,7 @@ export function TaskSidebar({ accountId, threadId, messages = [] }: TaskSidebarP
 
       {/* Quick add */}
       <div className="border-t border-border-secondary">
-        <TaskQuickAdd onAdd={handleAddTask} placeholder={t("tasks.sidebar.addTaskToThread")} />
+        <TaskQuickAdd onAdd={handleAddTask} placeholder={t("tasks.sidebar.addTaskToThread")} showDetails />
       </div>
     </div>
   );
