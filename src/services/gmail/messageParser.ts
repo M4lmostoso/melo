@@ -53,7 +53,7 @@ export function parseGmailMessage(msg: GmailMessage): ParsedMessage {
   const htmlPart = findBodyPart(msg.payload, "text/html");
   const textPart = findBodyPart(msg.payload, "text/plain");
   const attachments = extractAttachments(msg.payload);
-  const authResult = parseAuthenticationResults(headers);
+  const authResult = parseAuthenticationResults(headers, fromAddress);
 
   return {
     id: msg.id,

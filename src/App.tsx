@@ -15,6 +15,7 @@ import {
   repairMojibakeData,
   repairHasAttachmentsFlags,
   repairSyntheticMessageIds,
+  convertRawAuthResults,
 } from "./services/db/migrations";
 import { getAllAccounts } from "./services/db/accounts";
 import { getSetting, deleteSetting } from "./services/db/settings";
@@ -883,6 +884,10 @@ export default function App() {
         mark("repair-synthetic-message-ids");
         await repairSyntheticMessageIds().catch((err) =>
           console.error("[repair] synthetic Message-IDs:", err),
+        );
+        // Not awaited: display doesn't depend on it (readers accept the raw form).
+        void convertRawAuthResults().catch((err) =>
+          console.error("[repair] auth_results JSON:", err),
         );
         mark("settings");
         const ui = useUIStore.getState();

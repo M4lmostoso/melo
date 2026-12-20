@@ -59,4 +59,16 @@ describe("AuthBadge", () => {
     expect(badge).toBeInTheDocument();
     expect(badge?.className).toContain("text-text-tertiary");
   });
+
+  it("should render a shield from a raw IMAP header", () => {
+    const { container } = render(
+      <AuthBadge
+        authResults={"mail.termomeccanica.com;\r\n\tdkim=pass (2048-bit key) header.d=reonitalia.it"}
+        fromAddress="m.rossi@reonitalia.it"
+      />,
+    );
+
+    const badge = container.querySelector("[aria-label='Authentication passed']");
+    expect(badge).toBeInTheDocument();
+  });
 });

@@ -1,6 +1,6 @@
 import { ShieldX, X } from "lucide-react";
 import { t } from "@/i18n";
-import type { AuthResult } from "@/services/gmail/authParser";
+import { readStoredAuthResult } from "@/services/gmail/authParser";
 
 interface AuthWarningBannerProps {
   authResults: string | null;
@@ -9,16 +9,8 @@ interface AuthWarningBannerProps {
 }
 
 export function AuthWarningBanner({ authResults, senderAddress, onDismiss }: AuthWarningBannerProps) {
-  if (!authResults) return null;
-
-  let parsed: AuthResult;
-  try {
-    parsed = JSON.parse(authResults) as AuthResult;
-  } catch {
-    return null;
-  }
-
-  if (parsed.aggregate !== "fail") return null;
+  const parsed = readStoredAuthResult(authResults, senderAddress);
+  if (!parsed || parsed.aggregate !== "fail") return null;
 
   const sender = senderAddress ?? "this sender";
 

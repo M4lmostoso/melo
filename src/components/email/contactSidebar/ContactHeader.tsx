@@ -151,7 +151,7 @@ export function ContactHeader({
           <>
             <div className="flex items-center gap-1 text-sm font-medium text-text-primary">
               <span>{displayName}</span>
-              <AuthBadge authResults={authResults} />
+              <AuthBadge authResults={authResults} fromAddress={email} />
               <button
                 onClick={startEdit}
                 title={t("email.contactSidebar.editProfile")}

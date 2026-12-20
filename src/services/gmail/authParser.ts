@@ -51,7 +51,10 @@ function unknownVerdict(): AuthVerdict {
 /**
  * Compute the aggregate verdict from individual results.
  *
- * - pass: DMARC passes, OR all three pass
+ * - pass: DMARC passes, OR all three pass, OR (no DMARC verdict) a passing
+ *   DKIM signature from the sender's own domain — the alignment check DMARC
+ *   itself would make. Corporate gateways (mail.termomeccanica.com) report
+ *   DKIM alone; without this rule 83% of IMAP mail showed an orange shield.
  * - fail: DMARC fails, OR both SPF and DKIM fail
  * - warning: mixed results (some pass, some don't)
  * - unknown: no meaningful data
@@ -60,6 +63,7 @@ function computeAggregate(
   spf: AuthVerdict,
   dkim: AuthVerdict,
   dmarc: AuthVerdict,
+  dkimAligned: boolean,
 ): "pass" | "warning" | "fail" | "unknown" {
   const dmarcResult = dmarc.result;
   const spfResult = spf.result;
@@ -92,6 +96,10 @@ function computeAggregate(
 
   if (spfPassed && dkimPassed && dmarcUnknown) return "pass";
 
+  // No DMARC verdict (absent or no policy published), but DKIM passed for the
+  // From domain: that is DMARC's own alignment test, passed.
+  if (dkimAligned && (dmarcUnknown || dmarcResult === "none")) return "pass";
+
   // Mixed results
   return "warning";
 }
@@ -108,6 +116,7 @@ function computeAggregate(
  */
 export function parseAuthenticationResults(
   headers: { name: string; value: string }[],
+  fromAddress?: string | null,
 ): AuthResult | null {
   // Try Authentication-Results first
   const authResultsHeader = headers.find(
@@ -132,9 +141,11 @@ export function parseAuthenticationResults(
   let spf: AuthVerdict = unknownVerdict();
   let dkim: AuthVerdict = unknownVerdict();
   let dmarc: AuthVerdict = unknownVerdict();
+  let dkimAligned = false;
 
   if (arcHeader) {
     const headerValue = arcHeader.value;
+    dkimAligned = hasAlignedDkimPass(headerValue, fromAddress);
 
     spf = parseVerdict(headerValue, "spf") ?? unknownVerdict();
 
@@ -164,7 +175,68 @@ export function parseAuthenticationResults(
     spf = parseReceivedSpf(receivedSpfHeader.value) ?? unknownVerdict();
   }
 
-  const aggregate = computeAggregate(spf, dkim, dmarc);
+  const aggregate = computeAggregate(spf, dkim, dmarc, dkimAligned);
 
   return { spf, dkim, dmarc, aggregate };
+}
+
+function domainOf(address: string | null | undefined): string | null {
+  if (!address) return null;
+  const at = address.lastIndexOf("@");
+  if (at < 0) return null;
+  const domain = address.slice(at + 1).replace(/[>\s]+$/, "").toLowerCase();
+  return domain || null;
+}
+
+/**
+ * True when one `dkim=pass` result signed for the From domain, with relaxed
+ * alignment: the signing domain equals it, or one is a subdomain of the other
+ * (`emails.ups.com` signing for `ups.com`). A pass for an unrelated domain
+ * (a relay such as `aruba.it`, a tenant's `onmicrosoft.com`) does not count.
+ */
+function hasAlignedDkimPass(headerValue: string, fromAddress?: string | null): boolean {
+  const from = domainOf(fromAddress);
+  if (!from) return false;
+  const normalized = headerValue.replace(/\r?\n\s*/g, " ");
+  return normalized.split(";").some((segment) => {
+    if (!/^\s*dkim\s*=\s*pass\b/i.test(segment)) return false;
+    const d = segment.match(/header\.d\s*=\s*([\w.-]+)/i)?.[1]?.toLowerCase();
+    if (!d) return false;
+    return d === from || from.endsWith(`.${d}`) || d.endsWith(`.${from}`);
+  });
+}
+
+/**
+ * Parse the raw value of an `Authentication-Results` header, as the IMAP sync
+ * stores it (Rust writes the header text, not the parsed JSON Gmail stores).
+ */
+export function parseAuthResultsHeaderValue(
+  value: string,
+  fromAddress?: string | null,
+): AuthResult | null {
+  if (!value.trim()) return null;
+  return parseAuthenticationResults([{ name: "Authentication-Results", value }], fromAddress);
+}
+
+/**
+ * Read `messages.auth_results` whatever its format: Gmail rows hold the parsed
+ * JSON, IMAP rows written by the Rust sink hold the raw header text. Reading
+ * only the JSON form left every IMAP sender without the auth badge and the
+ * failed-authentication banner.
+ */
+export function readStoredAuthResult(
+  stored: string | null,
+  fromAddress?: string | null,
+): AuthResult | null {
+  if (!stored) return null;
+  const trimmed = stored.trim();
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed) as AuthResult;
+      return parsed && typeof parsed.aggregate === "string" ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  return parseAuthResultsHeaderValue(trimmed, fromAddress);
 }

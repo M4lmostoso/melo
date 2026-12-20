@@ -418,7 +418,7 @@ export const MessageItem = memo(forwardRef<HTMLDivElement, MessageItemProps>(fun
                   ) : (
                     fromDisplay
                   )}
-                  <AuthBadge authResults={message.auth_results} />
+                  <AuthBadge authResults={message.auth_results} fromAddress={message.from_address} />
                   {message.send_unconfirmed === 1 && <UnconfirmedSendBadge />}
                   {message.is_spam === 1 && (
                     <span

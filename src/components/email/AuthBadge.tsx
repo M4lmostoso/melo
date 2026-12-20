@@ -1,23 +1,20 @@
 import { useState } from "react";
 import { ShieldCheck, ShieldAlert, ShieldX, ShieldQuestion } from "lucide-react";
 import { t } from "@/i18n";
-import type { AuthResult } from "@/services/gmail/authParser";
+import { readStoredAuthResult } from "@/services/gmail/authParser";
 
 interface AuthBadgeProps {
+  /** `messages.auth_results`: parsed JSON (Gmail) or the raw header (IMAP). */
   authResults: string | null;
+  /** The message's sender, for DKIM alignment when the raw header is parsed here. */
+  fromAddress?: string | null;
 }
 
-export function AuthBadge({ authResults }: AuthBadgeProps) {
+export function AuthBadge({ authResults, fromAddress }: AuthBadgeProps) {
   const [showTooltip, setShowTooltip] = useState(false);
 
-  if (!authResults) return null;
-
-  let parsed: AuthResult;
-  try {
-    parsed = JSON.parse(authResults) as AuthResult;
-  } catch {
-    return null;
-  }
+  const parsed = readStoredAuthResult(authResults, fromAddress);
+  if (!parsed) return null;
 
   const { aggregate, spf, dkim, dmarc } = parsed;
 

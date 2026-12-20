@@ -53,4 +53,16 @@ describe("AuthWarningBanner", () => {
     fireEvent.click(dismissBtn);
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it("should render for a raw IMAP header with DMARC fail", () => {
+    render(
+      <AuthWarningBanner
+        authResults={"mx.example.com; dkim=none; dmarc=fail header.from=bank.com"}
+        senderAddress="spoof@bank.com"
+        onDismiss={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Authentication failed")).toBeInTheDocument();
+  });
 });

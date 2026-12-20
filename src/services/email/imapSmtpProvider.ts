@@ -31,6 +31,7 @@ import { getDb } from "../db/connection";
 import { getSetting, setSetting } from "../db/settings";
 import { fireSmtpAccepted, messageIdFromRaw } from "./sendHooks";
 import { decodeEncodedWords, decodeMimeBodyText } from "@/utils/rawEmailParser";
+import { parseAuthResultsHeaderValue } from "../gmail/authParser";
 import {
   upsertThread,
   setThreadLabels,
@@ -483,7 +484,9 @@ export class ImapSmtpProvider implements EmailProvider {
       attachments,
       listUnsubscribe: imapMsg.list_unsubscribe,
       listUnsubscribePost: imapMsg.list_unsubscribe_post,
-      authResults: imapMsg.auth_results,
+      // Rust hands over the raw Authentication-Results text; store the parsed
+      // JSON like Gmail does (readers accept both, the Rust sink writes raw).
+      authResults: storedAuthResults(imapMsg.auth_results, imapMsg.from_address),
     };
     return parsed;
   }
@@ -1818,4 +1821,10 @@ export class ImapSmtpProvider implements EmailProvider {
 
     return { folder, uid };
   }
+}
+
+function storedAuthResults(raw: string | null, fromAddress: string | null): string | null {
+  if (!raw) return null;
+  const parsed = parseAuthResultsHeaderValue(raw, fromAddress);
+  return parsed ? JSON.stringify(parsed) : null;
 }

@@ -356,6 +356,50 @@ export async function repairSyntheticMessageIds(): Promise<void> {
 }
 
 /**
+ * One-shot repair: convert the raw `Authentication-Results` header text the IMAP
+ * sync stored in `messages.auth_results` into the parsed JSON Gmail stores.
+ *
+ * The auth badge and the failed-authentication banner read only the JSON form,
+ * so every IMAP sender showed no shield at all. Readers now accept both forms
+ * (the Rust sink still writes raw), so this is about consistency, not display.
+ *
+ * One-shot on purpose: the filter can't use an index, and auth_results sits
+ * after the body columns, so a recurring scan would walk every body's overflow
+ * chain. Fire-and-forget after startup; tracked in settings.
+ */
+export async function convertRawAuthResults(): Promise<void> {
+  const { getSetting, setSetting } = await import('./settings');
+  if (await getSetting('auth_results_json_backfill_v1') === '1') return;
+
+  const { parseAuthResultsHeaderValue } = await import('../gmail/authParser');
+  const { executeAtomicBatch } = await import('./connection');
+  const db = await getDb();
+
+  const rows = await db.select<{ id: string; auth_results: string; from_address: string | null }[]>(
+    `SELECT id, auth_results, from_address FROM messages
+     WHERE auth_results IS NOT NULL AND substr(ltrim(auth_results), 1, 1) <> '{'`,
+  );
+
+  const statements = rows.flatMap((r) => {
+    const parsed = parseAuthResultsHeaderValue(r.auth_results, r.from_address);
+    if (!parsed) return [];
+    return [{
+      // Guarded on the old value so a row a sync rewrote meanwhile is left alone.
+      sql: 'UPDATE messages SET auth_results = ?1 WHERE id = ?2 AND auth_results = ?3',
+      params: [JSON.stringify(parsed), r.id, r.auth_results],
+    }];
+  });
+
+  const CHUNK = 500;
+  for (let i = 0; i < statements.length; i += CHUNK) {
+    await executeAtomicBatch(statements.slice(i, i + CHUNK));
+  }
+
+  await setSetting('auth_results_json_backfill_v1', '1');
+  console.log(`[migrations] auth_results JSON backfill done: ${statements.length} of ${rows.length} messages`);
+}
+
+/**
  * Split a SQL string into individual statements, correctly handling
  * BEGIN...END blocks (e.g. inside CREATE TRIGGER) that contain semicolons.
  */

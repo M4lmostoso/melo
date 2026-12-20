@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { parseAuthenticationResults } from "./authParser";
+import {
+  parseAuthenticationResults,
+  parseAuthResultsHeaderValue,
+  readStoredAuthResult,
+} from "./authParser";
 
 function makeHeaders(
   ...entries: { name: string; value: string }[]
@@ -219,5 +223,88 @@ describe("parseAuthenticationResults", () => {
     expect(result).not.toBeNull();
     expect(result!.spf.result).toBe("softfail");
     expect(result!.spf.detail).toBe("transitioning domain");
+  });
+});
+
+// Real header shapes seen on IMAP accounts (Rust stores the raw header text).
+const TM_DKIM_ONLY =
+  "mail.termomeccanica.com;\r\n\tdkim=pass (2048-bit key, unprotected) header.d=reonitalia.it header.i=@reonitalia.it header.a=rsa-sha256 header.s=selector1 header.b=O3esT9Pm";
+const MS_UNSIGNED =
+  "dkim=none (message not signed)\r\n header.d=none;dmarc=none action=none header.from=ladurner.it;";
+const ARUBA_DMARC_PASS =
+  "pepi1mx-mfepd03.ad.aruba.it;\r\n\tdkim=pass header.d=emails.ups.com header.i=@emails.ups.com header.b=bFUdsrpd;\r\n\tdkim=pass header.d=mktdns.com header.i=@mktdns.com header.b=X167/qDP;\r\n\tdmarc=pass header.from=emails.ups.com";
+
+describe("DKIM alignment (no DMARC verdict)", () => {
+  it("is pass when DKIM passed for the From domain", () => {
+    const r = parseAuthResultsHeaderValue(TM_DKIM_ONLY, "m.rossi@reonitalia.it");
+    expect(r!.dkim.result).toBe("pass");
+    expect(r!.dmarc.result).toBe("unknown");
+    expect(r!.aggregate).toBe("pass");
+  });
+
+  it("accepts a signing subdomain or parent domain (relaxed alignment)", () => {
+    const sub = "mx; dkim=pass header.d=emails.ups.com";
+    expect(parseAuthResultsHeaderValue(sub, "info@ups.com")!.aggregate).toBe("pass");
+    const parent = "mx; dkim=pass header.d=ups.com";
+    expect(parseAuthResultsHeaderValue(parent, "News <info@emails.ups.com>")!.aggregate).toBe("pass");
+  });
+
+  it("stays warning when DKIM passed for an unrelated domain (relay)", () => {
+    const r = parseAuthResultsHeaderValue(
+      "mx; dkim=pass header.d=isiflex.onmicrosoft.com",
+      "a@demorindustria.it",
+    );
+    expect(r!.aggregate).toBe("warning");
+  });
+
+  it("does not take the domain of a lookalike suffix", () => {
+    const r = parseAuthResultsHeaderValue("mx; dkim=pass header.d=evil-ups.com", "a@ups.com");
+    expect(r!.aggregate).toBe("warning");
+  });
+
+  it("stays warning without a sender to align with", () => {
+    expect(parseAuthResultsHeaderValue(TM_DKIM_ONLY)!.aggregate).toBe("warning");
+  });
+
+  it("treats dmarc=none (no policy) like a missing verdict", () => {
+    const r = parseAuthResultsHeaderValue("mx; dkim=pass header.d=x.it; dmarc=none", "a@x.it");
+    expect(r!.aggregate).toBe("pass");
+  });
+
+  it("keeps unsigned mail with no policy as warning", () => {
+    expect(parseAuthResultsHeaderValue(MS_UNSIGNED, "a@ladurner.it")!.aggregate).toBe("warning");
+  });
+
+  it("never overrides an explicit DMARC fail", () => {
+    const r = parseAuthResultsHeaderValue("mx; dkim=pass header.d=x.it; dmarc=fail", "a@x.it");
+    expect(r!.aggregate).toBe("fail");
+  });
+
+  it("ignores a failed signature even if its domain matches", () => {
+    const r = parseAuthResultsHeaderValue("mx; dkim=fail header.d=x.it", "a@x.it");
+    expect(r!.aggregate).toBe("warning");
+  });
+});
+
+describe("readStoredAuthResult", () => {
+  it("reads the JSON Gmail stores", () => {
+    const json = JSON.stringify(parseAuthResultsHeaderValue(ARUBA_DMARC_PASS));
+    expect(readStoredAuthResult(json)!.aggregate).toBe("pass");
+  });
+
+  it("parses the raw header the IMAP sync stores", () => {
+    const r = readStoredAuthResult(ARUBA_DMARC_PASS, "x@emails.ups.com");
+    expect(r!.dmarc.result).toBe("pass");
+    expect(r!.aggregate).toBe("pass");
+  });
+
+  it("returns unknown for a raw header with no verdicts", () => {
+    expect(readStoredAuthResult("mx.example.com; none")!.aggregate).toBe("unknown");
+  });
+
+  it("returns null for null, empty or broken JSON", () => {
+    expect(readStoredAuthResult(null)).toBeNull();
+    expect(readStoredAuthResult("   ")).toBeNull();
+    expect(readStoredAuthResult("{not json")).toBeNull();
   });
 });
