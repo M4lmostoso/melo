@@ -359,10 +359,10 @@ html.ui-cards .glass-panel.cards-bare {
 .file-icon[data-kind="slides"]   { --fti-hue: #C2410C; }
 .file-icon[data-kind="project"]  { --fti-hue: #0F766E; }
 .file-icon[data-kind="pdf"]      { --fti-hue: #DC2626; }
-.file-icon[data-kind="image"]    { --fti-hue: #0369A1; }
+.file-icon[data-kind="image"]    { --fti-hue: #2F6E99; }
 .file-icon[data-kind="video"]    { --fti-hue: #BE185D; }
 .file-icon[data-kind="audio"]    { --fti-hue: #9333EA; }
-.file-icon[data-kind="archive"]  { --fti-hue: #A16207; }
+.file-icon[data-kind="archive"]  { --fti-hue: #9A6A12; }
 .file-icon[data-kind="code"]     { --fti-hue: #475569; }
 .file-icon[data-kind="email"]    { --fti-hue: #4F46E5; }
 .file-icon[data-kind="calendar"] { --fti-hue: #E11D48; }
@@ -371,10 +371,10 @@ html.ui-cards .glass-panel.cards-bare {
 .dark .file-icon[data-kind="slides"]   { --fti-hue: #FB923C; }
 .dark .file-icon[data-kind="project"]  { --fti-hue: #2DD4BF; }
 .dark .file-icon[data-kind="pdf"]      { --fti-hue: #F87171; }
-.dark .file-icon[data-kind="image"]    { --fti-hue: #38BDF8; }
+.dark .file-icon[data-kind="image"]    { --fti-hue: #5AB0DC; }
 .dark .file-icon[data-kind="video"]    { --fti-hue: #F472B6; }
 .dark .file-icon[data-kind="audio"]    { --fti-hue: #C084FC; }
-.dark .file-icon[data-kind="archive"]  { --fti-hue: #FACC15; }
+.dark .file-icon[data-kind="archive"]  { --fti-hue: #E3B341; }
 .dark .file-icon[data-kind="code"]     { --fti-hue: #A3B1C6; }
 .dark .file-icon[data-kind="email"]    { --fti-hue: #A5B4FC; }
 .dark .file-icon[data-kind="calendar"] { --fti-hue: #FB7185; }

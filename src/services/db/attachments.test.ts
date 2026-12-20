@@ -10,7 +10,7 @@ vi.mock("@/services/db/connection", async (importOriginal) => {
 });
 
 import { getDb } from "@/services/db/connection";
-import { searchAttachments, countAttachments, foldForSearch, buildFoldedGlob, getAttachmentSenders, upsertAttachment, getAttachmentsForMessage } from "./attachments";
+import { searchAttachments, countAttachments, foldForSearch, buildFoldedGlob, getAttachmentSenders, getAttachmentSendersForAccounts, upsertAttachment, getAttachmentsForMessage } from "./attachments";
 import { createMockDb } from "@/test/mocks";
 
 const mockDb = createMockDb();
@@ -104,6 +104,20 @@ describe("attachments DB service", () => {
       expect(sql).toContain(`NOT LIKE '%"SPAM"%'`);
     });
 
+    it("hides signature images by default, shows them on request, or lists only them", async () => {
+      mockDb.select.mockResolvedValue([]);
+
+      await searchAttachments(["acc-1"]);
+      await searchAttachments(["acc-1"], { signatureImages: "show" });
+      await searchAttachments(["acc-1"], { signatureImages: "only" });
+
+      const [hide, show, only] = mockDb.select.mock.calls.map((c) => c[0] as string);
+      expect(hide).toContain("NOT (COALESCE(a.mime_type, '') LIKE 'image/%'");
+      expect(show).not.toContain("GLOB 'image0[0-9]*'");
+      expect(only).toContain("GLOB 'image0[0-9]*'");
+      expect(only).not.toContain("NOT (COALESCE(a.mime_type, '') LIKE 'image/%'");
+    });
+
     it("returns nothing without touching the DB when no account is given", async () => {
       expect(await searchAttachments([])).toEqual([]);
       expect(mockDb.select).not.toHaveBeenCalled();
@@ -126,6 +140,21 @@ describe("attachments DB service", () => {
   });
 
   describe("getAttachmentSenders", () => {
+    it("leaves signature images out of the counts unless they are shown", async () => {
+      mockDb.select.mockResolvedValue([]);
+
+      await getAttachmentSenders("acc-1");
+      await getAttachmentSenders("acc-1", true);
+      await getAttachmentSendersForAccounts(["acc-1", "acc-2"]);
+      await getAttachmentSendersForAccounts(["acc-1", "acc-2"], true);
+
+      const [single, singleShown, multi, multiShown] = mockDb.select.mock.calls.map((c) => c[0] as string);
+      expect(single).toContain("NOT (COALESCE(a.mime_type, '') LIKE 'image/%'");
+      expect(multi).toContain("NOT (COALESCE(a.mime_type, '') LIKE 'image/%'");
+      expect(singleShown).not.toContain("GLOB 'image0[0-9]*'");
+      expect(multiShown).not.toContain("GLOB 'image0[0-9]*'");
+    });
+
     it("queries distinct senders with counts", async () => {
       const mockSenders = [
         { from_address: "alice@example.com", from_name: "Alice", count: 5 },

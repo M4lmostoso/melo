@@ -164,6 +164,40 @@ describe("AttachmentLibrary", () => {
     );
   });
 
+  it("hides signature images by default and shows them from the pill", async () => {
+    vi.mocked(searchAttachments).mockResolvedValue(mockAttachments);
+    vi.mocked(countAttachments).mockImplementation(async (_ids, f) =>
+      f?.signatureImages === "only" ? 7 : mockAttachments.length,
+    );
+    vi.mocked(getAttachmentSenders).mockResolvedValue(mockSenders);
+
+    render(<AttachmentLibrary />);
+    await screen.findByText("report.pdf");
+    expect(searchAttachments).toHaveBeenLastCalledWith(
+      ["acc-1"], expect.objectContaining({ signatureImages: "hide" }), 200, 0,
+    );
+
+    fireEvent.click(await screen.findByText("Show signature images (7)"));
+
+    await screen.findByText("Hide signature images (7)");
+    expect(searchAttachments).toHaveBeenLastCalledWith(
+      ["acc-1"], expect.objectContaining({ signatureImages: "show" }), 200, 0,
+    );
+  });
+
+  it("leaves the pill out when no signature image matches", async () => {
+    vi.mocked(searchAttachments).mockResolvedValue(mockAttachments);
+    vi.mocked(countAttachments).mockResolvedValue(mockAttachments.length);
+    vi.mocked(getAttachmentSenders).mockResolvedValue(mockSenders);
+    vi.mocked(countAttachments).mockImplementation(async (_ids, f) =>
+      f?.signatureImages === "only" ? 0 : mockAttachments.length,
+    );
+
+    render(<AttachmentLibrary />);
+    await screen.findByText("report.pdf");
+    expect(screen.queryByText(/signature images/)).not.toBeInTheDocument();
+  });
+
   it("passes the type filter to the DB query", async () => {
     vi.mocked(searchAttachments).mockResolvedValue(mockAttachments);
     vi.mocked(countAttachments).mockResolvedValue(mockAttachments.length);

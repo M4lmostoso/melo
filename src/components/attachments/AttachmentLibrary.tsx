@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
-import { Paperclip, Search, LayoutGrid, List } from "lucide-react";
+import { Paperclip, Search, LayoutGrid, List, Eye, EyeOff } from "lucide-react";
 import { t } from "@/i18n";
 import { useAccountStore } from "@/stores/accountStore";
 import {
@@ -87,6 +87,10 @@ export function AttachmentLibrary() {
   const [attachments, setAttachments] = useState<AttachmentWithContext[]>([]);
   const [senders, setSenders] = useState<AttachmentSender[]>([]);
   const [totalCount, setTotalCount] = useState(0);
+  // Signature logos sent as regular attachments are hidden by default; the
+  // count (with every other filter applied) labels the pill that shows them.
+  const [showSignatureImages, setShowSignatureImages] = useState(false);
+  const [signatureImageCount, setSignatureImageCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
 
@@ -128,8 +132,9 @@ export function AttachmentLibrary() {
       sender: senderFilter === "all" ? null : senderFilter,
       date: dateFilter,
       size: sizeFilter,
+      signatureImages: showSignatureImages ? "show" : "hide",
     }),
-    [debouncedQuery, typeFilter, senderFilter, dateFilter, sizeFilter],
+    [debouncedQuery, typeFilter, senderFilter, dateFilter, sizeFilter, showSignatureImages],
   );
   const hasActiveFilters =
     debouncedQuery.trim() !== "" || typeFilter !== "all" || senderFilter !== "all" ||
@@ -156,13 +161,15 @@ export function AttachmentLibrary() {
       const requestId = ++requestRef.current;
       if (showSpinner) setLoading(true);
       try {
-        const [atts, total] = await Promise.all([
+        const [atts, total, signatureTotal] = await Promise.all([
           searchAttachments(acctIds, f, limit, 0),
           countAttachments(acctIds, f),
+          countAttachments(acctIds, { ...f, signatureImages: "only" }),
         ]);
         if (requestId !== requestRef.current) return;
         setAttachments(atts);
         setTotalCount(total);
+        setSignatureImageCount(signatureTotal);
       } catch (err) {
         console.error("Failed to load attachments:", err);
       } finally {
@@ -172,14 +179,17 @@ export function AttachmentLibrary() {
     [],
   );
 
+  // The counts follow the signature-images pill, like the grid does.
   const loadSenders = useCallback(async (acctIds: string[]) => {
     try {
       const single = acctIds.length === 1 ? acctIds[0] : null;
-      setSenders(await (single ? getAttachmentSenders(single) : getAttachmentSendersForAccounts(acctIds)));
+      setSenders(await (single
+        ? getAttachmentSenders(single, showSignatureImages)
+        : getAttachmentSendersForAccounts(acctIds, showSignatureImages)));
     } catch (err) {
       console.error("Failed to load attachment senders:", err);
     }
-  }, []);
+  }, [showSignatureImages]);
 
   const loadMore = useCallback(async () => {
     if (loadingMore) return;
@@ -298,6 +308,23 @@ export function AttachmentLibrary() {
             <Paperclip size={18} className="text-text-secondary" />
             <h1 className="text-base font-semibold text-text-primary">{t("attachments.library.title")}</h1>
             <span className="text-xs text-text-tertiary">({totalCount})</span>
+            {(signatureImageCount > 0 || showSignatureImages) && (
+              <button
+                onClick={() => setShowSignatureImages((v) => !v)}
+                aria-pressed={showSignatureImages}
+                title={t("attachments.library.signatureImagesHint")}
+                className={`flex items-center gap-1 px-2 py-0.5 text-[0.6875rem] rounded-full border transition-colors ${
+                  showSignatureImages
+                    ? "border-accent/40 bg-accent/10 text-accent"
+                    : "border-border-primary text-text-tertiary hover:text-text-primary hover:bg-bg-hover"
+                }`}
+              >
+                {showSignatureImages ? <EyeOff size={12} /> : <Eye size={12} />}
+                {showSignatureImages
+                  ? t("attachments.library.hideSignatureImages", { count: signatureImageCount })
+                  : t("attachments.library.showSignatureImages", { count: signatureImageCount })}
+              </button>
+            )}
           </div>
 
           <div className="flex-1" />

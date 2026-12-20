@@ -80,6 +80,8 @@ export interface AttachmentFilters {
   sender?: string | null;
   date?: AttachmentDateFilter;
   size?: AttachmentSizeFilter;
+  /** Signature logos sent as regular attachments: hidden by default (see SIGNATURE_IMAGE_SQL). */
+  signatureImages?: "hide" | "show" | "only";
 }
 
 /**
@@ -126,6 +128,29 @@ const TYPE_SQL: Record<Exclude<AttachmentTypeFilter, "all" | "other">, string> =
     ...extIs("zip", "rar", "7z", "tar", "gz", "bz2"),
   ]),
 };
+
+/** Below this size a repeated or Outlook-named image is a signature logo, not content. */
+export const SIGNATURE_IMAGE_MAX_BYTES = 30 * 1024;
+
+/**
+ * A signature logo that arrived as a REGULAR attachment — no Content-ID, never
+ * referenced by the body, so the inline filter above cannot see it. On the field
+ * DB one 21 KB image001.png was 192 of the library's 722 images. An image counts
+ * when it is small AND either named like Outlook's embedded images (image001.png)
+ * or repeated with the same name and size from the same sender. Neither signal
+ * alone: Outlook also names pasted screenshots image001.png (25 of them > 30 KB),
+ * and real photos repeat across a thread. The repeat set is a non-correlated
+ * subquery, computed once (~15 ms on 44k attachments) — there is no index on
+ * filename for a per-row EXISTS.
+ */
+export const SIGNATURE_IMAGE_SQL = `(${MIME} LIKE 'image/%' AND a.size IS NOT NULL AND a.size < ${SIGNATURE_IMAGE_MAX_BYTES}
+       AND (${NAME} GLOB 'image0[0-9]*'
+         OR (a.filename, a.size, m.from_address) IN (
+           SELECT a2.filename, a2.size, m2.from_address FROM attachments a2
+           JOIN messages m2 ON m2.id = a2.message_id AND m2.account_id = a2.account_id
+           WHERE a2.is_inline = 0 AND a2.content_id IS NULL
+             AND a2.size < ${SIGNATURE_IMAGE_MAX_BYTES} AND COALESCE(a2.mime_type, '') LIKE 'image/%'
+           GROUP BY 1, 2, 3 HAVING COUNT(*) >= 2)))`;
 
 const DAY_MS = 86_400_000;
 const DATE_WINDOW_MS: Record<Exclude<AttachmentDateFilter, "all">, number> = {
@@ -254,6 +279,11 @@ function buildAttachmentWhere(
     case "large": where.push(`COALESCE(a.size, 0) > ${10 * MB}`); break;
   }
 
+  switch (filters.signatureImages ?? "hide") {
+    case "hide": where.push(`NOT ${SIGNATURE_IMAGE_SQL}`); break;
+    case "only": where.push(SIGNATURE_IMAGE_SQL); break;
+  }
+
   return {
     sql: `FROM attachments a
      JOIN messages m ON a.message_id = m.id AND a.account_id = m.account_id
@@ -300,8 +330,12 @@ export interface AttachmentSender {
   count: number;
 }
 
+/** Signature images are left out of the per-sender counts unless the library shows them. */
+const signatureClause = (include: boolean) => (include ? "" : `\n       AND NOT ${SIGNATURE_IMAGE_SQL}`);
+
 export async function getAttachmentSenders(
   accountId: string,
+  includeSignatureImages = false,
 ): Promise<AttachmentSender[]> {
   const db = await getDb();
   return db.select<AttachmentSender[]>(
@@ -311,7 +345,7 @@ export async function getAttachmentSenders(
      WHERE a.account_id = $1 AND a.filename IS NOT NULL AND a.filename != ''
        AND a.is_inline = 0 AND a.content_id IS NULL
        AND m.from_address IS NOT NULL
-       AND ${NOT_TRASH_OR_SPAM}
+       AND ${NOT_TRASH_OR_SPAM}${signatureClause(includeSignatureImages)}
      GROUP BY m.from_address
      ORDER BY count DESC`,
     [accountId],
@@ -321,6 +355,7 @@ export async function getAttachmentSenders(
 /** Unified-view variant: aggregate senders across multiple accounts. */
 export async function getAttachmentSendersForAccounts(
   accountIds: string[],
+  includeSignatureImages = false,
 ): Promise<AttachmentSender[]> {
   if (accountIds.length === 0) return [];
   const db = await getDb();
@@ -332,7 +367,7 @@ export async function getAttachmentSendersForAccounts(
      WHERE a.account_id IN (${placeholders}) AND a.filename IS NOT NULL AND a.filename != ''
        AND a.is_inline = 0 AND a.content_id IS NULL
        AND m.from_address IS NOT NULL
-       AND ${NOT_TRASH_OR_SPAM}
+       AND ${NOT_TRASH_OR_SPAM}${signatureClause(includeSignatureImages)}
      GROUP BY m.from_address
      ORDER BY count DESC`,
     accountIds,
