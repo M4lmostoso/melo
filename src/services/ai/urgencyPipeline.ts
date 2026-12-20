@@ -26,6 +26,9 @@ const NON_PRIMARY_GMAIL_LABELS = new Set([
 ]);
 const EXTINGUISH_RESET_THRESHOLD = 0.3;
 
+/** `ai_cache` type recording the label auto-labelling gave a thread (at most one, ever). */
+const AUTO_LABEL_MARKER = "auto_label";
+
 interface UrgencySettings {
   behaviorEnabled: boolean;
   urgencyEnabled: boolean;
@@ -132,7 +135,17 @@ export async function processThreadUrgency(params: ThreadUrgencyParams): Promise
       try {
         const { getAccountAutoLabelEnabled } = await import("@/services/db/accounts");
         const accountEnabled = await getAccountAutoLabelEnabled(params.accountId);
-        if (accountEnabled) {
+        // A thread gets at most ONE auto-label in its life, and none once it
+        // carries a user label: the labels are the user's call. This used to
+        // re-run on every new inbound message (and re-apply the cached answer on
+        // every re-score), so a label the user had changed or removed came back.
+        const { threadHasUserLabel } = await import("@/services/db/userLabels");
+        const { getAiCache } = await import("@/services/db/aiCache");
+        const labelLocked =
+          accountEnabled &&
+          ((await threadHasUserLabel(params.accountId, params.threadId)) ||
+            (await getAiCache(params.accountId, params.threadId, AUTO_LABEL_MARKER)) !== null);
+        if (accountEnabled && !labelLocked) {
           const { getUserLabelsForAccount, getLabelExamples } = await import("@/services/db/userLabels");
           const userLabels = await getUserLabelsForAccount(params.accountId);
           if (userLabels.length > 0) {
@@ -203,6 +216,8 @@ export async function processThreadUrgency(params: ThreadUrgencyParams): Promise
           try {
             const { addThreadLabel } = await import("@/services/emailActions");
             await addThreadLabel(params.accountId, params.threadId, aiResult.labelId);
+            const { setAiCache } = await import("@/services/db/aiCache");
+            await setAiCache(params.accountId, params.threadId, AUTO_LABEL_MARKER, aiResult.labelId);
             window.dispatchEvent(new CustomEvent("melo-sync-done"));
           } catch {
             // Non-fatal — label application is best-effort

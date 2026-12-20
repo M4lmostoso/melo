@@ -8,6 +8,10 @@ const h = vi.hoisted(() => ({
   extinguishRows: [] as unknown[],
   store: new Map<string, string>(),
   latest: [] as { email: string; from_address: string }[],
+  hasUserLabel: false,
+  autoLabelMarker: null as string | null,
+  addLabel: vi.fn(async () => ({ success: true })),
+  setCache: vi.fn(async () => {}),
 }));
 
 vi.mock("@/services/db/settings", () => ({
@@ -24,6 +28,17 @@ vi.mock("./reputationEngine", () => ({
   sanitizeForUrgencyScoring: vi.fn((t: string) => t),
   logInteraction: vi.fn(),
 }));
+vi.mock("@/services/db/accounts", () => ({ getAccountAutoLabelEnabled: vi.fn(async () => true) }));
+vi.mock("@/services/db/userLabels", () => ({
+  threadHasUserLabel: vi.fn(async () => h.hasUserLabel),
+  getUserLabelsForAccount: vi.fn(async () => [{ id: "L2", name: "Two" }]),
+  getLabelExamples: vi.fn(async () => []),
+}));
+vi.mock("@/services/db/aiCache", () => ({
+  getAiCache: vi.fn(async () => h.autoLabelMarker),
+  setAiCache: h.setCache,
+}));
+vi.mock("@/services/emailActions", () => ({ addThreadLabel: h.addLabel }));
 vi.mock("@/services/db/threads", () => ({
   setThreadUrgency: vi.fn(async (_a: string, id: string, s: number) => {
     const t = h.threads.find((x) => x.id === id);
@@ -210,5 +225,55 @@ describe("processThreadUrgency cache freshness", () => {
     await processThreadUrgency({ ...params, labelIds: ["SENT"] });
     await processThreadUrgency({ ...params, labelIds: ["TRASH", "IMPORTANT"] });
     expect(h.score).not.toHaveBeenCalled();
+  });
+});
+
+describe("processThreadUrgency auto-label", () => {
+  const params = {
+    accountId: "a",
+    threadId: "t",
+    subject: "s",
+    bodyText: "b",
+    fromAddress: "boss@x.it",
+    fromName: "",
+    lastMessageAt: Date.now() - 60_000,
+    labelIds: ["INBOX"],
+  };
+
+  beforeEach(async () => {
+    __resetForTests();
+    h.score.mockReset();
+    h.score.mockResolvedValue({ score: 0.5, labelId: "L2", confidence: 90 });
+    h.latest = [{ email: "me@x.it", from_address: "boss@x.it" }];
+    h.store.set("ai_auto_label_enabled", "true");
+    h.store.set("ai_auto_label_threshold", "75");
+    h.hasUserLabel = false;
+    h.autoLabelMarker = null;
+    h.addLabel.mockClear();
+    h.setCache.mockClear();
+    const { invalidateUrgencySettingsCache } = await import("./urgencyPipeline");
+    invalidateUrgencySettingsCache();
+  });
+
+  it("labels an unlabelled thread once and records it", async () => {
+    await processThreadUrgency(params);
+    expect(h.score.mock.calls[0]![6]).toEqual([{ id: "L2", name: "Two", examples: [] }]);
+    expect(h.addLabel).toHaveBeenCalledWith("a", "t", "L2");
+    expect(h.setCache).toHaveBeenCalledWith("a", "t", "auto_label", "L2");
+  });
+
+  it("never touches a thread that already carries a user label (the user's choice stays)", async () => {
+    h.hasUserLabel = true;
+    await processThreadUrgency(params);
+    expect(h.score).toHaveBeenCalledTimes(1); // urgency is still scored
+    expect(h.score.mock.calls[0]![6]).toBeUndefined();
+    expect(h.addLabel).not.toHaveBeenCalled();
+  });
+
+  it("does not re-apply its label after the user removed it", async () => {
+    h.autoLabelMarker = "L2";
+    await processThreadUrgency(params);
+    expect(h.score.mock.calls[0]![6]).toBeUndefined();
+    expect(h.addLabel).not.toHaveBeenCalled();
   });
 });

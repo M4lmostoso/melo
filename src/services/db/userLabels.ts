@@ -20,6 +20,28 @@ export async function getUserLabelsForAccount(
   );
 }
 
+/**
+ * Whether the thread already carries one of the account's user labels — put
+ * there by the user or by an earlier auto-label. Auto-labelling must then keep
+ * out: it re-ran on every new inbound message and stacked its own pick on top
+ * of the label the user had chosen.
+ */
+export async function threadHasUserLabel(
+  accountId: string,
+  threadId: string,
+): Promise<boolean> {
+  const db = await getDb();
+  const rows = await db.select<{ one: number }[]>(
+    `SELECT 1 AS one
+     FROM thread_labels tl
+     JOIN user_labels ul ON ul.account_id = tl.account_id AND ul.id = tl.label_id
+     WHERE tl.account_id = $1 AND tl.thread_id = $2
+     LIMIT 1`,
+    [accountId, threadId],
+  );
+  return rows.length > 0;
+}
+
 export interface LabelExample {
   subject: string;
   fromAddress: string;
