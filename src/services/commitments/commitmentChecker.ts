@@ -1,6 +1,6 @@
 import { createBackgroundChecker } from "@/services/backgroundCheckers";
 import { getSetting, setSetting } from "@/services/db/settings";
-import { isAiAvailable } from "@/services/ai/providerManager";
+import { isAiAvailable } from "@/services/ai/aiService";
 import { purgeOldScans } from "@/services/db/commitmentQueue";
 import { scanNewMessages } from "./scanner";
 import { processPendingCommitments } from "./processor";
