@@ -4,6 +4,28 @@
 
 ---
 
+## [0.2.2](https://github.com/M4lmostoso/melo/compare/v0.2.1...v0.2.2) (2026-12-20)
+
+
+### Features
+
+* add background task to sweep orphaned attachment cache files ([220e4fd](https://github.com/M4lmostoso/melo/commit/220e4fd58b7304ab789f98d61bf0f8c36a993fd2))
+* add stable macOS download links and workflow step to upload stable dmg assets ([ad83d2e](https://github.com/M4lmostoso/melo/commit/ad83d2e28557a35c9a62fd05bad442f60c181c50))
+* add toggle to hide or show signature images in attachment library ([0dfe8d6](https://github.com/M4lmostoso/melo/commit/0dfe8d67234766052c72168f9d17c6bc134b3846))
+* add unread badge support for snoozed threads in sidebar ([8c3eac4](https://github.com/M4lmostoso/melo/commit/8c3eac437478e45b525ca3bde54877846c605f06))
+* automatic commitment extraction from new mail ([488e480](https://github.com/M4lmostoso/melo/commit/488e48024c7d9d9d0eaaf96fdd9f90d33a593a04))
+* introduce custom DatePicker component and integrate across app ([7aeab0f](https://github.com/M4lmostoso/melo/commit/7aeab0ffb34ab6e1ad40a52008a98c7aba297060))
+* replace swipe-to-archive with swipe-to-snooze on thread cards ([cff67ee](https://github.com/M4lmostoso/melo/commit/cff67eefdfed4aad4a445985089b94a19fcbea93))
+* update Gmail attachment persistence to deduplicate rows using stable part IDs ([308eb20](https://github.com/M4lmostoso/melo/commit/308eb20c75dde60fdcc0e86ffe234eb45e76a4fe))
+
+
+### Bug Fixes
+
+* always state the task title language to the AI extractors ([590e0a5](https://github.com/M4lmostoso/melo/commit/590e0a52334ad2d42f44315b85b82544a15bd69e))
+* disable right swipe snooze action in trash and drafts views ([b7065ac](https://github.com/M4lmostoso/melo/commit/b7065ac4f7eeef7dc81da4baad70cbb1acf52a62))
+* portal AccountSwitcher menu to body when collapsed to prevent clipping ([4beded0](https://github.com/M4lmostoso/melo/commit/4beded08918f12d7212decd6e4aa09d752559d8a))
+* support raw IMAP auth results header in AuthBadge and parse during sync ([479d391](https://github.com/M4lmostoso/melo/commit/479d39167bfef22b53eb18a72676f2ba5d181bd9))
+
 ## [0.2.1](https://github.com/M4lmostoso/melo/compare/v0.2.0...v0.2.1) (2026-12-18)
 
 
