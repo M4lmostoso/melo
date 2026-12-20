@@ -1,6 +1,7 @@
 import { Download, Eye, ExternalLink } from "lucide-react";
 import { t } from "@/i18n";
-import { formatFileSize, getFileIcon, canPreview } from "@/utils/fileTypeHelpers";
+import { formatFileSize, canPreview } from "@/utils/fileTypeHelpers";
+import { FileTypeIcon } from "@/components/ui/FileTypeIcon";
 import type { AttachmentWithContext } from "@/services/db/attachments";
 import type { ClickModifiers } from "@/hooks/useMultiSelect";
 
@@ -64,7 +65,7 @@ export function AttachmentListItem({
         selected ? "bg-accent/10" : "hover:bg-bg-hover"
       }`}
     >
-        <span className="text-lg shrink-0 w-7 text-center">{getFileIcon(attachment.mime_type, attachment.filename)}</span>
+        <FileTypeIcon mimeType={attachment.mime_type} filename={attachment.filename} size={26} />
 
         <span className="text-sm text-text-primary truncate min-w-0 flex-1" title={attachment.filename ?? undefined}>
           {attachment.filename ?? t("attachments.library.unnamed")}

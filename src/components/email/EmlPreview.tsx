@@ -3,7 +3,8 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { t } from "@/i18n";
 import { EmailRenderer } from "./EmailRenderer";
 import { formatFullDate } from "@/utils/date";
-import { formatFileSize, getFileIcon } from "@/utils/fileTypeHelpers";
+import { formatFileSize } from "@/utils/fileTypeHelpers";
+import { FileTypeIcon } from "@/components/ui/FileTypeIcon";
 
 interface EmlPart {
   filename: string;
@@ -93,7 +94,7 @@ export function EmlPreview({ path, fill = false }: { path: string; fill?: boolea
                 title={t("email.emlPreview.openPart")}
                 className="flex items-center gap-2 px-3 py-1.5 text-xs rounded-md border border-border-primary hover:bg-bg-hover transition-colors"
               >
-                <span className="text-text-tertiary">{getFileIcon(part.mimeType, part.filename)}</span>
+                <FileTypeIcon mimeType={part.mimeType} filename={part.filename} size={18} />
                 <span className="text-text-secondary truncate max-w-[220px]">{part.filename}</span>
                 <span className="text-text-tertiary whitespace-nowrap">{formatFileSize(part.size)}</span>
               </button>

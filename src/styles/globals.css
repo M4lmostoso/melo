@@ -325,6 +325,75 @@ html.ui-cards .glass-panel.cards-bare {
     -webkit-backdrop-filter: blur(var(--backdrop-blur-overlay));
 }
 
+/*
+ * Attachment icons (FileTypeIcon): a neumorphic squircle. The tile is
+ * transparent — the two outer shadows (dark bottom-right, light top-left) raise
+ * it from whatever surface it sits on, so chips, selected rows and cards need no
+ * per-surface colour. Offset/blur come from the component (--fti-o/--fti-b, rem,
+ * so they follow the font scale). Hues are per category; the dark theme uses
+ * lighter ones. PDF/calendar are red-ish on purpose: a file-type colour, not the
+ * danger token.
+ */
+.file-icon {
+    --fti-hue: #6B7280;
+    --fti-shadow-dark: rgba(150, 128, 90, 0.40);
+    --fti-shadow-light: rgba(255, 255, 255, 0.95);
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 30%;
+    color: var(--fti-hue);
+    box-shadow:
+        var(--fti-o) var(--fti-o) var(--fti-b) var(--fti-shadow-dark),
+        calc(var(--fti-o) * -1) calc(var(--fti-o) * -1) var(--fti-b) var(--fti-shadow-light);
+}
+.dark .file-icon {
+    --fti-hue: #B0B6C0;
+    --fti-shadow-dark: rgba(0, 0, 0, 0.62);
+    --fti-shadow-light: rgba(255, 255, 255, 0.07);
+}
+.file-icon[data-kind="doc"]      { --fti-hue: #2563EB; }
+.file-icon[data-kind="sheet"]    { --fti-hue: #15803D; }
+.file-icon[data-kind="slides"]   { --fti-hue: #C2410C; }
+.file-icon[data-kind="project"]  { --fti-hue: #0F766E; }
+.file-icon[data-kind="pdf"]      { --fti-hue: #DC2626; }
+.file-icon[data-kind="image"]    { --fti-hue: #0369A1; }
+.file-icon[data-kind="video"]    { --fti-hue: #BE185D; }
+.file-icon[data-kind="audio"]    { --fti-hue: #9333EA; }
+.file-icon[data-kind="archive"]  { --fti-hue: #A16207; }
+.file-icon[data-kind="code"]     { --fti-hue: #475569; }
+.file-icon[data-kind="email"]    { --fti-hue: #4F46E5; }
+.file-icon[data-kind="calendar"] { --fti-hue: #E11D48; }
+.dark .file-icon[data-kind="doc"]      { --fti-hue: #7AA5FF; }
+.dark .file-icon[data-kind="sheet"]    { --fti-hue: #4ADE80; }
+.dark .file-icon[data-kind="slides"]   { --fti-hue: #FB923C; }
+.dark .file-icon[data-kind="project"]  { --fti-hue: #2DD4BF; }
+.dark .file-icon[data-kind="pdf"]      { --fti-hue: #F87171; }
+.dark .file-icon[data-kind="image"]    { --fti-hue: #38BDF8; }
+.dark .file-icon[data-kind="video"]    { --fti-hue: #F472B6; }
+.dark .file-icon[data-kind="audio"]    { --fti-hue: #C084FC; }
+.dark .file-icon[data-kind="archive"]  { --fti-hue: #FACC15; }
+.dark .file-icon[data-kind="code"]     { --fti-hue: #A3B1C6; }
+.dark .file-icon[data-kind="email"]    { --fti-hue: #A5B4FC; }
+.dark .file-icon[data-kind="calendar"] { --fti-hue: #FB7185; }
+.file-icon-badge {
+    position: absolute;
+    right: -12%;
+    bottom: -4%;
+    background: var(--fti-hue);
+    color: #FFFFFF;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+.dark .file-icon-badge {
+    color: #14161A;
+}
+
 .hide-scrollbar {
     scrollbar-width: none;
     -ms-overflow-style: none;

@@ -82,15 +82,51 @@ export function isCalendarInvite(mimeType: string | null, filename?: string | nu
   return ext?.endsWith(".ics") || ext?.endsWith(".ical") || false;
 }
 
-export function getFileIcon(mimeType: string | null, filename?: string | null): string {
-  if (mimeType?.startsWith("image/")) return "\u{1F5BC}";
-  if (mimeType?.startsWith("video/")) return "\u{1F3AC}";
-  if (mimeType?.startsWith("audio/")) return "\u{1F3B5}";
-  if (isPdf(mimeType, filename)) return "\u{1F4D5}";
-  if (isEml(mimeType, filename)) return "\u{2709}";
-  if (isPresentation(mimeType, filename)) return "\u{1F4D9}";
-  if (isDocument(mimeType, filename)) return "\u{1F4D8}";
-  if (isSpreadsheet(mimeType, filename)) return "\u{1F4CA}";
-  if (isArchive(mimeType, filename)) return "\u{1F4E6}";
-  return "\u{1F4CE}";
+export type FileKind =
+  | "doc" | "sheet" | "slides" | "project" | "pdf" | "image" | "video" | "audio"
+  | "archive" | "code" | "email" | "calendar" | "generic";
+
+const IMAGE_EXT = new Set(["jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff", "svg", "avif"]);
+const VIDEO_EXT = new Set(["mp4", "mov", "m4v", "avi", "mkv", "webm", "wmv"]);
+const AUDIO_EXT = new Set(["mp3", "m4a", "wav", "aac", "flac", "ogg", "opus", "aiff"]);
+const CODE_EXT = new Set([
+  "js", "jsx", "ts", "tsx", "json", "xml", "html", "htm", "css", "py", "java", "c", "cpp", "h",
+  "cs", "go", "rs", "rb", "php", "sh", "sql", "yml", "yaml", "toml", "swift", "kt",
+]);
+
+/** Last extension of a file name, lower case, or null. */
+function extOf(filename: string | null | undefined): string | null {
+  if (!filename) return null;
+  const dot = filename.lastIndexOf(".");
+  if (dot <= 0 || dot === filename.length - 1) return null;
+  const ext = filename.slice(dot + 1);
+  return /^[a-z0-9]{1,10}$/i.test(ext) ? ext.toLowerCase() : null;
+}
+
+/** Extension shown on the file icon's badge: upper case, at most 4 characters. */
+export function getFileExtension(filename: string | null | undefined): string | null {
+  const ext = extOf(filename);
+  return ext ? ext.slice(0, 4).toUpperCase() : null;
+}
+
+/** Category that picks the attachment icon's glyph and colour. */
+export function getFileKind(mimeType: string | null, filename?: string | null): FileKind {
+  const mime = mimeType?.toLowerCase() ?? "";
+  const ext = extOf(filename);
+  if (mime.startsWith("image/") || (ext && IMAGE_EXT.has(ext))) return "image";
+  if (mime.startsWith("video/") || (ext && VIDEO_EXT.has(ext))) return "video";
+  if (mime.startsWith("audio/") || (ext && AUDIO_EXT.has(ext))) return "audio";
+  if (isPdf(mimeType, filename)) return "pdf";
+  if (isEml(mimeType, filename)) return "email";
+  if (isCalendarInvite(mimeType, filename)) return "calendar";
+  if (mime === "application/vnd.ms-project" || ext === "mpp") return "project";
+  if (isPresentation(mimeType, filename)) return "slides";
+  if (isSpreadsheet(mimeType, filename)) return "sheet";
+  if (isDocument(mimeType, filename)) return "doc";
+  if (isArchive(mimeType, filename)) return "archive";
+  if (
+    mime === "application/json" || mime === "application/xml" || mime === "text/html" ||
+    mime === "text/css" || mime === "text/javascript" || (ext && CODE_EXT.has(ext))
+  ) return "code";
+  return "generic";
 }

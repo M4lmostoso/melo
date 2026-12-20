@@ -9,7 +9,8 @@ import {
   canPreview,
   isEml,
   formatFileSize,
-  getFileIcon,
+  getFileKind,
+  getFileExtension,
 } from "./fileTypeHelpers";
 
 describe("isDocument", () => {
@@ -121,9 +122,60 @@ describe("existing helpers", () => {
     expect(formatFileSize(1500000)).toBe("1.4 MB");
   });
 
-  it("getFileIcon returns emoji strings", () => {
-    expect(typeof getFileIcon("image/png")).toBe("string");
-    expect(typeof getFileIcon(null)).toBe("string");
+});
+
+describe("getFileKind", () => {
+  it("classifies by mime type", () => {
+    expect(getFileKind("image/png")).toBe("image");
+    expect(getFileKind("video/mp4")).toBe("video");
+    expect(getFileKind("audio/mpeg")).toBe("audio");
+    expect(getFileKind("application/pdf")).toBe("pdf");
+    expect(getFileKind("message/rfc822")).toBe("email");
+    expect(getFileKind("text/calendar")).toBe("calendar");
+    expect(getFileKind("application/vnd.ms-project")).toBe("project");
+    expect(getFileKind("application/vnd.openxmlformats-officedocument.presentationml.presentation")).toBe("slides");
+    expect(getFileKind("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe("doc");
+    expect(getFileKind("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).toBe("sheet");
+    expect(getFileKind("application/zip")).toBe("archive");
+    expect(getFileKind("application/json")).toBe("code");
+  });
+
+  it("falls back to the extension when the mime type is generic", () => {
+    expect(getFileKind("application/octet-stream", "Planimetria.PDF")).toBe("pdf");
+    expect(getFileKind("application/octet-stream", "Cronoprogramma.mpp")).toBe("project");
+    expect(getFileKind(null, "deck.key.pptx")).toBe("slides");
+    expect(getFileKind(null, "script.ts")).toBe("code");
+    expect(getFileKind(null, "video.mov")).toBe("video");
+    expect(getFileKind(null, "voice.m4a")).toBe("audio");
+    expect(getFileKind(null, "photo.heic")).toBe("image");
+  });
+
+  it("keeps CSV a spreadsheet, not code", () => {
+    expect(getFileKind("text/csv", "export.csv")).toBe("sheet");
+  });
+
+  it("returns generic for anything else", () => {
+    expect(getFileKind(null)).toBe("generic");
+    expect(getFileKind("application/octet-stream", "winmail.dat")).toBe("generic");
+  });
+});
+
+describe("getFileExtension", () => {
+  it("returns the upper-case extension", () => {
+    expect(getFileExtension("Offerta_2027.docx")).toBe("DOCX");
+    expect(getFileExtension("archive.tar.gz")).toBe("GZ");
+  });
+
+  it("caps the badge at four characters", () => {
+    expect(getFileExtension("model.sldprt")).toBe("SLDP");
+  });
+
+  it("returns null when there is no usable extension", () => {
+    expect(getFileExtension(null)).toBeNull();
+    expect(getFileExtension("README")).toBeNull();
+    expect(getFileExtension(".env")).toBeNull();
+    expect(getFileExtension("name.")).toBeNull();
+    expect(getFileExtension("Re: offerta v2.0 finale")).toBeNull();
   });
 });
 

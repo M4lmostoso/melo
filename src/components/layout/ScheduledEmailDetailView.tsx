@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo } from "react";
 import { Clock, Edit2, RotateCcw, Trash2, Download, Eye } from "lucide-react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
-import { getFileIcon, formatFileSize, canPreview, isImage, isPdf, isText, isOfficeDoc, isOfficeSpreadsheet } from "@/utils/fileTypeHelpers";
+import { formatFileSize, canPreview, isImage, isPdf, isText, isOfficeDoc, isOfficeSpreadsheet } from "@/utils/fileTypeHelpers";
+import { FileTypeIcon } from "@/components/ui/FileTypeIcon";
 import { useUIStore } from "@/stores/uiStore";
 import { useComposerStore } from "@/stores/composerStore";
 import { useLabelStore } from "@/stores/labelStore";
@@ -70,7 +71,7 @@ function ScheduledAttachmentPreview({ att, onClose }: { att: ScheduledAttachment
   const header = (
     <div className="px-4 py-3 border-b border-border-primary flex items-center justify-between shrink-0">
       <div className="flex items-center gap-2 min-w-0">
-        <span>{getFileIcon(att.mimeType, att.filename)}</span>
+        <FileTypeIcon mimeType={att.mimeType} filename={att.filename} size={24} />
         <span className="text-sm font-medium text-text-primary truncate">{att.filename}</span>
         <span className="text-xs text-text-tertiary whitespace-nowrap">({formatFileSize(sizeBytes)})</span>
       </div>
@@ -340,7 +341,7 @@ export function ScheduledEmailDetailView() {
                       onClick={() => setPreviewAtt(att)}
                       className="flex items-center gap-2 px-3 py-1.5 text-xs rounded-md border border-border-primary hover:bg-bg-hover transition-colors"
                     >
-                      <span className="text-text-tertiary">{getFileIcon(att.mimeType, att.filename)}</span>
+                      <FileTypeIcon mimeType={att.mimeType} filename={att.filename} size={18} />
                       <span className="text-text-secondary truncate max-w-[200px]">{att.filename}</span>
                       <span className="text-text-tertiary whitespace-nowrap">{formatFileSize(sizeBytes)}</span>
                     </button>

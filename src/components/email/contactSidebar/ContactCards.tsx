@@ -4,7 +4,8 @@ import { t } from "@/i18n";
 import { getSetting, setSetting } from "@/services/db/settings";
 import type { ContactAttachment, SameDomainContact } from "@/services/db/contacts";
 import { formatRelativeDate } from "@/utils/date";
-import { formatFileSize, getFileIcon } from "@/utils/fileTypeHelpers";
+import { formatFileSize } from "@/utils/fileTypeHelpers";
+import { FileTypeIcon } from "@/components/ui/FileTypeIcon";
 import { CARD_SURFACE } from "@/constants/uiStyle";
 
 export type ContactCardId = "notes" | "threads" | "domain" | "files";
@@ -264,7 +265,7 @@ export function ContactCards(props: ContactCardsProps) {
                   onClick={() => onPreviewAttachment(att)}
                   className="w-full text-left flex items-center gap-2 px-2 py-1.5 text-xs rounded hover:bg-bg-hover transition-colors"
                 >
-                  <span className="shrink-0">{getFileIcon(att.mime_type, att.filename)}</span>
+                  <FileTypeIcon mimeType={att.mime_type} filename={att.filename} size={18} />
                   <div className="min-w-0 flex-1">
                     <div className="text-text-secondary truncate">{att.filename}</div>
                     <div className="text-text-tertiary text-[0.625rem]">

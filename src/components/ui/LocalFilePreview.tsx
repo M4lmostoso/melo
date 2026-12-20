@@ -3,7 +3,8 @@ import { Download, Eye } from "lucide-react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { Modal } from "./Modal";
-import { isImage, isPdf, isText, isOfficeDoc, isOfficeSpreadsheet, canPreview, getFileIcon, formatFileSize } from "@/utils/fileTypeHelpers";
+import { isImage, isPdf, isText, isOfficeDoc, isOfficeSpreadsheet, canPreview, formatFileSize } from "@/utils/fileTypeHelpers";
+import { FileTypeIcon } from "@/components/ui/FileTypeIcon";
 import { OfficeDocPreview } from "./OfficeDocPreview";
 import { t } from "@/i18n";
 
@@ -54,7 +55,7 @@ export function LocalFilePreview({ file, onClose }: LocalFilePreviewProps) {
   const header = (
     <div className="px-4 py-3 border-b border-border-primary flex items-center justify-between shrink-0">
       <div className="flex items-center gap-2 min-w-0">
-        <span>{getFileIcon(file.type || null, file.name)}</span>
+        <FileTypeIcon mimeType={file.type || null} filename={file.name} size={24} />
         <span className="text-sm font-medium text-text-primary truncate">{file.name}</span>
         <span className="text-xs text-text-tertiary whitespace-nowrap">
           ({formatFileSize(file.size)})

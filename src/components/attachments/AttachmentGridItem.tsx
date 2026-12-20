@@ -1,6 +1,7 @@
 import { Download, Eye, ExternalLink } from "lucide-react";
 import { t } from "@/i18n";
-import { formatFileSize, getFileIcon, canPreview } from "@/utils/fileTypeHelpers";
+import { formatFileSize, canPreview } from "@/utils/fileTypeHelpers";
+import { FileTypeIcon } from "@/components/ui/FileTypeIcon";
 import type { AttachmentWithContext } from "@/services/db/attachments";
 import type { ClickModifiers } from "@/hooks/useMultiSelect";
 
@@ -74,8 +75,8 @@ export function AttachmentGridItem({
       }`}
     >
       {/* Icon area (click selects via the container) */}
-      <div className="flex items-center justify-center h-24 bg-bg-secondary text-3xl">
-        {getFileIcon(attachment.mime_type, attachment.filename)}
+      <div className="flex items-center justify-center h-24 bg-bg-secondary">
+        <FileTypeIcon mimeType={attachment.mime_type} filename={attachment.filename} size={56} />
       </div>
 
       {/* Info */}

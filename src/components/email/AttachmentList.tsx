@@ -5,7 +5,8 @@ import { getAttachmentsForMessage, type DbAttachment } from "@/services/db/attac
 import { Modal } from "@/components/ui/Modal";
 import { Download, Eye, Loader2, GripVertical } from "lucide-react";
 import { t } from "@/i18n";
-import { formatFileSize, isImage, isPdf, isText, isOfficeDoc, isOfficeSpreadsheet, isEml, canPreview, getFileIcon } from "@/utils/fileTypeHelpers";
+import { formatFileSize, isImage, isPdf, isText, isOfficeDoc, isOfficeSpreadsheet, isEml, canPreview } from "@/utils/fileTypeHelpers";
+import { FileTypeIcon } from "@/components/ui/FileTypeIcon";
 import { OfficeDocPreview } from "@/components/ui/OfficeDocPreview";
 import { EmlPreview } from "./EmlPreview";
 import { useMultiSelect } from "@/hooks/useMultiSelect";
@@ -219,7 +220,7 @@ export function AttachmentList({ attachments, referencedCids }: AttachmentListPr
                     : "border-border-primary hover:bg-bg-hover"
               }`}
             >
-              <span className="text-text-tertiary">{getFileIcon(att.mime_type, att.filename)}</span>
+              <FileTypeIcon mimeType={att.mime_type} filename={att.filename} size={18} />
               <span className="text-text-secondary truncate max-w-[200px]">
                 {att.filename ?? t("email.attachmentList.unnamed")}
               </span>
@@ -455,7 +456,7 @@ export function AttachmentPreview({
   const header = (
     <div className="relative px-4 py-3 border-b border-border-primary flex items-center justify-between shrink-0">
       <div className="flex items-center gap-2 min-w-0">
-        <span>{getFileIcon(attachment.mime_type, attachment.filename)}</span>
+        <FileTypeIcon mimeType={attachment.mime_type} filename={attachment.filename} size={24} />
         <span className="text-sm font-medium text-text-primary truncate">
           {attachment.filename ?? "Unnamed"}
         </span>
