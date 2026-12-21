@@ -53,6 +53,12 @@ import {
   hasUndoableAction,
   getUndoWindowSeconds,
 } from "./undoActions";
+import {
+  softDeleteAutoTasksForTrashedThread,
+  restoreAutoTasksForUntrashedThread,
+  softDeleteTask,
+  restoreTask,
+} from "@/services/db/tasks";
 import { useToastStore } from "@/stores/toastStore";
 import { MIGRATIONS_IMAP } from "@/services/db/migrations/imap";
 
@@ -76,6 +82,7 @@ function adapter(d: Db) {
 }
 
 const MIGRATION_75 = MIGRATIONS_IMAP.find((m) => m.version === 75)!.sql;
+const MIGRATION_84 = MIGRATIONS_IMAP.find((m) => m.version === 84)!.sql;
 
 function labels(threadId: string): string[] {
   return (
@@ -128,7 +135,13 @@ describeSqlite("undoActions", () => {
         id TEXT, account_id TEXT, thread_id TEXT, is_read INTEGER DEFAULT 0,
         is_starred INTEGER DEFAULT 0, is_trashed INTEGER DEFAULT 0, gmail_label_ids TEXT
       );
+      CREATE TABLE tasks (
+        id TEXT PRIMARY KEY, thread_id TEXT, thread_account_id TEXT,
+        source TEXT NOT NULL DEFAULT 'manual', is_completed INTEGER DEFAULT 0,
+        deleted_at INTEGER, updated_at INTEGER
+      );
     `);
+    db.exec(MIGRATION_84);
     // snooze_until_reply + the snooze-hold trigger, exactly as shipped.
     db.exec(MIGRATION_75);
     db.exec(`
@@ -153,6 +166,64 @@ describeSqlite("undoActions", () => {
 
     await restoreThreadSnapshot(snap);
     expect(state("t1")).toEqual(before);
+  });
+
+  describe("auto tasks follow the thread into and out of Trash", () => {
+    function deleted(): Record<string, [number, number]> {
+      const rows = db.prepare("SELECT id, deleted_at, deleted_with_thread FROM tasks ORDER BY id").all() as {
+        id: string; deleted_at: number | null; deleted_with_thread: number;
+      }[];
+      return Object.fromEntries(rows.map((r) => [r.id, [r.deleted_at == null ? 0 : 1, r.deleted_with_thread]]));
+    }
+
+    beforeEach(() => {
+      db.exec(`
+        INSERT INTO tasks (id, thread_id, thread_account_id, source, is_completed, deleted_at) VALUES
+          ('auto-open', 't1', 'acc', 'auto', 0, NULL),
+          ('auto-done', 't1', 'acc', 'auto', 1, NULL),
+          ('auto-user-deleted', 't1', 'acc', 'auto', 0, 100),
+          ('manual', 't1', 'acc', 'manual', 0, NULL),
+          ('other-thread', 't2', 'acc', 'auto', 0, NULL);
+      `);
+    });
+
+    it("trash deletes only the thread's open auto tasks; undo brings back exactly those", async () => {
+      const snap = await snapshotThread("acc", "t1");
+      localTrash("t1");
+      expect(await softDeleteAutoTasksForTrashedThread("acc", "t1")).toBe(1);
+      expect(deleted()).toEqual({
+        "auto-open": [1, 1],
+        "auto-done": [0, 0],
+        "auto-user-deleted": [1, 0],
+        manual: [0, 0],
+        "other-thread": [0, 0],
+      });
+
+      await restoreThreadSnapshot(snap);
+      expect(deleted()).toEqual({
+        "auto-open": [0, 0],
+        "auto-done": [0, 0],
+        "auto-user-deleted": [1, 0],
+        manual: [0, 0],
+        "other-thread": [0, 0],
+      });
+    });
+
+    it("undoing an action on a thread already in Trash does not resurrect its tasks", async () => {
+      localTrash("t1");
+      await softDeleteAutoTasksForTrashedThread("acc", "t1");
+      const snap = await snapshotThread("acc", "t1");
+      await restoreThreadSnapshot(snap);
+      expect(deleted()["auto-open"]).toEqual([1, 1]);
+    });
+
+    it("a task restored then deleted by hand is not brought back by a later untrash", async () => {
+      await softDeleteAutoTasksForTrashedThread("acc", "t1");
+      await restoreTask("auto-open");
+      await softDeleteTask("auto-open");
+      expect(await restoreAutoTasksForUntrashedThread("acc", "t1")).toBe(0);
+      expect(deleted()["auto-open"]).toEqual([1, 0]);
+    });
   });
 
   it("restores INBOX on a thread that was not snoozed (trigger lets it through)", async () => {

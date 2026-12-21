@@ -7,6 +7,7 @@ import { classifyError } from "@/utils/networkErrors";
 import { getDb } from "@/services/db/connection";
 import { navigateToThread, navigateBack, getSelectedThreadId } from "@/router/navigate";
 import { getAccount } from "@/services/db/accounts";
+import { softDeleteAutoTasksForTrashedThread, restoreAutoTasksForUntrashedThread } from "@/services/db/tasks";
 import { updateBadgeCount } from "@/services/badgeManager";
 
 // ---------------------------------------------------------------------------
@@ -322,7 +323,28 @@ async function untrashThreadMessages(
   await db.execute(
     "DELETE FROM thread_labels WHERE account_id = $1 AND thread_id = $2 AND label_id = 'TRASH'",
     [accountId, threadId],
-  );
+  );  await syncAutoTasksWithTrash(accountId, threadId, false);
+}
+
+/**
+ * The auto tasks of a thread follow it into and out of Trash. Best effort: a
+ * failure here must never fail the mail action itself.
+ */
+async function syncAutoTasksWithTrash(
+  accountId: string,
+  threadId: string,
+  trashed: boolean,
+): Promise<void> {
+  try {
+    const changed = trashed
+      ? await softDeleteAutoTasksForTrashedThread(accountId, threadId)
+      : await restoreAutoTasksForUntrashedThread(accountId, threadId);
+    if (changed > 0 && typeof window !== "undefined") {
+      window.dispatchEvent(new Event("melo-tasks-changed"));
+    }
+  } catch (err) {
+    console.warn("[tasks] auto tasks not updated for trash change:", err);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -451,6 +473,7 @@ async function applyLocalDbUpdate(
       );
       // Mark all messages trashed (is_trashed=1) so the message-based Trash view shows them.
       await markThreadMessagesTrashed(accountId, action.threadId);
+      await syncAutoTasksWithTrash(accountId, action.threadId, true);
       break;
     case "permanentDelete":
       await db.execute(

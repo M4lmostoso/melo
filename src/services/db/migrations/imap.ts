@@ -572,4 +572,12 @@ export const MIGRATIONS_IMAP = [
       ALTER TABLE tasks ADD COLUMN done_hint_message_key TEXT;
     `,
   },
+  {
+    version: 84,
+    description:
+      "Trashing a thread soft-deletes its open auto tasks; tasks.deleted_with_thread marks them so restoring the thread from Trash (or undoing the trash) brings back exactly those, never tasks the user deleted by hand.",
+    sql: `
+      ALTER TABLE tasks ADD COLUMN deleted_with_thread INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];

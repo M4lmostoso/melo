@@ -1,3 +1,4 @@
+import { restoreAutoTasksForUntrashedThread } from "@/services/db/tasks";
 import { getDb, executeAtomicBatch, type AtomicStatement } from "@/services/db/connection";
 import { getSetting } from "@/services/db/settings";
 import { cancelUndoOperation } from "@/services/db/pendingOperations";
@@ -141,6 +142,13 @@ export function buildRestoreStatements(s: ThreadSnapshot): AtomicStatement[] {
 
 export async function restoreThreadSnapshot(s: ThreadSnapshot): Promise<void> {
   await executeAtomicBatch(buildRestoreStatements(s));
+  // Undoing a trash brings back the auto tasks the trash soft-deleted. Outside
+  // the batch on purpose: a task failure must never block putting the mail back.
+  if (!s.labels.includes("TRASH")) {
+    await restoreAutoTasksForUntrashedThread(s.accountId, s.threadId).catch((err) =>
+      console.warn("[undo] auto tasks not restored:", err),
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -197,6 +205,7 @@ async function undo(rec: LiveBatch): Promise<void> {
   }
   window.dispatchEvent(new Event("melo-sync-done"));
   window.dispatchEvent(new Event("melo-badges-refresh"));
+  window.dispatchEvent(new Event("melo-tasks-changed"));
   updateBadgeCount().catch(() => {});
   const toast = useToastStore.getState().showToast;
   if (tooLate > 0) toast("warning", t("undo.tooLate"));

@@ -28,6 +28,8 @@ export interface DbTask {
   created_at: number;
   updated_at: number;
   deleted_at: number | null;
+  /** 1 = soft-deleted because its thread went to Trash (restored with it). */
+  deleted_with_thread?: number;
   /** 'auto' = created by the commitment extractor (badge "auto"). */
   source: TaskSource;
   source_message_key: string | null;
@@ -303,7 +305,7 @@ export async function deleteTask(id: string): Promise<void> {
 export async function softDeleteTask(id: string): Promise<void> {
   const db = await getDb();
   await db.execute(
-    "UPDATE tasks SET deleted_at = unixepoch(), updated_at = unixepoch() WHERE id = $1",
+    "UPDATE tasks SET deleted_at = unixepoch(), deleted_with_thread = 0, updated_at = unixepoch() WHERE id = $1",
     [id],
   );
 }
@@ -314,7 +316,7 @@ export async function softDeleteTasksByThread(
 ): Promise<void> {
   const db = await getDb();
   await db.execute(
-    "UPDATE tasks SET deleted_at = unixepoch(), updated_at = unixepoch() WHERE thread_account_id = $1 AND thread_id = $2 AND deleted_at IS NULL",
+    "UPDATE tasks SET deleted_at = unixepoch(), deleted_with_thread = 0, updated_at = unixepoch() WHERE thread_account_id = $1 AND thread_id = $2 AND deleted_at IS NULL",
     [accountId, threadId],
   );
 }
@@ -322,7 +324,7 @@ export async function softDeleteTasksByThread(
 export async function restoreTask(id: string): Promise<void> {
   const db = await getDb();
   await db.execute(
-    "UPDATE tasks SET deleted_at = NULL, updated_at = unixepoch() WHERE id = $1",
+    "UPDATE tasks SET deleted_at = NULL, deleted_with_thread = 0, updated_at = unixepoch() WHERE id = $1",
     [id],
   );
 }
@@ -370,9 +372,44 @@ export async function restoreDeletedTasksByThread(
 ): Promise<void> {
   const db = await getDb();
   await db.execute(
-    "UPDATE tasks SET deleted_at = NULL, updated_at = unixepoch() WHERE thread_account_id = $1 AND thread_id = $2 AND deleted_at IS NOT NULL",
+    "UPDATE tasks SET deleted_at = NULL, deleted_with_thread = 0, updated_at = unixepoch() WHERE thread_account_id = $1 AND thread_id = $2 AND deleted_at IS NOT NULL",
     [accountId, threadId],
   );
+}
+
+/**
+ * Trashing a thread soft-deletes its OPEN auto tasks (created by the commitment
+ * extractor): the mail they came from is gone, so the reminder is too. Manual
+ * tasks and completed ones are left alone. `deleted_with_thread = 1` marks them
+ * so restoring the thread out of Trash (or undoing the trash) brings back exactly
+ * these and not tasks the user deleted by hand. Returns how many were deleted.
+ */
+export async function softDeleteAutoTasksForTrashedThread(
+  accountId: string,
+  threadId: string,
+): Promise<number> {
+  const db = await getDb();
+  const res = await db.execute(
+    `UPDATE tasks SET deleted_at = unixepoch(), deleted_with_thread = 1, updated_at = unixepoch()
+     WHERE thread_account_id = $1 AND thread_id = $2 AND source = 'auto'
+       AND is_completed = 0 AND deleted_at IS NULL`,
+    [accountId, threadId],
+  );
+  return res.rowsAffected;
+}
+
+/** Reverse of softDeleteAutoTasksForTrashedThread, when the thread leaves Trash. */
+export async function restoreAutoTasksForUntrashedThread(
+  accountId: string,
+  threadId: string,
+): Promise<number> {
+  const db = await getDb();
+  const res = await db.execute(
+    `UPDATE tasks SET deleted_at = NULL, deleted_with_thread = 0, updated_at = unixepoch()
+     WHERE thread_account_id = $1 AND thread_id = $2 AND deleted_with_thread = 1 AND deleted_at IS NOT NULL`,
+    [accountId, threadId],
+  );
+  return res.rowsAffected;
 }
 
 // A deleted auto task must stay known to the commitment extractor after the
