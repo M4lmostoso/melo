@@ -162,6 +162,22 @@ export function getNextThreadId(currentId: string): string | null {
   return null;
 }
 
+/** Drop a thread from the visible list and move the selection to its neighbour. */
+function removeThreadFromView(threadId: string): void {
+  // Capture whether the removed thread is the one being viewed *before* removing it —
+  // getNextThreadId only returns a sibling when the removed thread is selected.
+  const isViewing = getSelectedThreadId() === threadId;
+  const nextId = getNextThreadId(threadId);
+  useThreadStore.getState().removeThread(threadId);
+  if (nextId) {
+    markPendingRemoval(threadId, navigateToThread(nextId));
+  } else if (isViewing) {
+    // No sibling to advance to (e.g. the last thread in a smart folder). Deselect so the
+    // reading pane empties and the deep-link safety net doesn't re-fetch the removed thread.
+    markPendingRemoval(threadId, navigateBack());
+  }
+}
+
 function applyOptimisticUpdate(action: EmailAction): void {
   const store = useThreadStore.getState();
   switch (action.type) {
@@ -170,18 +186,7 @@ function applyOptimisticUpdate(action: EmailAction): void {
     case "permanentDelete":
     case "spam":
     case "moveToFolder": {
-      // Capture whether the removed thread is the one being viewed *before* removing it —
-      // getNextThreadId only returns a sibling when the removed thread is selected.
-      const isViewing = getSelectedThreadId() === action.threadId;
-      const nextId = getNextThreadId(action.threadId);
-      store.removeThread(action.threadId);
-      if (nextId) {
-        markPendingRemoval(action.threadId, navigateToThread(nextId));
-      } else if (isViewing) {
-        // No sibling to advance to (e.g. the last thread in a smart folder). Deselect so the
-        // reading pane empties and the deep-link safety net doesn't re-fetch the removed thread.
-        markPendingRemoval(action.threadId, navigateBack());
-      }
+      removeThreadFromView(action.threadId);
       break;
     }
     case "markRead":
@@ -969,6 +974,26 @@ export function moveThread(
     messageIds,
     folderPath,
   }, options);
+}
+
+/**
+ * Un-archive: put a thread back in the Inbox. IMAP moves the messages to the
+ * INBOX folder; Gmail has no folder, so it adds the INBOX label. Adding a label
+ * keeps the thread in the visible list, so the Gmail branch removes it from the
+ * view itself (the caller is the Archive view, where the thread no longer belongs).
+ */
+export async function moveThreadToInbox(
+  accountId: string,
+  threadId: string,
+  options?: ExecuteOptions,
+): Promise<ActionResult> {
+  const account = await getAccount(accountId);
+  if (account?.provider === "imap" || account?.provider === "icloud") {
+    return moveThread(accountId, threadId, [], "INBOX", options);
+  }
+  const result = await addThreadLabel(accountId, threadId, "INBOX", options);
+  removeThreadFromView(threadId);
+  return result;
 }
 
 export function addThreadLabel(

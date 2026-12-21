@@ -1,5 +1,9 @@
 import { HelpTooltip } from "@/components/help/HelpTooltip";
 
+/** Cards style: a real card on the settings ground (tokens in globals.css). */
+const SECTION_CARD =
+  "cards:rounded-(--card-radius) cards:border cards:border-border-primary cards:bg-(--settings-card) cards:shadow-(--settings-card-shadow)";
+
 export function Section({
   title,
   description,
@@ -13,13 +17,17 @@ export function Section({
 }) {
   return (
     <div>
-      <div className="flex items-center justify-between mb-2">
-        <h3 className="text-sm font-medium text-text-primary">{title}</h3>
+      <div className="flex items-center justify-between mb-2 cards:mb-1.5 cards:px-1">
+        <h3 className="text-sm font-medium text-text-primary cards:text-[0.9375rem] cards:font-semibold">{title}</h3>
         {action}
       </div>
-      <div className="rounded-xl bg-bg-secondary/60 px-5 py-4 space-y-3">
+      {/* Cards style: the description sits under the title, outside the card. */}
+      {description && (
+        <p className="hidden cards:block mb-2.5 px-1 text-xs text-text-tertiary leading-relaxed">{description}</p>
+      )}
+      <div className={`rounded-xl bg-bg-secondary/60 px-5 py-4 space-y-3 ${SECTION_CARD}`}>
         {description && (
-          <p className="text-xs text-text-tertiary leading-relaxed">{description}</p>
+          <p className="text-xs text-text-tertiary leading-relaxed cards:hidden">{description}</p>
         )}
         {children}
       </div>
@@ -38,8 +46,8 @@ export function SettingRow({
   tip?: string;
 }) {
   return (
-    <div className="flex items-center justify-between py-0.5">
-      <label className="flex items-center gap-1.5 text-sm text-text-secondary">
+    <div className="settings-row flex items-center justify-between py-0.5">
+      <label className="flex items-center gap-1.5 text-sm text-text-secondary cards:text-text-primary">
         {label}
         {tip && <HelpTooltip contextId={tip} />}
       </label>
@@ -63,9 +71,9 @@ export function ToggleRow({
   tip?: string;
 }) {
   return (
-    <div className="flex items-center justify-between py-0.5">
+    <div className="settings-row flex items-center justify-between py-0.5">
       <div className="flex-1">
-        <span className="inline-flex items-center gap-1.5 text-sm text-text-secondary">
+        <span className="inline-flex items-center gap-1.5 text-sm text-text-secondary cards:text-text-primary">
           {label}
           {tip && <HelpTooltip contextId={tip} />}
         </span>

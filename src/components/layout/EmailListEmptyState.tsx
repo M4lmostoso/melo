@@ -73,6 +73,8 @@ export function EmailListEmptyState({
       return <EmptyState illustration={GenericEmptyIllustration} title={t("layout.emailList.emptyTrash.title")} />;
     case "spam":
       return <EmptyState illustration={GenericEmptyIllustration} title={t("layout.emailList.emptySpam.title")} subtitle={t("layout.emailList.emptySpam.subtitle")} />;
+    case "archive":
+      return <EmptyState illustration={GenericEmptyIllustration} title={t("layout.emailList.emptyArchive.title")} />;
     case "all":
       return <EmptyState illustration={GenericEmptyIllustration} title={t("layout.emailList.emptyAll.title")} />;
     default:

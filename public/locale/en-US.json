@@ -1990,6 +1990,7 @@
       "selectAll": "Select all",
       "multiSelectBar": "{count} selected",
       "archive": "Archive selected",
+      "moveToInbox": "Move selected to Inbox",
       "trash": "Delete selected",
       "ban": "Spam",
       "trashToolbar": {
@@ -2081,6 +2082,9 @@
       "emptySpam": {
         "title": "No spam",
         "subtitle": "Looking good!"
+      },
+      "emptyArchive": {
+        "title": "Nothing archived"
       },
       "emptyAll": {
         "title": "No emails yet"
@@ -2191,6 +2195,7 @@
       "drafts": "Drafts",
       "trash": "Trash",
       "spam": "Spam",
+      "archive": "Archive",
       "allMail": "All Mail",
       "tasks": "Tasks",
       "calendar": "Calendar",
@@ -2221,6 +2226,7 @@
       "replyAll": "Reply all",
       "forward": "Forward",
       "archive": "Archive",
+      "moveToInbox": "Inbox",
       "delete": "Delete",
       "snooze": "Snooze"
     },
@@ -2232,6 +2238,7 @@
     "forward": "Forward",
     "noReply": "This sender does not accept replies",
     "archive": "Archive",
+    "moveToInbox": "Move to Inbox",
     "deleteThread": "Delete thread",
     "deleteMessage": "Delete message",
     "markRead": "Mark read",
@@ -2468,6 +2475,7 @@
     "replyAll": "Reply All",
     "forward": "Forward",
     "archive": "Archive",
+    "moveToInbox": "Move to Inbox",
     "delete": "Delete",
     "markRead": "Mark as read",
     "markUnread": "Mark as unread",

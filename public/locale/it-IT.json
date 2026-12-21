@@ -1738,7 +1738,7 @@
       "moveUp": "Sposta su",
       "moveDown": "Sposta giù",
       "launchAtLogin": "Avvia all'accesso",
-      "launchAtLoginDesc": "Avvia Melo automaticamente all'accesso (ridotto a icona nel vassoio)",
+      "launchAtLoginDesc": "Avvia Melo automaticamente all'accesso, in background senza aprire la finestra",
       "imapPush": "Push IMAP (IDLE)",
       "imapPushDesc": "Usa una connessione persistente per cartella IMAP così la nuova posta arriva in pochi secondi invece di aspettare il prossimo polling. Torna al polling quando il server non supporta IDLE.",
       "blockRemoteImages": "Blocca immagini remote",
@@ -1990,6 +1990,7 @@
       "selectAll": "Seleziona tutto",
       "multiSelectBar": "{count} selezionate",
       "archive": "Archivia selezionate",
+      "moveToInbox": "Sposta le selezionate in Posta in arrivo",
       "trash": "Elimina selezionate",
       "ban": "Spam",
       "trashToolbar": {
@@ -2081,6 +2082,9 @@
       "emptySpam": {
         "title": "Nessuno spam",
         "subtitle": "Tutto a posto!"
+      },
+      "emptyArchive": {
+        "title": "Nessuna email archiviata"
       },
       "emptyAll": {
         "title": "Nessuna email ancora"
@@ -2191,6 +2195,7 @@
       "drafts": "Bozze",
       "trash": "Cestino",
       "spam": "Spam",
+      "archive": "Archivio",
       "allMail": "Tutte le email",
       "tasks": "Attività",
       "calendar": "Calendario",
@@ -2221,6 +2226,7 @@
       "replyAll": "Rispondi a tutti",
       "forward": "Inoltra",
       "archive": "Archivia",
+      "moveToInbox": "In arrivo",
       "delete": "Elimina",
       "snooze": "Posticipa"
     },
@@ -2232,6 +2238,7 @@
     "forward": "Inoltra",
     "noReply": "Questo mittente non accetta risposte",
     "archive": "Archivia",
+    "moveToInbox": "Sposta in Posta in arrivo",
     "deleteThread": "Elimina thread",
     "deleteMessage": "Elimina messaggio",
     "markRead": "Segna come letto",
@@ -2468,6 +2475,7 @@
     "replyAll": "Rispondi a tutti",
     "forward": "Inoltra",
     "archive": "Archivia",
+    "moveToInbox": "Sposta in Posta in arrivo",
     "delete": "Elimina",
     "markRead": "Segna come letto",
     "markUnread": "Segna come non letto",

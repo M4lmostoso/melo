@@ -11,12 +11,12 @@ import { useAccountStore } from "@/stores/accountStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useActiveLabel, useSelectedThreadId, useActiveCategory } from "@/hooks/useRouteNavigation";
 import { navigateToThread, navigateToLabel } from "@/router/navigate";
-import { getThreadsForAccount, getThreadsForCategory, getThreadLabelIds, deleteThread as deleteThreadFromDb, getUnifiedInboxThreads, getUnifiedFolderThreads, getThreadById, getThreadsByIdsBatch, getThreadLabelsByIdsBatch, getThreadsByLabelPrefix, getUnifiedThreadsByLabelPrefix, getThreadsWithoutUserLabel, getUnifiedThreadsWithoutUserLabel, getDraftMessagesForAccount, getUnifiedDraftMessages, getTrashThreads, getUnifiedTrashThreads } from "@/services/db/threads";
+import { getThreadsForAccount, getThreadsForCategory, getThreadLabelIds, deleteThread as deleteThreadFromDb, getUnifiedInboxThreads, getUnifiedFolderThreads, getThreadById, getThreadsByIdsBatch, getThreadLabelsByIdsBatch, getThreadsByLabelPrefix, getUnifiedThreadsByLabelPrefix, getThreadsWithoutUserLabel, getUnifiedThreadsWithoutUserLabel, getDraftMessagesForAccount, getUnifiedDraftMessages, getTrashThreads, getUnifiedTrashThreads, getArchiveThreads } from "@/services/db/threads";
 import { getCategoriesForThreads, getCategoriesForThreadsGlobal, getCategoryUnreadCounts } from "@/services/db/threadCategories";
 import { getActiveFollowUpThreadIds } from "@/services/db/followUpReminders";
 import { getBundleRules, getHeldThreadIds, getBundleSummaries, type DbBundleRule } from "@/services/db/bundleRules";
 import { getGmailClient } from "@/services/gmail/tokenManager";
-import { trashThread, permanentDeleteThread, archiveThread, spamThread, emptyTrash, markAllTrashRead, trashAllSpam, markAllSpamRead, isPendingRemoval, type BulkProgress, type BulkProgressCallback } from "@/services/emailActions";
+import { trashThread, permanentDeleteThread, archiveThread, moveThreadToInbox, spamThread, emptyTrash, markAllTrashRead, trashAllSpam, markAllSpamRead, isPendingRemoval, type BulkProgress, type BulkProgressCallback } from "@/services/emailActions";
 import { useToastStore } from "@/stores/toastStore";
 import { createUndoBatch, commitUndoBatch, undoMessage } from "@/services/undo/undoActions";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -31,7 +31,7 @@ import { getSmartFolderSearchQuery, mapSmartFolderRows, type SmartFolderRow } fr
 import { applyTemporalDecay } from "@/services/ai/reputationEngine";
 import { getDecaySettings } from "@/services/ai/urgencyPipeline";
 import { getDb } from "@/services/db/connection";
-import { Archive, Trash2, X, Ban, ChevronRight, Package, FolderSearch, Clock, CheckCheck } from "lucide-react";
+import { Archive, Inbox, Trash2, X, Ban, ChevronRight, Package, FolderSearch, Clock, CheckCheck } from "lucide-react";
 import { EmailListEmptyState } from "./EmailListEmptyState";
 import { OutgoingQueueView } from "./OutgoingQueueView";
 import { ScheduledEmailListView } from "./ScheduledEmailListView";
@@ -252,6 +252,19 @@ export function EmailList({ width, listRef }: { width?: number; listRef?: React.
       await archiveThread(accountId, id, [], { undo });
     }));
     commitUndoBatch(undo, undoMessage("archive", undo.entries.length));
+  };
+
+  const handleBulkMoveToInbox = async () => {
+    if (multiSelectCount === 0) return;
+    const ids = [...selectedThreadIds];
+    clearMultiSelect();
+    const undo = createUndoBatch();
+    await Promise.all(ids.map(async (id) => {
+      const accountId = threadMap.get(id)?.accountId ?? activeAccountId;
+      if (!accountId) return;
+      await moveThreadToInbox(accountId, id, { undo });
+    }));
+    commitUndoBatch(undo, undoMessage("move", undo.entries.length, t("sidebar.nav.inbox")));
   };
 
   const handleBulkSpam = async () => {
@@ -695,6 +708,8 @@ export function EmailList({ width, listRef }: { width?: number; listRef?: React.
           dbThreads = await getUnifiedDraftMessages(globalAccountIds, PAGE_SIZE, 0);
         } else if (activeLabel === "trash") {
           dbThreads = await getUnifiedTrashThreads(globalAccountIds, PAGE_SIZE, 0);
+        } else if (activeLabel === "archive") {
+          dbThreads = await getArchiveThreads(globalAccountIds, PAGE_SIZE, 0);
         } else {
           const gmailLabelId = LABEL_MAP[activeLabel] ?? activeLabel;
           dbThreads = await getUnifiedFolderThreads(globalAccountIds, gmailLabelId || "", PAGE_SIZE, 0);
@@ -741,6 +756,8 @@ export function EmailList({ width, listRef }: { width?: number; listRef?: React.
         dbThreads = await getDraftMessagesForAccount(activeAccountId, PAGE_SIZE, 0);
       } else if (activeLabel === "trash") {
         dbThreads = await getTrashThreads(activeAccountId, PAGE_SIZE, 0);
+      } else if (activeLabel === "archive") {
+        dbThreads = await getArchiveThreads([activeAccountId], PAGE_SIZE, 0);
       } else {
         const gmailLabelId = LABEL_MAP[activeLabel] ?? activeLabel;
         dbThreads = await getThreadsForAccount(
@@ -811,6 +828,8 @@ export function EmailList({ width, listRef }: { width?: number; listRef?: React.
           dbThreads = await getUnifiedDraftMessages(globalAccountIds, PAGE_SIZE, offset);
         } else if (activeLabel === "trash") {
           dbThreads = await getUnifiedTrashThreads(globalAccountIds, PAGE_SIZE, offset);
+        } else if (activeLabel === "archive") {
+          dbThreads = await getArchiveThreads(globalAccountIds, PAGE_SIZE, offset);
         } else {
           const gmailLabelId = LABEL_MAP[activeLabel] ?? activeLabel;
           dbThreads = await getUnifiedFolderThreads(globalAccountIds, gmailLabelId || "", PAGE_SIZE, offset);
@@ -821,6 +840,8 @@ export function EmailList({ width, listRef }: { width?: number; listRef?: React.
         dbThreads = await getDraftMessagesForAccount(activeAccountId, PAGE_SIZE, offset);
       } else if (activeLabel === "trash") {
         dbThreads = await getTrashThreads(activeAccountId, PAGE_SIZE, offset);
+      } else if (activeLabel === "archive") {
+        dbThreads = await getArchiveThreads([activeAccountId], PAGE_SIZE, offset);
       } else {
         const gmailLabelId = LABEL_MAP[activeLabel] ?? activeLabel;
         dbThreads = await getThreadsForAccount(
@@ -1207,13 +1228,23 @@ export function EmailList({ width, listRef }: { width?: number; listRef?: React.
             )}
           </div>
           <div className="flex items-center gap-1">
-            <button
-              onClick={handleBulkArchive}
-              title={t("layout.emailList.archive")}
-              className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-bg-hover rounded transition-colors"
-            >
-              <Archive size={14} />
-            </button>
+            {activeLabel === "archive" ? (
+              <button
+                onClick={handleBulkMoveToInbox}
+                title={t("layout.emailList.moveToInbox")}
+                className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-bg-hover rounded transition-colors"
+              >
+                <Inbox size={14} />
+              </button>
+            ) : (
+              <button
+                onClick={handleBulkArchive}
+                title={t("layout.emailList.archive")}
+                className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-bg-hover rounded transition-colors"
+              >
+                <Archive size={14} />
+              </button>
+            )}
             <button
               onClick={handleBulkDelete}
               title={t("layout.emailList.trash")}

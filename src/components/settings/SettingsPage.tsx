@@ -132,7 +132,7 @@ export function SettingsPage() {
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center gap-2.5 w-full px-4 py-2 text-[0.8125rem] transition-colors ${
+                    className={`flex items-center gap-2.5 w-full px-4 py-2 text-[0.8125rem] transition-colors cards:mx-2 cards:w-[calc(100%-1rem)] cards:px-3 cards:rounded-lg ${
                       isActive
                         ? "bg-bg-selected text-accent font-medium"
                         : "text-text-secondary hover:bg-bg-hover hover:text-text-primary"
@@ -148,8 +148,8 @@ export function SettingsPage() {
         </nav>
 
         {/* Scrollable content */}
-        <div className="flex-1 overflow-y-auto">
-          <div className="w-full px-8 py-6">
+        <div className="flex-1 overflow-y-auto cards:bg-(--settings-ground)">
+          <div className="w-full px-8 py-6 cards:max-w-[56rem] cards:mx-auto cards:py-8">
             {activeTabDef && (
               <div className="mb-6 flex items-center gap-3">
                 <activeTabDef.icon size={20} className="text-accent shrink-0" />
@@ -157,7 +157,7 @@ export function SettingsPage() {
               </div>
             )}
 
-            <div className="space-y-4">
+            <div className="space-y-4 cards:space-y-8">
               {activeTab === "general" && <GeneralTab />}
               {activeTab === "notifications" && <NotificationsTab />}
               {activeTab === "sounds" && <SoundsTab />}

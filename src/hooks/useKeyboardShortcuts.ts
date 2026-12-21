@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { t } from "@/i18n";
 import { useUIStore } from "@/stores/uiStore";
 import { useThreadStore, type Thread } from "@/stores/threadStore";
 import { useComposerStore } from "@/stores/composerStore";
@@ -6,7 +7,7 @@ import { useAccountStore } from "@/stores/accountStore";
 import { useShortcutStore } from "@/stores/shortcutStore";
 import { useContextMenuStore } from "@/stores/contextMenuStore";
 import { navigateToLabel, navigateToThread, navigateBack, getActiveLabel, getSelectedThreadId } from "@/router/navigate";
-import { archiveThread, trashThread, permanentDeleteThread, starThread, spamThread, markThreadRead, deleteDraftThread, deleteSingleMessage } from "@/services/emailActions";
+import { archiveThread, moveThreadToInbox, trashThread, permanentDeleteThread, starThread, spamThread, markThreadRead, deleteDraftThread, deleteSingleMessage } from "@/services/emailActions";
 import { deleteThread as deleteThreadFromDb, pinThread as pinThreadDb, unpinThread as unpinThreadDb, muteThread as muteThreadDb, unmuteThread as unmuteThreadDb } from "@/services/db/threads";
 import { logInteraction } from "@/services/ai/reputationEngine";
 import { createUndoBatch, commitUndoBatch, undoMessage, undoLast } from "@/services/undo/undoActions";
@@ -77,7 +78,7 @@ function buildReverseMap(keyMap: Record<string, string>): {
  * else (user labels, account-only folders) has no unified version.
  */
 const UNIFIED_FOLDER_IDS = new Set([
-  "starred", "snoozed", "sent", "scheduled", "drafts", "trash", "spam", "all",
+  "starred", "snoozed", "sent", "scheduled", "drafts", "trash", "spam", "archive", "all",
   "tasks", "calendar", "attachments", "outgoing",
 ]);
 
@@ -418,6 +419,16 @@ case "action.reply": {
     case "action.archive": {
       const multiIds = useThreadStore.getState().selectedThreadIds;
       const undo = createUndoBatch();
+      // In the Archive view the same key puts the thread(s) back in the Inbox.
+      if (getActiveLabel() === "archive") {
+        const ids = multiIds.size > 0 ? [...multiIds] : selectedId ? [selectedId] : [];
+        for (const id of ids) {
+          const accountId = useThreadStore.getState().threadMap.get(id)?.accountId ?? activeAccountId;
+          if (accountId) await moveThreadToInbox(accountId, id, { undo });
+        }
+        commitUndoBatch(undo, undoMessage("move", undo.entries.length, t("sidebar.nav.inbox")));
+        break;
+      }
       if (multiIds.size > 0 && activeAccountId) {
         const ids = [...multiIds];
         for (const id of ids) {

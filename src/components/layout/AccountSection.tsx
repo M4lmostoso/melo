@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { t } from "@/i18n";
-import { ChevronDown, ChevronRight, Inbox, Send, FileEdit, Trash2, Ban, Loader2, AlertCircle, AlertTriangle, Clock } from "lucide-react";
+import { ChevronDown, ChevronRight, Inbox, Send, FileEdit, Trash2, Ban, Archive, Loader2, AlertCircle, AlertTriangle, Clock } from "lucide-react";
 import type { Account } from "@/stores/accountStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useActiveLabel } from "@/hooks/useRouteNavigation";
@@ -15,6 +15,7 @@ const ACCOUNT_FOLDERS: { id: string; label: string; labelId: string; icon: typeo
   { id: "drafts", label: t("sidebar.nav.drafts"), labelId: "DRAFT", icon: FileEdit },
   { id: "trash", label: t("sidebar.nav.trash"), labelId: "TRASH", icon: Trash2 },
   { id: "spam", label: t("sidebar.nav.spam"), labelId: "SPAM", icon: Ban },
+  { id: "archive", label: t("sidebar.nav.archive"), labelId: "archive", icon: Archive },
 ];
 
 const DEFAULT_COLOR = ACCOUNT_COLOR_PRESETS[4]; // blue

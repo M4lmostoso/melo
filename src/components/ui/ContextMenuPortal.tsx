@@ -9,7 +9,7 @@ import { useToastStore } from "@/stores/toastStore";
 import { getActiveLabel } from "@/router/navigate";
 import { useComposerStore } from "@/stores/composerStore";
 import { useLabelStore, type Label } from "@/stores/labelStore";
-import { archiveThread, trashThread, permanentDeleteThread, markThreadRead, starThread, spamThread, addThreadLabel, removeThreadLabel, deleteDraftThread, deleteSingleMessage } from "@/services/emailActions";
+import { archiveThread, moveThreadToInbox, trashThread, permanentDeleteThread, markThreadRead, starThread, spamThread, addThreadLabel, removeThreadLabel, deleteDraftThread, deleteSingleMessage } from "@/services/emailActions";
 import { createUndoBatch, commitUndoBatch, undoMessage } from "@/services/undo/undoActions";
 import { recordRecentMoveTarget } from "@/services/recentMoveTargets";
 import { updateScheduledEmailStatus, updateScheduledTime, type DbScheduledEmail } from "@/services/db/scheduledEmails";
@@ -30,6 +30,7 @@ import {
   ReplyAll,
   Forward,
   Archive,
+  Inbox,
   Trash2,
   Mail,
   MailOpen,
@@ -337,6 +338,14 @@ function ThreadMenu({
     commitUndoBatch(undo, undoMessage("archive", undo.entries.length));
   };
 
+  const handleMoveToInbox = async () => {
+    const undo = createUndoBatch();
+    for (const id of targetIds) {
+      await moveThreadToInbox(resolvedAccountId, id, { undo });
+    }
+    commitUndoBatch(undo, undoMessage("move", undo.entries.length, t("sidebar.nav.inbox")));
+  };
+
   const handleDelete = async () => {
     const undo = createUndoBatch();
     for (const id of targetIds) {
@@ -545,13 +554,21 @@ function ThreadMenu({
       action: handleForward,
     },
     { id: "sep-1", label: "", separator: true },
-    {
-      id: "archive",
-      label: t("contextMenu.archive"),
-      icon: Archive,
-      shortcut: hint("action.archive") ?? undefined,
-      action: handleArchive,
-    },
+    activeLabel === "archive"
+      ? {
+          id: "moveToInbox",
+          label: t("contextMenu.moveToInbox"),
+          icon: Inbox,
+          shortcut: hint("action.archive") ?? undefined,
+          action: handleMoveToInbox,
+        }
+      : {
+          id: "archive",
+          label: t("contextMenu.archive"),
+          icon: Archive,
+          shortcut: hint("action.archive") ?? undefined,
+          action: handleArchive,
+        },
     {
       id: "delete",
       label: isTrashView ? t("contextMenu.deletePermanently") : t("contextMenu.deleteThread"),

@@ -47,6 +47,12 @@ vi.mock("@/services/db/connection", () => ({
   getDb: vi.fn(() => Promise.resolve(mockDb)),
 }));
 
+// Pass-through by default; the move-to-Inbox tests pick the provider.
+vi.mock("@/services/db/accounts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/services/db/accounts")>();
+  return { ...actual, getAccount: vi.fn(actual.getAccount) };
+});
+
 vi.mock("@/router/navigate", () => ({
   navigateToThread: vi.fn(() => Promise.resolve()),
   navigateBack: vi.fn(() => Promise.resolve()),
@@ -65,6 +71,7 @@ import {
   markThreadRead,
   spamThread,
   moveThread,
+  moveThreadToInbox,
   executeEmailAction,
   executeQueuedAction,
   SEND_UNCONFIRMED_ERROR,
@@ -74,6 +81,7 @@ import {
   rfcMessageIdOfRaw,
 } from "./emailActions";
 import { classifyError } from "@/utils/networkErrors";
+import { getAccount } from "@/services/db/accounts";
 import { navigateToThread, navigateBack, getSelectedThreadId } from "@/router/navigate";
 import { createMockEmailProvider, createMockUIStoreState, createMockThreadStoreState } from "@/test/mocks";
 
@@ -418,6 +426,24 @@ describe("emailActions", () => {
       expect(result.success).toBe(false);
       // Revert: set read to false
       expect(mockUpdateThread).toHaveBeenCalledWith("t1", { isRead: false });
+    });
+  });
+
+  describe("moveThreadToInbox (Archive view)", () => {
+    it("IMAP moves the messages to the INBOX folder", async () => {
+      vi.mocked(getAccount).mockResolvedValueOnce({ id: "acct-1", provider: "imap" } as never);
+      await moveThreadToInbox("acct-1", "t1");
+      expect(mockProvider.moveToFolder).toHaveBeenCalledWith("t1", [], "INBOX");
+      expect(mockProvider.addLabel).not.toHaveBeenCalled();
+      expect(mockRemoveThread).toHaveBeenCalledWith("t1");
+    });
+
+    it("Gmail adds the INBOX label and still drops the thread from the Archive list", async () => {
+      vi.mocked(getAccount).mockResolvedValueOnce({ id: "acct-1", provider: "gmail_api" } as never);
+      await moveThreadToInbox("acct-1", "t1");
+      expect(mockProvider.addLabel).toHaveBeenCalledWith("t1", "INBOX");
+      expect(mockProvider.moveToFolder).not.toHaveBeenCalled();
+      expect(mockRemoveThread).toHaveBeenCalledWith("t1");
     });
   });
 

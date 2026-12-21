@@ -3,14 +3,14 @@ import type { Thread } from "@/stores/threadStore";
 import { useThreadStore } from "@/stores/threadStore";
 import { useAccountStore } from "@/stores/accountStore";
 import { useActiveLabel } from "@/hooks/useRouteNavigation";
-import { archiveThread, trashThread, permanentDeleteThread, markThreadRead, starThread, spamThread, deleteDraftThread, deleteSingleMessage } from "@/services/emailActions";
+import { archiveThread, moveThreadToInbox, trashThread, permanentDeleteThread, markThreadRead, starThread, spamThread, deleteDraftThread, deleteSingleMessage } from "@/services/emailActions";
 import { deleteThread as deleteThreadFromDb, pinThread as pinThreadDb, unpinThread as unpinThreadDb, muteThread as muteThreadDb, unmuteThread as unmuteThreadDb } from "@/services/db/threads";
 import { logInteraction } from "@/services/ai/reputationEngine";
 import { createUndoBatch, commitUndoBatch, undoMessage } from "@/services/undo/undoActions";
 import { snoozeThread, unsnoozeThread, isSnoozedThread, type SnoozeOptions } from "@/services/snooze/snoozeManager";
 import { SnoozeDialog } from "./SnoozeDialog";
 import { FollowUpDialog } from "./FollowUpDialog";
-import { Archive, Trash2, Trash, MailOpen, Mail, Star, Clock, AlarmClockOff, Ban, Pin, MailMinus, BellRing, VolumeX, Reply, ReplyAll, Forward, FolderInput, Printer, Download, ExternalLink, PanelRightClose, PanelRightOpen, ListTodo } from "lucide-react";
+import { Archive, Inbox, Trash2, Trash, MailOpen, Mail, Star, Clock, AlarmClockOff, Ban, Pin, MailMinus, BellRing, VolumeX, Reply, ReplyAll, Forward, FolderInput, Printer, Download, ExternalLink, PanelRightClose, PanelRightOpen, ListTodo } from "lucide-react";
 import type { DbMessage } from "@/services/db/messages";
 import { insertFollowUpReminder, getFollowUpForThread, cancelFollowUpForThread } from "@/services/db/followUpReminders";
 import { Button } from "@/components/ui/Button";
@@ -112,6 +112,15 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
     const undo = createUndoBatch();
     await archiveThread(accountId, thread.id, messages?.map(m => m.id) || [], { undo });
     commitUndoBatch(undo, undoMessage("archive", 1));
+  };
+
+  // In the Archive view "Archive" would be a no-op: the button puts the thread back in the Inbox.
+  const isArchiveView = activeLabel === "archive";
+  const handleMoveToInbox = async () => {
+    if (!accountId) return;
+    const undo = createUndoBatch();
+    await moveThreadToInbox(accountId, thread.id, { undo });
+    commitUndoBatch(undo, undoMessage("move", 1, t("sidebar.nav.inbox")));
   };
 
   const handleDelete = async () => {
@@ -339,9 +348,15 @@ export function ActionBar({ thread, messages, noReply, defaultReplyMode = "reply
           className="flex flex-1 min-w-0 items-center gap-1 [&>*]:shrink-0 overflow-x-auto overflow-y-hidden scrollbar-hidden cards:gap-1.5 cards:[&>button]:rounded-full cards:[&>button]:border cards:[&>button]:border-border-primary"
         >
         {/* Core actions group */}
-        <Button variant="secondary" iconOnly icon={<Archive size={15} />} onClick={handleArchive} title={withShortcut(t("actionBar.archive"), hint("action.archive"))}>
-          <ActionLabel tier={1}>{t("actionBar.labels.archive")}</ActionLabel>
-        </Button>
+        {isArchiveView ? (
+          <Button variant="secondary" iconOnly icon={<Inbox size={15} />} onClick={handleMoveToInbox} title={withShortcut(t("actionBar.moveToInbox"), hint("action.archive"))}>
+            <ActionLabel tier={1}>{t("actionBar.labels.moveToInbox")}</ActionLabel>
+          </Button>
+        ) : (
+          <Button variant="secondary" iconOnly icon={<Archive size={15} />} onClick={handleArchive} title={withShortcut(t("actionBar.archive"), hint("action.archive"))}>
+            <ActionLabel tier={1}>{t("actionBar.labels.archive")}</ActionLabel>
+          </Button>
+        )}
         <Button variant="secondary" iconOnly icon={<Trash2 size={15} />} onClick={handleDelete} title={withShortcut(t("actionBar.deleteThread"), hint("action.delete"))}>
           <ActionLabel tier={2}>{t("actionBar.labels.delete")}</ActionLabel>
         </Button>

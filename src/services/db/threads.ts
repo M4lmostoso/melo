@@ -1113,6 +1113,54 @@ export async function getUnifiedFolderThreads(
   );
 }
 
+/**
+ * Archive view, single or unified. "Archived" depends on the provider:
+ * - IMAP/iCloud: the thread sits in the server's Archive folder (label `archive`,
+ *   from the Archive special-use flag or a folder named Archive/Archives).
+ * - Gmail: there is no folder, archiving only drops INBOX. A thread counts as
+ *   archived when it is not in INBOX, SPAM or SNOOZED and still holds a live
+ *   (non-trashed, non-draft) message from someone else, so threads made only of
+ *   the user's own sent mail and fully trashed threads stay out. Trash is
+ *   checked per message, never on the thread label (the label is a union).
+ */
+export async function getArchiveThreads(
+  accountIds: string[],
+  limit = 50,
+  offset = 0,
+): Promise<DbThread[]> {
+  if (accountIds.length === 0) return [];
+  const db = await getDb();
+  const placeholders = accountIds.map((_, i) => `$${i + 1}`).join(", ");
+  const limitParam = `$${accountIds.length + 1}`;
+  const offsetParam = `$${accountIds.length + 2}`;
+  return db.select<DbThread[]>(
+    `SELECT t.*, m.from_name, m.from_address,
+       (SELECT to_addresses FROM messages WHERE account_id = t.account_id AND thread_id = t.id AND LOWER(from_address) = LOWER(a.email) AND to_addresses IS NOT NULL AND to_addresses != '' ORDER BY date DESC LIMIT 1) as all_recipients,
+       (SELECT GROUP_CONCAT(display, ', ') FROM (SELECT CASE WHEN from_name IS NOT NULL AND from_name != '' THEN from_name || ' <' || from_address || '>' ELSE from_address END as display, MAX(date) as last_date FROM messages WHERE account_id = t.account_id AND thread_id = t.id AND from_address IS NOT NULL AND is_trashed = 0 AND LOWER(from_address) != LOWER(a.email) GROUP BY LOWER(from_address) ORDER BY last_date DESC)) as all_senders,
+       (SELECT COUNT(*) FROM messages WHERE account_id = t.account_id AND thread_id = t.id AND is_read = 0 AND is_draft = 0 AND is_trashed = 0) as unread_count
+     FROM threads t
+     JOIN accounts a ON a.id = t.account_id
+     LEFT JOIN messages m ON m.thread_id = t.id AND m.account_id = t.account_id
+       AND m.id = (
+         SELECT id FROM messages
+         WHERE thread_id = t.id AND account_id = t.account_id AND is_trashed = 0
+         ORDER BY date DESC LIMIT 1
+       )
+     WHERE t.account_id IN (${placeholders})
+       AND (
+         (a.provider != 'gmail_api'
+           AND EXISTS (SELECT 1 FROM thread_labels tl WHERE tl.account_id = t.account_id AND tl.thread_id = t.id AND tl.label_id = 'archive'))
+         OR
+         (a.provider = 'gmail_api'
+           AND NOT EXISTS (SELECT 1 FROM thread_labels tl WHERE tl.account_id = t.account_id AND tl.thread_id = t.id AND tl.label_id IN ('INBOX', 'SPAM', 'SNOOZED'))
+           AND EXISTS (SELECT 1 FROM messages mi WHERE mi.account_id = t.account_id AND mi.thread_id = t.id AND mi.is_trashed = 0 AND mi.is_draft = 0 AND LOWER(COALESCE(mi.from_address, '')) != LOWER(a.email)))
+       )
+     ORDER BY t.is_pinned DESC, t.last_message_at DESC
+     LIMIT ${limitParam} OFFSET ${offsetParam}`,
+    [...accountIds, limit, offset],
+  );
+}
+
 // SELECT projection shared by the draft-message queries. Returns one row per draft
 // MESSAGE (is_draft=1) shaped as a DbThread so the existing mapDbThreads → ThreadCard
 // pipeline renders it unchanged. `id` is the draft message id; `thread_id_real` carries
