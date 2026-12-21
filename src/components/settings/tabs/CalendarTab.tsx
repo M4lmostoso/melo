@@ -15,6 +15,7 @@ import { ACCOUNT_COLOR_PRESETS } from "@/constants/accountColors";
 import { getSetting } from "@/services/db/settings";
 import { updateCalendarPruningMonths } from "@/services/calendarInviteManager";
 import { CalDavSettings } from "@/components/settings/CalDavSettings";
+import { AddCalDavAccount } from "@/components/accounts/AddCalDavAccount";
 import { Section } from "./shared";
 
 // ---- Checkbox con edit inline per colore e label ----
@@ -409,6 +410,7 @@ function CalendarInvitesPruningSection() {
 export function CalendarTab() {
   const accounts = useAccountStore((s) => s.accounts);
   const removeAccountFromStore = useAccountStore((s) => s.removeAccount);
+  const [showAddCalDav, setShowAddCalDav] = useState(false);
 
   const mailAccounts = accounts.filter((a) => a.provider !== "caldav");
 
@@ -448,10 +450,25 @@ export function CalendarTab() {
       <CalendarInvitesPruningSection />
 
       <Section title={t("settings.calendar.sections.addCalendarAccount")}>
-        <p className="text-sm text-text-tertiary">
-          {t("settings.calendar.calendarComingSoon")}
+        <p className="text-xs text-text-tertiary mb-3">
+          {t("settings.calendar.addCalendarAccountDesc")}
         </p>
+        <button
+          onClick={() => setShowAddCalDav(true)}
+          className="flex items-center gap-1.5 text-xs text-accent hover:text-accent-hover transition-colors py-1 px-1"
+        >
+          <Plus size={13} />
+          {t("settings.calendar.addCalendarAccountButton")}
+        </button>
       </Section>
+
+      {showAddCalDav && (
+        <AddCalDavAccount
+          onClose={() => setShowAddCalDav(false)}
+          onSuccess={() => setShowAddCalDav(false)}
+          onBack={() => setShowAddCalDav(false)}
+        />
+      )}
     </>
   );
 }

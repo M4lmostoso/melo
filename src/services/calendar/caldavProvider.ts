@@ -94,14 +94,24 @@ export class CalDAVProvider implements CalendarProvider {
     return parsed;
   }
 
+  /**
+   * Resolve an event href to an absolute URL. Hrefs are server-relative paths;
+   * resolve them against the CALENDAR's URL when it is absolute, not the
+   * account's base URL: iCloud's discovery URL (caldav.icloud.com) is a
+   * different host from the partition that serves the data (pNN-caldav.icloud.com).
+   */
+  private eventUrl(href: string, calendarRemoteId: string, baseUrl: string): string {
+    return resolveCalDavUrl(href, /^https?:\/\//i.test(calendarRemoteId) ? calendarRemoteId : baseUrl);
+  }
+
   async updateEvent(
-    _calendarRemoteId: string,
+    calendarRemoteId: string,
     remoteEventId: string,
     event: UpdateEventInput,
     etag?: string,
   ): Promise<CalendarEventData> {
     const { username, password, baseUrl } = await this.getCreds();
-    const objectUrl = resolveCalDavUrl(remoteEventId, baseUrl);
+    const objectUrl = this.eventUrl(remoteEventId, calendarRemoteId, baseUrl);
 
     // Fetch the existing object to merge updates onto its current data
     const existing = await getCalDavObject(objectUrl, username, password);
@@ -127,9 +137,9 @@ export class CalDAVProvider implements CalendarProvider {
     return result;
   }
 
-  async deleteEvent(_calendarRemoteId: string, remoteEventId: string, etag?: string): Promise<void> {
+  async deleteEvent(calendarRemoteId: string, remoteEventId: string, etag?: string): Promise<void> {
     const { username, password, baseUrl } = await this.getCreds();
-    const objectUrl = resolveCalDavUrl(remoteEventId, baseUrl);
+    const objectUrl = this.eventUrl(remoteEventId, calendarRemoteId, baseUrl);
     await deleteCalDavObject(objectUrl, username, password, etag);
   }
 

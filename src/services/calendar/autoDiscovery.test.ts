@@ -109,6 +109,25 @@ describe("testCalDavConnection", () => {
     expect(result).toEqual({ success: true, message: "Connected successfully" });
   });
 
+  it("reports how many calendars the credentials can see", async () => {
+    const xml = (body: string) => ({
+      status: 207,
+      ok: true,
+      text: async () => `<?xml version="1.0"?><D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">${body}</D:multistatus>`,
+    });
+    mockTauriFetch
+      .mockResolvedValueOnce({ status: 207, ok: true }) // login check
+      .mockResolvedValueOnce(xml(`<D:response><D:href>/</D:href><D:propstat><D:prop><C:calendar-home-set><D:href>/cals/</D:href></C:calendar-home-set></D:prop></D:propstat></D:response>`))
+      .mockResolvedValueOnce(xml(
+        `<D:response><D:href>/cals/a/</D:href><D:propstat><D:prop><D:resourcetype><C:calendar/></D:resourcetype></D:prop></D:propstat></D:response>` +
+        `<D:response><D:href>/cals/b/</D:href><D:propstat><D:prop><D:resourcetype><C:calendar/></D:resourcetype></D:prop></D:propstat></D:response>`,
+      ));
+
+    const result = await testCalDavConnection("https://caldav.example.com", "user", "pass");
+
+    expect(result).toEqual({ success: true, message: "Connected successfully", calendarCount: 2 });
+  });
+
   it("returns an auth failure message on a 401 response", async () => {
     mockTauriFetch.mockResolvedValue({ status: 401, ok: false });
 

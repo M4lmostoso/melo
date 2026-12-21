@@ -160,7 +160,7 @@ async function syncImapAccount(accountId: string): Promise<{ storedCount?: numbe
  * Sync calendars for a single account via the CalendarProvider abstraction.
  * Discovers calendars, syncs events for each visible calendar, stores results in DB.
  */
-async function syncCalendarForAccount(accountId: string): Promise<void> {
+export async function syncCalendarForAccount(accountId: string): Promise<void> {
   try {
     const supported = await hasCalendarSupport(accountId);
     if (!supported) return;

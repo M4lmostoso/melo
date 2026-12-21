@@ -72,7 +72,7 @@ export async function listCalDavCalendars(
       Depth: "1",
       "Content-Type": "application/xml; charset=utf-8",
     },
-    body: `<?xml version="1.0" encoding="utf-8"?><D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:A="http://apple.com/ns/ical/"><D:prop><D:resourcetype/><D:displayname/><A:calendar-color/></D:prop></D:propfind>`,
+    body: `<?xml version="1.0" encoding="utf-8"?><D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:A="http://apple.com/ns/ical/"><D:prop><D:resourcetype/><D:displayname/><A:calendar-color/><C:supported-calendar-component-set/></D:prop></D:propfind>`,
   });
 
   if (response.status !== 207 && !response.ok) {
@@ -86,6 +86,17 @@ export async function listCalDavCalendars(
   for (const resp of responses) {
     const resourcetype = resp.getElementsByTagNameNS(DAV_NS, "resourcetype")[0];
     if (!resourcetype || resourcetype.getElementsByTagNameNS(CALDAV_NS, "calendar").length === 0) continue;
+
+    // iCloud (and Nextcloud) expose Reminders/task lists as calendar
+    // collections that hold only VTODO. They have no events to show and would
+    // appear as empty calendars, so skip any collection that declares its
+    // components and leaves VEVENT out. No declaration = all components.
+    const compSet = resp.getElementsByTagNameNS(CALDAV_NS, "supported-calendar-component-set")[0];
+    if (compSet) {
+      const comps = Array.from(compSet.getElementsByTagNameNS(CALDAV_NS, "comp"))
+        .map((c) => c.getAttribute("name")?.toUpperCase());
+      if (comps.length > 0 && !comps.includes("VEVENT")) continue;
+    }
 
     const href = resp.getElementsByTagNameNS(DAV_NS, "href")[0]?.textContent?.trim();
     if (!href) continue;

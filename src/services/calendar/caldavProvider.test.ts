@@ -208,6 +208,20 @@ describe("CalDAVProvider", () => {
       );
     });
 
+    it("resolves the href against an absolute calendar URL (iCloud partition host)", async () => {
+      await provider.deleteEvent(
+        "https://p42-caldav.icloud.com/1234/calendars/home/",
+        "/1234/calendars/home/test-uid.ics",
+      );
+
+      expect(mockDeleteCalDavObject).toHaveBeenCalledWith(
+        "https://p42-caldav.icloud.com/1234/calendars/home/test-uid.ics",
+        "user@example.com",
+        "secret",
+        undefined,
+      );
+    });
+
     it("deletes without etag when not provided", async () => {
       await provider.deleteEvent("/cal/personal/", "/cal/personal/test-uid.ics");
 

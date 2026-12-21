@@ -14,8 +14,16 @@ interface CalDavSettingsProps {
 
 export function CalDavSettings({ account, onSaved }: CalDavSettingsProps) {
   const [caldavUrl, setCaldavUrl] = useState(account.caldav_url ?? "");
-  const [username, setUsername] = useState(account.caldav_username ?? account.email);
-  const [password, setPassword] = useState(account.caldav_password ?? "");
+  // iCloud serves mail and calendar with the same Apple ID and app-specific
+  // password, so an iCloud mail account starts from its own IMAP credentials.
+  const isICloud = account.provider === "icloud";
+  const reusesMailPassword = isICloud && !account.caldav_password && !!account.imap_password;
+  const [username, setUsername] = useState(
+    account.caldav_username || (isICloud ? account.imap_username : null) || account.email,
+  );
+  const [password, setPassword] = useState(
+    account.caldav_password || (isICloud ? account.imap_password : null) || "",
+  );
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -43,7 +51,15 @@ export function CalDavSettings({ account, onSaved }: CalDavSettingsProps) {
 
   const handleSave = useCallback(async () => {
     setSaving(true);
+    setTestResult(null);
     try {
+      // Never store credentials the server refuses: the calendar would just
+      // stay empty with the error buried in the log.
+      const check = await testCalDavConnection(caldavUrl, username, password);
+      if (!check.success) {
+        setTestResult(check);
+        return;
+      }
       await updateAccountCalDav(account.id, {
         caldavUrl,
         caldavUsername: username,
@@ -51,6 +67,10 @@ export function CalDavSettings({ account, onSaved }: CalDavSettingsProps) {
         calendarProvider: "caldav",
       });
       removeCalendarProvider(account.id);
+      // Fetch the calendars now, so they are listed (and their events shown)
+      // without waiting for the next mail sync cycle.
+      const { syncCalendarForAccount } = await import("@/services/gmail/syncManager");
+      await syncCalendarForAccount(account.id);
       onSaved();
     } catch (err) {
       console.error("Failed to save CalDAV settings:", err);
@@ -116,6 +136,11 @@ export function CalDavSettings({ account, onSaved }: CalDavSettingsProps) {
         onChange={(e) => setPassword(e.target.value)}
         placeholder={t("settings.calDavSettings.passwordPlaceholder")}
       />
+      {reusesMailPassword && (
+        <p className="text-xs text-text-tertiary -mt-2">
+          {t("settings.calDavSettings.icloudReusesMailPassword")}
+        </p>
+      )}
 
       {testResult && (
         <div className={`flex items-center gap-2 text-xs ${testResult.success ? "text-success" : "text-danger"}`}>

@@ -1,3 +1,5 @@
+import { listCalDavCalendars } from "./caldavHttp";
+
 interface CalDavPreset {
   name: string;
   domains: string[];
@@ -163,13 +165,13 @@ export async function testCalDavConnection(
     });
 
     if (response.status === 207) {
-      return { success: true, message: "Connected successfully" };
+      return { success: true, message: "Connected successfully", calendarCount: await countCalendars(url, username, password) };
     } else if (response.status === 401) {
       return { success: false, message: "Authentication failed — check username and password" };
     } else if (response.status === 404) {
       return { success: false, message: "CalDAV URL not found — check the server URL" };
     } else if (response.ok) {
-      return { success: true, message: "Connected (server responded OK)" };
+      return { success: true, message: "Connected (server responded OK)", calendarCount: await countCalendars(url, username, password) };
     } else {
       let detail = "";
       try {
@@ -181,6 +183,20 @@ export async function testCalDavConnection(
   } catch (err) {
     const message = err instanceof Error ? err.message : "Connection failed";
     return { success: false, message };
+  }
+}
+
+/**
+ * Number of event calendars the credentials can see, or undefined when the
+ * listing fails. Best-effort: a server whose base URL can't be listed may still
+ * sync (the sync falls back to calendars already stored), so this never turns a
+ * successful login into a failure.
+ */
+async function countCalendars(url: string, username: string, password: string): Promise<number | undefined> {
+  try {
+    return (await listCalDavCalendars(url, username, password)).length;
+  } catch {
+    return undefined;
   }
 }
 

@@ -10,7 +10,7 @@ import {
 import { t } from "@/i18n";
 import { Modal } from "@/components/ui/Modal";
 import { TextField } from "@/components/ui/TextField";
-import { insertCalDavAccount } from "@/services/db/accounts";
+import { insertCalDavAccount, getAllAccounts } from "@/services/db/accounts";
 import { useAccountStore } from "@/stores/accountStore";
 import { discoverCalDavSettings, testCalDavConnection } from "@/services/calendar/autoDiscovery";
 
@@ -43,8 +43,20 @@ export function AddCalDavAccount({ onClose, onSuccess, onBack }: AddCalDavAccoun
   // Creating account
   const [creating, setCreating] = useState(false);
 
+  const [emailInUse, setEmailInUse] = useState(false);
+
   const handleDiscoverAndNext = useCallback(async () => {
     if (!email.trim()) return;
+    // accounts.email is UNIQUE: a calendar for an address that is already a
+    // mail account (typically iCloud) can't be a second account. It belongs on
+    // the existing one, under Settings → Calendar.
+    const normalized = email.trim().toLowerCase();
+    const existing = await getAllAccounts();
+    if (existing.some((a) => a.email.toLowerCase() === normalized)) {
+      setEmailInUse(true);
+      return;
+    }
+    setEmailInUse(false);
     setUsername(email);
 
     const result = await discoverCalDavSettings(email);
@@ -85,11 +97,18 @@ export function AddCalDavAccount({ onClose, onSuccess, onBack }: AddCalDavAccoun
         displayName: displayName || null,
         avatarUrl: null,
         isActive: true,
+        provider: "caldav",
         color: null,
         includeInGlobal: true,
         sortOrder: 0,
         label: null,
       });
+
+      // Calendar-only sync is cheap: run it now so the calendars are there
+      // when the wizard closes, whichever screen opened it.
+      import("@/services/gmail/syncManager")
+        .then(({ syncAccount }) => syncAccount(id))
+        .catch((err) => console.warn("[caldav] initial sync failed:", err));
 
       setStep("done");
     } catch (err) {
@@ -121,10 +140,16 @@ export function AddCalDavAccount({ onClose, onSuccess, onBack }: AddCalDavAccoun
               label={t("accounts.addCalDav.email")}
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => { setEmail(e.target.value); setEmailInUse(false); }}
               placeholder="your@email.com"
               autoFocus
             />
+
+            {emailInUse && (
+              <div className="p-3 bg-warning/10 border border-warning/30 rounded text-xs text-text-secondary">
+                {t("accounts.addCalDav.emailInUse", { email: email.trim() })}
+              </div>
+            )}
 
             <TextField
               label={t("accounts.addCalDav.displayNameOptional")}
