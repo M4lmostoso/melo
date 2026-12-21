@@ -95,6 +95,15 @@ async function runSnoozeCheck(): Promise<void> {
     }
   });
 
+  // A snooze that comes back read is easy to miss in the inbox, which defeats
+  // its purpose: the latest message goes back to unread, on the server too
+  // (markThreadRead is offline-aware and queues the flag).
+  for (const thread of [...answered, ...due]) {
+    await markReturnedUnread(db, thread).catch((err) =>
+      console.warn("[snooze] could not mark returned thread unread:", err),
+    );
+  }
+
   // A reply already raised its own new-mail notification — only the timed
   // return gets the snooze one.
   for (const thread of due) {
@@ -102,6 +111,23 @@ async function runSnoozeCheck(): Promise<void> {
   }
 
   window.dispatchEvent(new Event("melo-sync-done"));
+}
+
+async function markReturnedUnread(
+  db: Awaited<ReturnType<typeof getDb>>,
+  thread: SnoozedThread,
+): Promise<void> {
+  const latest = await db.select<{ id: string }[]>(
+    `SELECT id FROM messages
+     WHERE account_id = $1 AND thread_id = $2 AND is_draft = 0 AND is_trashed = 0
+     ORDER BY date DESC LIMIT 1`,
+    [thread.account_id, thread.id],
+  );
+  const messageIds = latest[0] ? [latest[0].id] : [];
+  // Dynamic import: emailActions pulls in the providers, and the Gmail sync
+  // imports this module.
+  const { markThreadRead } = await import("../emailActions");
+  await markThreadRead(thread.account_id, thread.id, messageIds, false);
 }
 
 /**

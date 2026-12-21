@@ -17,6 +17,7 @@ vi.mock("../db/connection", () => ({
   withTransaction: vi.fn(async (fn: (db: unknown) => Promise<void>) => fn(conn.db)),
 }));
 vi.mock("../notifications/notificationManager", () => ({ notifySnoozeReturn: vi.fn() }));
+vi.mock("../emailActions", () => ({ markThreadRead: vi.fn(async () => ({ success: true })) }));
 vi.mock("../backgroundCheckers", () => ({
   createBackgroundChecker: () => ({ start: vi.fn(), stop: vi.fn() }),
 }));
@@ -33,6 +34,7 @@ import {
 } from "./snoozeManager";
 import { MIGRATIONS_IMAP } from "../db/migrations/imap";
 import { notifySnoozeReturn } from "../notifications/notificationManager";
+import { markThreadRead } from "../emailActions";
 
 type Db = InstanceType<NonNullable<typeof DatabaseSync>>;
 
@@ -142,6 +144,21 @@ describeSqlite("snoozeManager", () => {
     expect(notifySnoozeReturn).toHaveBeenCalledWith("Offer");
   });
 
+  it("at expiry the latest message comes back unread (through markThreadRead, so the server follows)", async () => {
+    db.prepare(
+      "INSERT INTO messages (id, account_id, thread_id, from_address, date) VALUES ('m-old', 'acc', 't1', 'a@x.com', ?), ('m-new', 'acc', 't1', 'a@x.com', ?)",
+    ).run(Date.now() - 2000, Date.now() - 1000);
+    await snoozeAndExpire("t1");
+    await checkSnoozedThreads();
+    expect(markThreadRead).toHaveBeenCalledWith("acc", "t1", ["m-new"], false);
+  });
+
+  it("a snooze still running is not marked unread", async () => {
+    await snoozeThread("acc", "t1", nowSec() + 3600);
+    await checkSnoozedThreads();
+    expect(markThreadRead).not.toHaveBeenCalled();
+  });
+
   describe("plain snooze holds until its time", () => {
     it("a reply stored by the sync does not bring it back", async () => {
       await snoozeThread("acc", "t1", nowSec() + 3600);
@@ -218,6 +235,7 @@ describeSqlite("snoozeManager", () => {
     expect(threadRow("t1")).toMatchObject({ is_snoozed: 0, snooze_until: null, snooze_since: null });
     await checkSnoozedThreads();
     expect(notifySnoozeReturn).not.toHaveBeenCalled();
+    expect(markThreadRead).not.toHaveBeenCalled();
   });
 
   it("overlapping checks share one run (no double notification)", async () => {
