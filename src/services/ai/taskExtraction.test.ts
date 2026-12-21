@@ -94,42 +94,50 @@ describe("taskExtraction", () => {
         ' {"title": "B", "dueDate": 1797618581 + 86400, "priority": "high", "direction": "outgoing"}]',
     );
     const tasks = await extractTasks("t1", "acc1", [makeMessage()]);
+    const localDay = (s: number) => { const d = new Date(s * 1000); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 1000; };
     expect(tasks.map((t) => [t.title, t.dueDate])).toEqual([
-      ["A", 1797618581 + 172800],
-      ["B", 1797618581 + 86400],
+      ["A", localDay(1797618581 + 172800)],
+      ["B", localDay(1797618581 + 86400)],
     ]);
   });
 
-  it("turns a calendar date into a timestamp", async () => {
+  it("turns a calendar date into a bare day", async () => {
     vi.mocked(extractTaskFromThread).mockResolvedValue(
       '[{"title": "Send report", "dueDate": "2026-12-20", "priority": "high", "direction": "incoming"}]',
     );
     const [task] = await extractTasks("t1", "acc1", [makeMessage()]);
-    expect(task!.dueDate).toBe(Math.floor(new Date(2026, 11, 20, 23, 59, 59).getTime() / 1000));
+    expect(task!.dueDate).toBe(Date.UTC(2026, 11, 20) / 1000);
   });
 });
 
 describe("resolveDueDate", () => {
   const now = new Date(2026, 11, 18, 10, 0, 0).getTime();
-  const nowS = Math.floor(now / 1000);
+  const day = (y: number, m: number, d: number) => Date.UTC(y, m, d) / 1000;
 
-  it("puts a date at the end of that local day", () => {
-    expect(resolveDueDate("2026-12-19", now)).toBe(Math.floor(new Date(2026, 11, 19, 23, 59, 59).getTime() / 1000));
+  it("keeps the date as a bare day, with no time", () => {
+    expect(resolveDueDate("2026-12-19", now)).toBe(day(2026, 11, 19));
   });
 
-  it("gives ASAP 24 hours and no deadline 48 hours", () => {
-    expect(resolveDueDate("ASAP", now)).toBe(nowS + 86_400);
-    expect(resolveDueDate(null, now)).toBe(nowS + 172_800);
-    expect(resolveDueDate(undefined, now)).toBe(nowS + 172_800);
-    expect(resolveDueDate("next week", now)).toBe(nowS + 172_800);
+  // now = Friday 18 Dec 2026
+  it("gives ASAP tomorrow and no deadline 2 working days", () => {
+    expect(resolveDueDate("ASAP", now)).toBe(day(2026, 11, 19));
+    expect(resolveDueDate(null, now)).toBe(day(2026, 11, 22));
+    expect(resolveDueDate(undefined, now)).toBe(day(2026, 11, 22));
+    expect(resolveDueDate("next week", now)).toBe(day(2026, 11, 22));
+  });
+
+  it("counts working days midweek and across the year boundary", () => {
+    expect(resolveDueDate(null, new Date(2026, 11, 14, 9).getTime())).toBe(day(2026, 11, 16));
+    expect(resolveDueDate(null, new Date(2026, 11, 31, 22).getTime())).toBe(day(2027, 0, 4));
   });
 
   it("rejects impossible dates", () => {
-    expect(resolveDueDate("2026-02-31", now)).toBe(nowS + 172_800);
+    expect(resolveDueDate("2026-02-31", now)).toBe(day(2026, 11, 22));
   });
 
-  it("still accepts Unix timestamps, in seconds or milliseconds", () => {
-    expect(resolveDueDate(1735689600, now)).toBe(1735689600);
-    expect(resolveDueDate(1735689600000, now)).toBe(1735689600);
+  it("reduces Unix timestamps, in seconds or milliseconds, to their local day", () => {
+    const ms = new Date(2025, 0, 1, 15, 30).getTime();
+    expect(resolveDueDate(Math.floor(ms / 1000), now)).toBe(day(2025, 0, 1));
+    expect(resolveDueDate(ms, now)).toBe(day(2025, 0, 1));
   });
 });

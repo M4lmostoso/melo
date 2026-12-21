@@ -452,7 +452,7 @@ describe("extractCommitmentsFromMessage", () => {
     isFromUser: false,
     userAddresses: ["me@work.it", "alias@work.it"],
     context: [
-      { ref: 1, taskId: "t1", direction: "incoming" as const, title: "Ricevere offerta", due: Math.floor(new Date(2027, 0, 15, 23, 59, 59).getTime() / 1000), evidence: "ti mando l'offerta", state: "open" as const },
+      { ref: 1, taskId: "t1", direction: "incoming" as const, title: "Ricevere offerta", due: Date.UTC(2027, 0, 15) / 1000, evidence: "ti mando l'offerta", state: "open" as const },
       { ref: 2, taskId: null, direction: "outgoing" as const, title: "Vecchia", due: null, evidence: null, state: "discarded" as const },
     ],
   };

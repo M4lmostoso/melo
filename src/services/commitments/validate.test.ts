@@ -59,7 +59,7 @@ describe("parseCommitments", () => {
 
 describe("resolveCommitmentDue", () => {
   it("turns a calendar date into the end of that local day, in seconds", () => {
-    expect(resolveCommitmentDue("2027-01-15")).toBe(Math.floor(new Date(2027, 0, 15, 23, 59, 59).getTime() / 1000));
+    expect(resolveCommitmentDue("2027-01-15")).toBe(Date.UTC(2027, 0, 15) / 1000);
   });
   it("returns null for anything else", () => {
     expect(resolveCommitmentDue("ASAP")).toBeNull();

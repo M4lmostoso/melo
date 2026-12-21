@@ -715,9 +715,10 @@ export async function extractCompanyAndRole(
   return { company: clean(parsed.company), jobTitle: clean(parsed.job_title) };
 }
 
+/** A task due date is a day stored as 00:00 UTC: read it in UTC, or west of Greenwich it falls on the day before. */
 function isoDay(seconds: number): string {
   const d = new Date(seconds * 1000);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 }
 
 /**

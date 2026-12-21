@@ -26,13 +26,13 @@ function normalize(s: string): string {
     .trim();
 }
 
-/** `YYYY-MM-DD` → 23:59:59 local of that day, in seconds. Anything else → null (no deadline). */
+/** `YYYY-MM-DD` → that day as a due-date value (`dayTimestamp`, no time). Anything else → null (no deadline). */
 export function resolveCommitmentDue(raw: unknown): number | null {
   if (typeof raw !== "string") return null;
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
   if (!m) return null;
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59);
-  if (d.getMonth() !== Number(m[2]) - 1 || d.getDate() !== Number(m[3])) return null;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  if (d.getUTCMonth() !== Number(m[2]) - 1 || d.getUTCDate() !== Number(m[3])) return null;
   return Math.floor(d.getTime() / 1000);
 }
 
@@ -46,7 +46,7 @@ export function parseCommitments(
   raw: string,
   newText: string,
   context: AutoTaskContext[],
-  /** Start of the message's local day (s): an earlier due date is a model slip (wrong year), not a deadline. */
+  /** The message's day (`messageDayTimestamp`): an earlier due date is a model slip (wrong year), not a deadline. */
   messageDayStartS?: number,
 ): CommitmentItem[] {
   const match = raw.match(/\[[\s\S]*\]/);

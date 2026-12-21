@@ -241,7 +241,7 @@ Output ONLY a JSON array, no other text:
 [{"action": "new|reschedule|maybe_done", "ref": null, "direction": "outgoing|incoming", "title": "...", "evidence": "...", "due": "YYYY-MM-DD"}]
 - "evidence": the exact sentence of the message the item comes from, copied word for word (no paraphrase, no translation).
 - "title": a short imperative that says WHAT and WHO, e.g. "Inviare a Rossi l'offerta firmata", "Ricevere da Bianchi i disegni".
-- "due": a "YYYY-MM-DD" date when the message gives or implies one, otherwise null. Never a number or an expression.
+- "due": a "YYYY-MM-DD" date when the message gives or implies one, otherwise null (the app then sets a default deadline — never guess one). Never a number or an expression.
 - No commitments → []`;
 
 export const URGENCY_SCORE_PROMPT = `You are assessing the urgency of an email.

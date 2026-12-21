@@ -76,7 +76,7 @@ describe("processPendingCommitments", () => {
     expect(h.getPendingScans).toHaveBeenCalledWith(5, ["a1"]);
   });
 
-  it("creates an auto task with no priority and no deadline when none is given", async () => {
+  it("creates an auto task with no priority and a 2-working-day deadline when none is given", async () => {
     h.extract.mockResolvedValue(answer({}));
     await processPendingCommitments();
     expect(h.insertTask).toHaveBeenCalledWith(expect.objectContaining({
@@ -84,7 +84,8 @@ describe("processPendingCommitments", () => {
       title: "Ricevere da Rossi i disegni",
       priority: "none",
       direction: "incoming",
-      dueDate: null,
+      // Friday 18 → Tuesday 22 (the weekend is skipped).
+      dueDate: Date.UTC(2026, 11, 22) / 1000,
       threadId: "th1",
       threadAccountId: "a1",
       source: "auto",
@@ -101,8 +102,26 @@ describe("processPendingCommitments", () => {
     expect(h.insertTask).not.toHaveBeenCalled();
     expect(h.rescheduleAutoTask).toHaveBeenCalledWith(
       "t1",
-      Math.floor(new Date(2027, 0, 15, 23, 59, 59).getTime() / 1000),
+      Date.UTC(2027, 0, 15) / 1000,
       expect.stringContaining("tasks.auto.rescheduledNote"),
+    );
+  });
+
+  it("keeps a deadline the mail gives", async () => {
+    h.extract.mockResolvedValue(answer({ due: "2026-12-21" }));
+    await processPendingCommitments();
+    expect(h.insertTask).toHaveBeenCalledWith(expect.objectContaining({
+      dueDate: Date.UTC(2026, 11, 21) / 1000,
+    }));
+  });
+
+  it("gives a postponement without a date the default deadline", async () => {
+    h.extract.mockResolvedValue(answer({ action: "reschedule", ref: 1 }));
+    await processPendingCommitments();
+    expect(h.rescheduleAutoTask).toHaveBeenCalledWith(
+      "t1",
+      Date.UTC(2026, 11, 22) / 1000,
+      expect.any(String),
     );
   });
 

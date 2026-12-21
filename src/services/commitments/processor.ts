@@ -10,7 +10,7 @@ import { useTaskStore } from "@/stores/taskStore";
 import { useUIStore } from "@/stores/uiStore";
 import { extractNewText } from "./newText";
 import { parseCommitments } from "./validate";
-import { toMs, isoDayLocal } from "./dates";
+import { toMs, isoDayLocal, defaultCommitmentDue, messageDayTimestamp } from "./dates";
 
 const MAX_ATTEMPTS = 3;
 
@@ -71,9 +71,11 @@ async function processRow(row: QueueRow): Promise<boolean> {
 
   const byRef = new Map(context.map((c) => [c.ref, c]));
   let changed = false;
-  const day = new Date(dateMs);
-  const messageDayStartS = Math.floor(new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime() / 1000);
-  for (const item of parseCommitments(raw, newText, context, messageDayStartS)) {
+  const messageDayStartS = messageDayTimestamp(dateMs);
+  // Every commitment carries a deadline: when the mail gives none, 2 working days from receipt.
+  const fallbackDue = defaultCommitmentDue(dateMs);
+  for (const parsed of parseCommitments(raw, newText, context, messageDayStartS)) {
+    const item = parsed.action === "maybe_done" || parsed.due != null ? parsed : { ...parsed, due: fallbackDue };
     if (item.action === "new") {
       // A retry after a failed write must not insert the same task twice.
       if (await autoTaskExists(row.message_key, item.evidence)) continue;
@@ -97,8 +99,8 @@ async function processRow(row: QueueRow): Promise<boolean> {
     if (!target?.taskId) continue;
     if (item.action === "reschedule") {
       const note = t("tasks.auto.rescheduledNote", {
-        from: target.due != null ? new Date(target.due * 1000).toLocaleDateString(locale) : "—",
-        to: item.due != null ? new Date(item.due * 1000).toLocaleDateString(locale) : "—",
+        from: target.due != null ? new Date(target.due * 1000).toLocaleDateString(locale, { timeZone: "UTC" }) : "—",
+        to: item.due != null ? new Date(item.due * 1000).toLocaleDateString(locale, { timeZone: "UTC" }) : "—",
         evidence: item.evidence,
         sender,
         date: dateLabel,

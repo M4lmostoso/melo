@@ -1,6 +1,7 @@
 import { extractTaskFromThread as aiExtract } from "./aiService";
 import type { DbMessage } from "@/services/db/messages";
 import type { TaskPriority, TaskDirection } from "@/services/db/tasks";
+import { dayTimestamp, defaultCommitmentDue } from "@/services/commitments/dates";
 
 export interface ExtractedTask {
   title: string;
@@ -13,33 +14,37 @@ export interface ExtractedTask {
 const VALID_PRIORITIES = new Set<TaskPriority>(["none", "low", "medium", "high", "urgent"]);
 const VALID_DIRECTIONS = new Set<TaskDirection>(["incoming", "outgoing"]);
 
-const DAY_S = 86_400;
+/** `d` (local calendar day) plus `days`, as a due-date value: the bare day, no time. */
+function dayAfter(d: Date, days: number): number {
+  return dayTimestamp(d.getFullYear(), d.getMonth(), d.getDate() + days);
+}
 
 /**
  * The model answers with a calendar date ("YYYY-MM-DD"), "ASAP" or null; the
- * timestamp is computed here. A date is due at the END of that local day, so a
- * task "by Friday" is not overdue on Friday morning. No deadline → 48 h, ASAP →
- * 24 h (the defaults the prompt used to make the model compute). A bare number
- * is still accepted as a Unix timestamp (seconds, or ms when it is that large).
+ * due date is computed here, and it is a DAY, never a time (`dayTimestamp`,
+ * like the task date picker). No deadline → 2 working days from now (the same
+ * rule as the commitment detector), ASAP → tomorrow. A bare number is still
+ * accepted as a Unix timestamp (seconds, or ms when it is that large) and
+ * reduced to its local day.
  */
 export function resolveDueDate(raw: unknown, nowMs: number = Date.now()): number {
-  const nowS = Math.floor(nowMs / 1000);
+  const now = new Date(nowMs);
   if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) {
-    return raw > 1e12 ? Math.floor(raw / 1000) : Math.floor(raw);
+    return dayAfter(new Date(raw > 1e12 ? raw : raw * 1000), 0);
   }
   if (typeof raw === "string") {
     const value = raw.trim();
-    if (/^asap$/i.test(value)) return nowS + DAY_S;
+    if (/^asap$/i.test(value)) return dayAfter(now, 1);
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
     if (m) {
-      const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59);
+      const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
       // Reject rollovers like 2026-02-31 → March 3rd.
-      if (d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3])) {
+      if (d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3])) {
         return Math.floor(d.getTime() / 1000);
       }
     }
   }
-  return nowS + 2 * DAY_S;
+  return defaultCommitmentDue(nowMs);
 }
 
 /**
