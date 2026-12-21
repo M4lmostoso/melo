@@ -4,6 +4,22 @@
 
 ---
 
+## [0.2.3](https://github.com/M4lmostoso/melo/compare/v0.2.2...v0.2.3) (2026-12-21)
+
+
+### Features
+
+* add archive view and move-to-inbox support ([db79ce7](https://github.com/M4lmostoso/melo/commit/db79ce726e83084189f974ef0803655959e4e41d))
+* add auto-label locking to prevent re-applying labels to user-modified threads ([ead0a97](https://github.com/M4lmostoso/melo/commit/ead0a97836920f0cabfefbb8893144cc24a96f72))
+* add support for standalone and mail-linked CalDAV calendar accounts ([e5c0b28](https://github.com/M4lmostoso/melo/commit/e5c0b288a9a4f5fff6f2f25caba7ffb46bc9d28d))
+* mark latest message unread when a snooze expires ([35f76db](https://github.com/M4lmostoso/melo/commit/35f76dbdd2f2e14b4b84bf185db64cb087cc0265))
+* sync thread auto tasks with trash state and undo actions ([52e1800](https://github.com/M4lmostoso/melo/commit/52e1800006d86cfe3fc77dc726781a724f6b085c))
+
+
+### Bug Fixes
+
+* insert added threads in correct folder order instead of prepending ([29aaf00](https://github.com/M4lmostoso/melo/commit/29aaf00946fb63f752095bd9f35c51bbf7df9418))
+
 ## [0.2.2](https://github.com/M4lmostoso/melo/compare/v0.2.1...v0.2.2) (2026-12-20)
 
 
