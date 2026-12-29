@@ -78,3 +78,8 @@ velo-*.tar.gz
 *.rpm
 *.src.rpm
 .build-count
+
+# Synthetic, test-only PEC CA tree and signatures (scripts/gen-pec-fixtures.sh)
+!src-tauri/tests/fixtures/pec/*
+# Bundled TSL-IT CA certificates (pec::trust_list), committed on purpose
+!src-tauri/resources/pec/*.pem

@@ -243,4 +243,19 @@ export const MIGRATIONS_LABELS = [
       ALTER TABLE messages ADD COLUMN is_pec_receipt INTEGER DEFAULT 0;
     `,
   },
+  {
+    version: 85,
+    description: "Cache of PEC envelope signature verdicts, one row per verified message",
+    sql: `
+      CREATE TABLE IF NOT EXISTS pec_verifications (
+        message_id TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL,
+        status TEXT NOT NULL,
+        detail_json TEXT NOT NULL,
+        verified_at INTEGER NOT NULL,
+        message_id_header TEXT,
+        raw_size INTEGER
+      );
+    `,
+  },
 ];

@@ -1,7 +1,8 @@
 import { decodeHtml } from "@/utils/sanitize";
 import type { EmailProvider, EmailFolder, SyncResult } from "./types";
 import type { ParsedMessage } from "../gmail/messageParser";
-import { buildImapConfig, buildSmtpConfig } from "../imap/imapConfigBuilder";
+import { buildSmtpConfig } from "../imap/imapConfigBuilder";
+import { buildFreshImapConfig } from "../imap/freshImapConfig";
 import { imapInitialSync, imapDeltaSync } from "../imap/imapSync";
 import { mapFolderToLabel, getLabelsForMessage, getSyncableFolders } from "../imap/folderMapper";
 import {
@@ -313,18 +314,12 @@ export class ImapSmtpProvider implements EmailProvider {
   }
 
   private async getImapConfig(): Promise<ImapConfig> {
-    const account = await this.getAccount();
-    if (account.auth_method === "oauth2") {
-      // OAuth accounts need a fresh token every time
-      const token = await ensureFreshToken(account);
-      return buildImapConfig(account, token);
-    }
     // Never cached: the account row is read on every call anyway, and a cached
     // config kept the OLD password after the user changed it in Settings —
     // every send/IMAP op kept failing with 535 until the app was restarted.
     // Each window (main, thread-*, compose-*) has its own provider instance,
     // so invalidating from the Settings window could never reach them all.
-    return buildImapConfig(account);
+    return buildFreshImapConfig(await this.getAccount());
   }
 
   /**

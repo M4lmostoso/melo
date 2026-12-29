@@ -848,6 +848,41 @@
       "failed": "Authentication failed",
       "unknown": "Authentication unknown"
     },
+    "pecSignature": {
+      "valid": "Provider signature verified",
+      "invalid": "Envelope altered after signing",
+      "untrusted": "Signer not recognised as a PEC provider",
+      "unverifiable": "Signature could not be verified",
+      "verifyAction": "Verify signature",
+      "checking": "Verifying…",
+      "retry": "Try again",
+      "whatItCertifies": "This signature belongs to the PEC provider ({provider}), not to the sender. It proves that the envelope's content (the provider's notice, the certification data and the attached original message) has not been changed since the provider issued it, and which provider issued it. It does not prove who wrote the message, and it does not cover the sender name, subject and date shown in the header: check them against the attached original.",
+      "whatItCertifiesNoProvider": "A PEC envelope is signed by the PEC provider, not by the sender. A valid signature proves that the envelope's content (the provider's notice, the certification data and the attached original message) is intact and which provider issued it. It does not prove who wrote the message, and it does not cover the sender name, subject and date shown in the header.",
+      "invalidDetail": "The content no longer matches the provider's signature: the envelope was changed after it was issued.",
+      "untrustedDetail": "The signature matches the content, but the certificate that made it is not one of a recognised PEC provider.",
+      "unverifiableDetail": "Melo could not check this signature ({reason}). This says nothing about whether the message is authentic.",
+      "signedAt": "Signed on {date}",
+      "reason": {
+        "fetch_failed": "the message could not be downloaded from the server",
+        "too_large": "the message is too large to check",
+        "not_signed": "the envelope carries no signature",
+        "malformed": "the signature or the message structure could not be read",
+        "unsupported_algorithm": "the signature uses an algorithm Melo does not support",
+        "no_signer_certificate": "the signer's certificate is missing",
+        "no_signed_attributes": "the signature lacks its signed attributes",
+        "no_trust_list": "the list of trusted certificates is not available",
+        "no_from": "the envelope's sender could not be determined",
+        "chain_too_complex": "the certificate chain is too complex to check",
+        "message_changed": "the message on the server has changed; open it again after the next sync"
+      },
+      "problem": {
+        "unknown_issuer": "the certificate does not lead to a recognised authority",
+        "other_address": "the certificate does not belong to the envelope's sender address",
+        "not_pec_provider_ca": "the certificate was not issued by AgID's authority for PEC providers",
+        "expired_at_signing": "the certificate had already expired when the envelope was signed",
+        "not_yet_valid_at_signing": "the certificate was not yet valid when the envelope was signed"
+      }
+    },
     "inlineAttachment": {
       "loading": "Loading...",
       "image": "Image"

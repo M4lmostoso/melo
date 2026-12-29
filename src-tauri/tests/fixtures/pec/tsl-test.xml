@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tsl:TrustServiceStatusList xmlns:tsl="http://uri.etsi.org/02231/v2#" xmlns:ds="http://www.w3.org/2000/09/xmldsig#">
+  <tsl:TrustServiceProviderList>
+    <tsl:TrustServiceProvider>
+      <tsl:TSPServices>
+        <tsl:TSPService>
+          <tsl:ServiceInformation>
+            <tsl:ServiceTypeIdentifier>http://uri.etsi.org/TrstSvc/Svctype/CA/QC</tsl:ServiceTypeIdentifier>
+            <tsl:ServiceDigitalIdentity>
+              <tsl:DigitalId>
+                <tsl:X509Certificate>
+MIIDADCCAeigAwIBAgIUQoZijnHKYtkqTJORoR70kt5JQv4wDQYJKoZIhvcNAQEL
+BQAwGDEWMBQGA1UEAwwNUEVDIFRlc3QgUm9vdDAeFw0yMDAxMDEwMDAwMDBaFw00
+NTAxMDEwMDAwMDBaMBgxFjAUBgNVBAMMDVBFQyBUZXN0IFJvb3QwggEiMA0GCSqG
+SIb3DQEBAQUAA4IBDwAwggEKAoIBAQDLHKbvr7ws3XyDOrwgcW0Mbm8n7o+k+6Vp
+OfZFr8m/32Ylb6kGrct9D7e0Bckiv8iQ8wBYch9GOVoPW1b4UPgP/EfVhB70F19X
+LyVvHxiV9tyzvkP+HRTdtkgBeorKq3+8QVp1P8SVshWm0Dw5baKEG/q4gwa+VkTK
+oQ84k8iEBWHakrKB/T+Wtvba06guoDxAREJVrHG6y3ElxdhnV+WQ/ncE/j+yRn43
+SclcVOoPN/bXss0XudtNb0ZYoxuY3fTt2P8VP03bVM8HmG1mBbdyzWDubEhN8oW6
+4MbS71JZ4NL5a9UH+L4ESgWDNreZ6zvTQJoH1T0gc2H2ITC02tIhAgMBAAGjQjBA
+MA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBRx30zk
+0lgtI7g0wfMdzLAxE6meozANBgkqhkiG9w0BAQsFAAOCAQEAxXDZ64WNAo6HmTh4
+gy1pLOPvP7jFoCRXxsQGZt4TECOkwCn7q30+qiVmSprxKI/kI9BWSrLP4CTtya75
+gQwXFjb5JRazwYaiiFKhsssNnknyClfzlBkludX2Eo8nyqT2nCEYr3nLmYNv5hYT
+/E5qJMJJsyOHfw7A/UjdjnOvJXrJS8J51//TK55Z2YI/9H78UK8z1LyY9ek3qmjB
+ejRDgKL1Lv2VRDSu4BPN04GZLIqaEupIrGTm/Xy7ygADmnO99AvvCa0kSMHf2Lpm
+S7leKi+xbQPRw/lX7xhf9zzOwI5l5zElvknyoygWCdIGZzxNx+Sztlv/ABOQqJeq
+7t/x+w==
+                </tsl:X509Certificate>
+              </tsl:DigitalId>
+            </tsl:ServiceDigitalIdentity>
+          </tsl:ServiceInformation>
+          <tsl:ServiceHistory>
+            <tsl:ServiceHistoryInstance>
+              <tsl:ServiceTypeIdentifier>http://uri.etsi.org/TrstSvc/Svctype/CA/PKC</tsl:ServiceTypeIdentifier>
+              <tsl:ServiceDigitalIdentity>
+                <tsl:DigitalId><tsl:X509SKI>AAAA</tsl:X509SKI></tsl:DigitalId>
+              </tsl:ServiceDigitalIdentity>
+            </tsl:ServiceHistoryInstance>
+          </tsl:ServiceHistory>
+        </tsl:TSPService>
+        <tsl:TSPService>
+          <tsl:ServiceInformation>
+            <tsl:ServiceTypeIdentifier>http://uri.etsi.org/TrstSvc/Svctype/TSA</tsl:ServiceTypeIdentifier>
+            <tsl:ServiceDigitalIdentity>
+              <tsl:DigitalId>
+                <tsl:X509Certificate>MIIDMDCCAhigAwIBAgIUYSFIJ8iZOTCTCScSF/iW6ikhdpIwDQYJKoZIhvcNAQELBQAwGDEWMBQGA1UEAwwNUEVDIFRlc3QgUm9vdDAeFw0yMDAxMDEwMDAwMDBaFw00NTAxMDEwMDAwMDBaMCQxEDAOBgNVBAoMB1Rlc3QgQ0ExEDAOBgNVBAMMB1Rlc3QgQ0EwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCcrkpCHDxfzBzxSzsx9l/N2zWy7WRzjHir4jNUUrOF08YzlV78L23+/tg1JbG75TxSV/ZiR3IimR1LKFF9yuATTNrALZmUc5yap7krAr36BgcgEFXHAqdYdNWgYHYGbMi+i0xv2Z30ge7iy4nRyr2gXpOMySuUWeoRZNeXYI1Y3WidkqFyJTtY92gDAsINVRWjacO4UE/6bEHaXR7hY6uZLMeIk9Peje5eg4PFbbFBEKE9DcY4s6YonMk2NZ76L2BbPyXZ0mKgfovA4vGFjiMJPdjsFZCRZ4jW4hdzySAlKlX9fOZNVEC/8lySjYyCSSRbqYxZax2MTds9FZvr4SFvAgMBAAGjZjBkMBIGA1UdEwEB/wQIMAYBAf8CAQAwDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBSk4rDyUh+vp52lZjEh1KPGqczbjTAfBgNVHSMEGDAWgBRx30zk0lgtI7g0wfMdzLAxE6meozANBgkqhkiG9w0BAQsFAAOCAQEAn9QWAYhX03wUAu9ErutlRdgdK8nA4IteLWzEI+6YXXb6Liaa9SMhJClx3cAdWycgcfb8Wex3Xr+UgbqRrY8/fCznC4CCKU8Tgzvy1qFtXGMNsp2N7eWhK/yiUoJPopNnlMz3p5lKR5zJH7/0xEo41N5Ljf6OBShZvbQXlAuTDzJqqP7QQGG4v3/XsTwFvYmg42L5C59/67/cLGYnbef10xkoVbubVHbjPWkvt0rgdINnGVRvPkr2rpyTdyq1yPY5n0jfJUXvVDi6UUHf/3oh4xqnYPDzxagQ9WUNyzx8Vw6oBht8bmLNO1IM+RTNw7gDiKYOmZhNMtrS1xs5iahyTQ==</tsl:X509Certificate>
+              </tsl:DigitalId>
+            </tsl:ServiceDigitalIdentity>
+          </tsl:ServiceInformation>
+        </tsl:TSPService>
+      </tsl:TSPServices>
+    </tsl:TrustServiceProvider>
+  </tsl:TrustServiceProviderList>
+  <ds:Signature>
+    <ds:KeyInfo><ds:X509Data><ds:X509Certificate>MIIDSzCCAjOgAwIBAgITBrvDiKoDaSQ1BwpHnOQeK+vEWDANBgkqhkiG9w0BAQsFADAYMRYwFAYDVQQDDA1QRUMgVGVzdCBSb290MB4XDTIwMDEwMTAwMDAwMFoXDTQ1MDEwMTAwMDAwMFowQDEmMCQGA1UECgwdQWdlbnppYSBwZXIgbCdJdGFsaWEgRGlnaXRhbGUxFjAUBgNVBAMMDUFnSUQgQ0ExIFRFU1QwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCflLhaqx3qsiXwpap+ClWpgRCTLxkRG9WVityl5Ln3O8WBPABSZBLlBRiYAXe3UfrF0aH17CO4KOHkbcEJZhCLouKgKyVY+GZGPnDTSzqwQXRVhjOdYwkEHolDGo2t8TfHtDJCWcrLdyJ0bKEB9Il8wYU9NaDUftJnwCUv5UYF/ImS76TgoNx7jHLzj38ZUdpn83K5505Yf0IVY4kMWrrhkhTLYSBFtRn6uRcyGtHaBxhQxhFeRczERtEAO3U7K74beTmMu8HEyOjO/iikFSXgPJ9iV869SzEgTS72jy40s3EN23w+zz0c1KfIypwp8R6xcemd/jbdPWgwmaCstb0PAgMBAAGjZjBkMBIGA1UdEwEB/wQIMAYBAf8CAQAwDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBTk0SZSihuE0POTTWgFeRzCjpZUPzAfBgNVHSMEGDAWgBRx30zk0lgtI7g0wfMdzLAxE6meozANBgkqhkiG9w0BAQsFAAOCAQEAlfO7gURiCKFtLS/lZ8khS5A+BTQXmfFr0JZyieqX11s8PJNZnjPwRrjNTt3/7jEgFJe73gd/E0iQkh3NS2iZBcHGgSO3aXd1VWHkRXNDsrWjbUY/QH/gGIxFtCLYRV+O5/u4aWnijgKsKjQsQmPSlXIAPS5YI8tYUI5KO8BcnDK1q79N8/54EUfswyndQPFZba9NHK9eFh63h1WDjdiHpxutWN/fPvwmK2kjxeLtURfjIBB6jKOy3DQQbq7n1Yfy4VQ4ZW7hzQqAVcRmWqfSiCCalS8lR1xWkkTHEgPARmfnc5avnEzl5utmofwx11fIdmB41yxXmViyOY352lHyrQ==</ds:X509Certificate></ds:X509Data></ds:KeyInfo>
+  </ds:Signature>
+</tsl:TrustServiceStatusList>

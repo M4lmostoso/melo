@@ -45,13 +45,26 @@ lettre = { version = "0.11", default-features = false, features = ["smtp-transpo
 base64 = "0.22"
 utf7-imap = "0.3"
 socket2 = "0.5"
-reqwest = { version = "0.12", default-features = false, features = ["native-tls", "json"] }
+reqwest = { version = "0.12", default-features = false, features = ["native-tls", "rustls-tls-webpki-roots", "json"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 rusqlite = "0.31"
 rayon = "1"
 # Accent folding for the attachment-name arm of ask_inbox_rust (already in the
 # tree through url/idna).
 unicode-normalization = "0.1"
+# PEC envelope signature verification (src/pec/).
+cms = "0.2"
+x509-cert = "0.2"
+der = "0.7"
+spki = "0.7"
+const-oid = "0.9"
+rsa = "0.9"
+p256 = { version = "0.13", features = ["ecdsa"] }
+p384 = { version = "0.13", features = ["ecdsa"] }
+sha1 = "0.10"
+sha2 = "0.10"
+signature = "2"
+quick-xml = "0.38"
 # OS keychain for the DB encryption key (macOS Keychain / Windows Credential
 # Manager). No Linux store feature on purpose: there keyring returns an error
 # and crypto.ts falls back to the legacy melo.key file.

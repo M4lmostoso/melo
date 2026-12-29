@@ -8,6 +8,7 @@ import type { DbMessage } from "@/services/db/messages";
 import type { DbAttachment } from "@/services/db/attachments";
 import { MailMinus, Reply, ReplyAll, Forward, Trash2, Paperclip, ShieldAlert } from "lucide-react";
 import { AuthBadge } from "./AuthBadge";
+import { PecSignatureBadge } from "./PecSignatureBadge";
 import { AuthWarningBanner } from "./AuthWarningBanner";
 import { UnconfirmedSendBanner, UnconfirmedSendBadge } from "./UnconfirmedSendBanner";
 import { isCalendarInvite } from "@/utils/fileTypeHelpers";
@@ -419,6 +420,7 @@ export const MessageItem = memo(forwardRef<HTMLDivElement, MessageItemProps>(fun
                     fromDisplay
                   )}
                   <AuthBadge authResults={message.auth_results} fromAddress={message.from_address} />
+                  <PecSignatureBadge message={message} account={account} opened={expanded} />
                   {message.send_unconfirmed === 1 && <UnconfirmedSendBadge />}
                   {message.is_spam === 1 && (
                     <span

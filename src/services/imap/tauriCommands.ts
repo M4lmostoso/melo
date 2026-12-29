@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import type { PecVerdict } from '../pec/pecVerification';
 
 // ---------- IMAP types ----------
 
@@ -474,6 +475,20 @@ export async function imapFetchRawMessageBase64(
   uid: number
 ): Promise<string> {
   return invoke<string>('imap_fetch_raw_message_base64', { config, folder, uid });
+}
+
+/**
+ * Verify a PEC envelope's signature on the original bytes. Rust always
+ * resolves to a verdict; only an IPC failure rejects.
+ */
+export async function pecVerifyMessage(
+  config: ImapConfig,
+  folder: string,
+  uid: number,
+  expectedMessageId: string | null,
+  expectedSize: number | null
+): Promise<PecVerdict> {
+  return invoke<PecVerdict>('pec_verify_message', { config, folder, uid, expectedMessageId, expectedSize });
 }
 
 /**

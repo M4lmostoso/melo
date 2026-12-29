@@ -848,6 +848,41 @@
       "failed": "Autenticazione fallita",
       "unknown": "Autenticazione sconosciuta"
     },
+    "pecSignature": {
+      "valid": "Firma del gestore verificata",
+      "invalid": "Busta alterata dopo la firma",
+      "untrusted": "Firmatario non riconosciuto come gestore PEC",
+      "unverifiable": "Impossibile verificare la firma",
+      "verifyAction": "Verifica firma",
+      "checking": "Verifica in corso…",
+      "retry": "Riprova",
+      "whatItCertifies": "Questa firma è del gestore PEC ({provider}), non del mittente. Garantisce che il contenuto della busta (l'avviso del gestore, i dati di certificazione e il messaggio originale allegato) non è stato modificato dopo l'emissione e da quale gestore proviene. Non garantisce chi ha scritto il messaggio e non copre il mittente, l'oggetto e la data mostrati nell'intestazione: confrontali con il messaggio originale allegato.",
+      "whatItCertifiesNoProvider": "La busta PEC è firmata dal gestore PEC, non dal mittente. Una firma valida garantisce che il contenuto della busta (l'avviso del gestore, i dati di certificazione e il messaggio originale allegato) è integro e da quale gestore proviene. Non garantisce chi ha scritto il messaggio e non copre il mittente, l'oggetto e la data mostrati nell'intestazione.",
+      "invalidDetail": "Il contenuto non corrisponde più alla firma del gestore: la busta è stata modificata dopo l'emissione.",
+      "untrustedDetail": "La firma corrisponde al contenuto, ma il certificato che l'ha apposta non risulta di un gestore PEC riconosciuto.",
+      "unverifiableDetail": "Melo non è riuscito a controllare questa firma ({reason}). Questo non dice nulla sull'autenticità del messaggio.",
+      "signedAt": "Firmata il {date}",
+      "reason": {
+        "fetch_failed": "non è stato possibile scaricare il messaggio dal server",
+        "too_large": "il messaggio è troppo grande per essere controllato",
+        "not_signed": "la busta non contiene una firma",
+        "malformed": "la firma o la struttura del messaggio non sono leggibili",
+        "unsupported_algorithm": "la firma usa un algoritmo che Melo non supporta",
+        "no_signer_certificate": "manca il certificato del firmatario",
+        "no_signed_attributes": "la firma è priva degli attributi firmati",
+        "no_trust_list": "l'elenco dei certificati fidati non è disponibile",
+        "no_from": "non è stato possibile determinare il mittente della busta",
+        "chain_too_complex": "la catena dei certificati è troppo complessa da controllare",
+        "message_changed": "il messaggio sul server è cambiato; riaprilo dopo la prossima sincronizzazione"
+      },
+      "problem": {
+        "unknown_issuer": "il certificato non risale a un'autorità riconosciuta",
+        "other_address": "il certificato non appartiene all'indirizzo mittente della busta",
+        "not_pec_provider_ca": "il certificato non è stato emesso dall'autorità di AgID per i gestori PEC",
+        "expired_at_signing": "il certificato era già scaduto al momento della firma",
+        "not_yet_valid_at_signing": "il certificato non era ancora valido al momento della firma"
+      }
+    },
     "inlineAttachment": {
       "loading": "Caricamento...",
       "image": "Immagine"

@@ -1076,6 +1076,20 @@ export const HELP_CATEGORIES: HelpCategory[] = [
         ],
       },
       {
+        id: "pec-signature",
+        icon: FileSignature,
+        title: "PEC envelope signature",
+        summary: "Check the certified-mail provider's signature on PEC envelopes and receipts.",
+        description:
+          "On IMAP accounts with PEC mode on, envelopes and receipts from posta-certificata@ addresses carry a shield next to the sender. A PEC envelope is signed by the PEC provider, not by the sender. A valid signature proves that the envelope's content (the provider's notice, the certification data and the attached original message) is intact and which provider issued it. It does not prove who wrote the message, and it does not cover the sender name, subject and date shown in the header.",
+        tips: [
+          { text: "Green: provider signature verified. Orange: the signer is not recognised as a PEC provider. Red: the envelope was altered after signing." },
+          { text: "Grey: Melo could not check the signature. This says nothing about whether the message is authentic." },
+          { text: "Click the shield to read the details." },
+          { text: "Messages over 25 MB are checked only when you click Verify signature." },
+        ],
+      },
+      {
         id: "remote-image-blocking",
         icon: ImageOff,
         title: "Remote image blocking",

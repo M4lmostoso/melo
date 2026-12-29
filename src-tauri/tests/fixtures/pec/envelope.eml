@@ -1,0 +1,93 @@
+From: "Per conto di: mario@pec.example.it" <posta-certificata@pec.example.it>
+To: anna@pec.example.it
+Subject: POSTA CERTIFICATA: Prova
+Date: Tue, 29 Dec 2026 10:00:00 +0100
+Message-ID: <opec-test.1@pec.example.it>
+MIME-Version: 1.0
+Content-Type: multipart/signed; protocol="application/pkcs7-signature"; micalg=sha-256; boundary="signed-boundary"
+
+This is an S/MIME signed message
+
+--signed-boundary
+Content-Type: multipart/mixed; boundary="mixed-boundary"
+
+--mixed-boundary
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Messaggio di posta certificata di prova.
+--mixed-boundary
+Content-Type: application/xml; name="daticert.xml"
+Content-Disposition: inline; filename="daticert.xml"
+
+<?xml version="1.0" encoding="UTF-8"?>
+<postacert tipo="posta-certificata" errore="nessuno"><intestazione><mittente>mario@pec.example.it</mittente></intestazione></postacert>
+--mixed-boundary
+Content-Type: message/rfc822; name="postacert.eml"
+Content-Disposition: inline; filename="postacert.eml"
+
+From: mario@pec.example.it
+To: anna@pec.example.it
+Subject: Prova
+
+Corpo del messaggio originale.
+--mixed-boundary--
+
+--signed-boundary
+Content-Type: application/pkcs7-signature; name="smime.p7s"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="smime.p7s"
+
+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
+Lz9kZ5soWQAAAAAAAA==
+
+--signed-boundary--

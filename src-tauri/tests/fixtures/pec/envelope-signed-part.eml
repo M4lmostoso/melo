@@ -1,0 +1,23 @@
+Content-Type: multipart/mixed; boundary="mixed-boundary"
+
+--mixed-boundary
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Messaggio di posta certificata di prova.
+--mixed-boundary
+Content-Type: application/xml; name="daticert.xml"
+Content-Disposition: inline; filename="daticert.xml"
+
+<?xml version="1.0" encoding="UTF-8"?>
+<postacert tipo="posta-certificata" errore="nessuno"><intestazione><mittente>mario@pec.example.it</mittente></intestazione></postacert>
+--mixed-boundary
+Content-Type: message/rfc822; name="postacert.eml"
+Content-Disposition: inline; filename="postacert.eml"
+
+From: mario@pec.example.it
+To: anna@pec.example.it
+Subject: Prova
+
+Corpo del messaggio originale.
+--mixed-boundary--

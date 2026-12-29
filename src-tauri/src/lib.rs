@@ -30,6 +30,7 @@ use tauri_plugin_autostart::MacosLauncher;
 mod commands;
 mod imap;
 mod oauth;
+mod pec;
 mod spellcheck;
 pub mod smtp;
 mod vector_search;
@@ -488,6 +489,7 @@ pub fn run() {
             commands::imap_fetch_message_body,
             commands::imap_fetch_raw_message,
             commands::imap_fetch_raw_message_base64,
+            pec::command::pec_verify_message,
             commands::imap_set_flags,
             commands::imap_move_messages,
             commands::imap_delete_messages,

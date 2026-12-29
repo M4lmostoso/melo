@@ -39,7 +39,7 @@ Melo follows a **three-layer architecture** with clear separation of concerns.
 ## Data Flow
 
 1. **Sync** -- Background sync every 60s. Gmail accounts use Gmail History API (delta sync, falls back to full sync if history expires ~30 days). IMAP accounts use UIDVALIDITY/last_uid tracking for efficient delta sync.
-2. **Storage** -- All messages, threads, labels, contacts, calendar events, and AI results stored in local SQLite (42 tables) with FTS5 full-text indexing.
+2. **Storage** -- All messages, threads, labels, contacts, calendar events, and AI results stored in local SQLite (43 tables) with FTS5 full-text indexing.
 3. **State** -- Ten Zustand stores manage UI state. No middleware, no persistence needed -- ephemeral state rebuilds from SQLite on startup.
 4. **Rendering** -- Email HTML is sanitized with DOMPurify and rendered in sandboxed iframes. Remote images blocked by default.
 5. **Background services** -- Multiple interval checkers run continuously: sync (60s), snooze (60s), scheduled send (60s), follow-up reminders (60s), newsletter bundles (60s), offline queue processor (30s), attachment pre-cache (15min), and update checker.
@@ -124,7 +124,8 @@ melo/
 │   └── styles/               # Tailwind CSS v4 globals
 ├── src-tauri/
 │   ├── src/                  # Rust backend (tray, OAuth, splash, single-instance,
-│   │   │                     # IMAP client, SMTP client, spellcheck.rs, Tauri commands)
+│   │   │                     # IMAP client, SMTP client, spellcheck.rs, pec/, Tauri commands)
+│   ├── resources/pec/        # Bundled TSL-IT CA certificates (fallback trust anchors)
 │   ├── capabilities/         # Tauri v2 permissions
 │   └── icons/                # App icons (all platforms)
 ├── docs/                     # Documentation
@@ -141,13 +142,14 @@ The Rust layer (`src-tauri/src/`) handles system integration and performance-cri
 - **OAuth server** -- Localhost PKCE server on port 17248
 - **IMAP client** (`imap/`) -- Full IMAP protocol via `async-imap` + `mail-parser`. Supports TLS/STARTTLS/plain, XOAuth2 auth. Operations: FETCH, STORE, MOVE, DELETE, APPEND, LIST, STATUS
 - **SMTP client** (`smtp/`) -- Email sending via `lettre`. Supports TLS/STARTTLS/plain. Parses RFC 2822 envelopes
+- **PEC signature verifier** (`pec/`) -- Verifies the provider's S/MIME signature on PEC envelopes and receipts from the original server bytes: `mime_raw.rs` (cuts the signed part without re-serialising), `ber.rs` (BER→DER), `cms_verify.rs` (CMS/PKCS#7, RSA PKCS#1/PSS, ECDSA P-256/P-384), `chain.rs` (path to a TSL-IT anchor at signing time, AgID issuer + `posta-certificata@` address match), `trust_list.rs` (TSL-IT download over rustls/webpki roots, 7-day cache in `<app_data>/pec/`, bundled fallback), `command.rs` (`pec_verify_message`). Four verdicts: `valid`, `invalid_signature`, `untrusted_certificate`, `unverifiable`
 - **Splash screen** -- Shown during initialization, closed when ready
 - **Single instance** -- Prevents duplicate app windows, forwards deep link args
 - **Minimize to tray** -- Hides on close instead of quitting
 - **Custom titlebar** -- Overlay on macOS, frameless on Windows/Linux
 - **Windows AUMID** -- Set for proper notification identity
 
-**Tauri commands:** `start_oauth_server`, `oauth_exchange_token`, `oauth_refresh_token`, `close_splashscreen`, `set_tray_tooltip`, `open_devtools`, 38 IMAP commands (`imap_test_connection`, `imap_list_folders`, `imap_fetch_messages`, `imap_fetch_new_uids`, `imap_search_all_uids`, `imap_fetch_message_body`, `imap_fetch_raw_message`, `imap_set_flags`, `imap_move_messages`, `imap_delete_messages`, `imap_get_folder_status`, `imap_fetch_attachment`, `imap_append_message`, `imap_search_folder`, `imap_sync_folder`, `imap_raw_fetch_diagnostic`, `imap_fetch_list_headers`, `imap_delta_check`, …), 2 SMTP commands (`smtp_send_email`, `smtp_test_connection`), 7 spell-check commands (`spell_check_paragraphs`, `spell_suggest`, `spell_detect_language`, `spell_learn`, `spell_ignore`, `spell_open_document`, `spell_close_document`; macOS only, stubs elsewhere)
+**Tauri commands:** `start_oauth_server`, `oauth_exchange_token`, `oauth_refresh_token`, `close_splashscreen`, `set_tray_tooltip`, `open_devtools`, 38 IMAP commands (`imap_test_connection`, `imap_list_folders`, `imap_fetch_messages`, `imap_fetch_new_uids`, `imap_search_all_uids`, `imap_fetch_message_body`, `imap_fetch_raw_message`, `imap_set_flags`, `imap_move_messages`, `imap_delete_messages`, `imap_get_folder_status`, `imap_fetch_attachment`, `imap_append_message`, `imap_search_folder`, `imap_sync_folder`, `imap_raw_fetch_diagnostic`, `imap_fetch_list_headers`, `imap_delta_check`, …), 2 SMTP commands (`smtp_send_email`, `smtp_test_connection`), 1 PEC command (`pec_verify_message`), 7 spell-check commands (`spell_check_paragraphs`, `spell_suggest`, `spell_detect_language`, `spell_learn`, `spell_ignore`, `spell_open_document`, `spell_close_document`; macOS only, stubs elsewhere)
 
 **Plugins (14):** sql, notification, opener, log, dialog, fs, http, single-instance, autostart, deep-link, global-shortcut, updater, process, os
 
@@ -159,7 +161,7 @@ All business logic lives in `src/services/` as plain async functions (except `Gm
 
 | Service | Description |
 |---------|-------------|
-| `db/` | SQLite queries, migrations (83 versions), FTS5 search |
+| `db/` | SQLite queries, migrations (85 versions), FTS5 search |
 | `email/` | EmailProvider abstraction, provider factory, Gmail/IMAP adapters |
 | `gmail/` | Gmail client, token management, sync engine |
 | `imap/` | IMAP sync, folder-to-label mapping, auto-discovery, Tauri command wrappers |
@@ -175,6 +177,7 @@ All business logic lives in `src/services/` as plain async functions (except `Gm
 | `snooze/` | Snooze & scheduled send background checkers |
 | `commitments/` | Automatic commitment extraction: scanner, local prefilter, new-text extraction, evidence validation, checker |
 | `followup/` | Follow-up reminder checker |
+| `pec/` | PEC receipt detection (`pecReceipts.ts`) and envelope signature verdicts (`pecVerification.ts`: eligibility, fingerprinted cache in `pec_verifications`, in-flight dedup) |
 | `bundles/` | Newsletter bundling with delivery schedules |
 | `notifications/` | OS notifications with VIP filtering |
 | `contacts/` | Gravatar integration |
@@ -207,9 +210,9 @@ Ten Zustand stores manage ephemeral UI state:
 
 ## Database
 
-SQLite via Tauri SQL plugin. 83 migrations (version-tracked in `_migrations`, transactional), 42 tables total.
+SQLite via Tauri SQL plugin. 85 migrations (version-tracked in `_migrations`, transactional), 43 tables total.
 
-Key tables: `accounts` (with `provider` "gmail_api"|"imap", IMAP/SMTP fields, encrypted `imap_password`, optional `imap_username`), `messages` (FTS5 index `messages_fts`, `auth_results`, IMAP headers, `imap_uid`, `imap_folder`), `threads` (`is_pinned`, `is_muted`), `thread_labels`, `labels` (`imap_folder_path`, `imap_special_use`), `contacts`, `attachments` (`imap_part_id`, `cached_at`, `cache_size`), `filter_rules` (criteria/actions as JSON), `scheduled_emails`, `templates`, `signatures`, `image_allowlist`, `settings` (key-value), `ai_cache`, `thread_categories`, `calendar_events`, `follow_up_reminders`, `notification_vips`, `unsubscribe_actions`, `bundle_rules`, `bundled_threads`, `send_as_aliases`, `smart_folders`, `link_scan_results`, `phishing_allowlist`, `quick_steps`, `folder_sync_state` (IMAP UIDVALIDITY/last_uid/modseq tracking), `pending_operations` (offline queue with retry/backoff), `local_drafts` (schema exists, unused at code level — superseded by two-tier draft system in `messages`), `deleted_imap_uids` (tombstone — prevents re-import of deleted messages during sync), `imap_unfetchable_uids` (skip-list for UIDs the server lists but won't serve — `reason` 'error'|'duplicate', `ignored` flag excludes an entry from the sidebar sync warning), `draft_kill_list` (RFC Message-IDs of server drafts the app deliberately deleted — the sync sweeps re-imported phantom copies after a DavMail/Exchange UID renumber defeats the UID-targeted EXPUNGE), `writing_style_profiles`, `tasks` (priorities, subtasks, recurrence; `source` manual|auto, `evidence`, `done_hint_*` for automatic commitment tasks), `task_tags`, `commitment_scan_queue` (messages seen by the commitment scanner, keyed per local row, dedup by RFC Message-ID), `auto_task_tombstones` (deleted auto tasks, so a postponement never recreates them), `smart_label_rules`, `_migrations`.
+Key tables: `accounts` (with `provider` "gmail_api"|"imap", IMAP/SMTP fields, encrypted `imap_password`, optional `imap_username`), `messages` (FTS5 index `messages_fts`, `auth_results`, IMAP headers, `imap_uid`, `imap_folder`), `threads` (`is_pinned`, `is_muted`), `thread_labels`, `labels` (`imap_folder_path`, `imap_special_use`), `contacts`, `attachments` (`imap_part_id`, `cached_at`, `cache_size`), `filter_rules` (criteria/actions as JSON), `scheduled_emails`, `templates`, `signatures`, `image_allowlist`, `settings` (key-value), `ai_cache`, `thread_categories`, `calendar_events`, `follow_up_reminders`, `notification_vips`, `unsubscribe_actions`, `bundle_rules`, `bundled_threads`, `send_as_aliases`, `smart_folders`, `link_scan_results`, `phishing_allowlist`, `quick_steps`, `folder_sync_state` (IMAP UIDVALIDITY/last_uid/modseq tracking), `pending_operations` (offline queue with retry/backoff), `local_drafts` (schema exists, unused at code level — superseded by two-tier draft system in `messages`), `deleted_imap_uids` (tombstone — prevents re-import of deleted messages during sync), `imap_unfetchable_uids` (skip-list for UIDs the server lists but won't serve — `reason` 'error'|'duplicate', `ignored` flag excludes an entry from the sidebar sync warning), `draft_kill_list` (RFC Message-IDs of server drafts the app deliberately deleted — the sync sweeps re-imported phantom copies after a DavMail/Exchange UID renumber defeats the UID-targeted EXPUNGE), `writing_style_profiles`, `tasks` (priorities, subtasks, recurrence; `source` manual|auto, `evidence`, `done_hint_*` for automatic commitment tasks), `task_tags`, `commitment_scan_queue` (messages seen by the commitment scanner, keyed per local row, dedup by RFC Message-ID), `auto_task_tombstones` (deleted auto tasks, so a postponement never recreates them), `pec_verifications` (PEC envelope signature verdicts, keyed by local message id and fingerprinted by `message_id_header` + `raw_size`; `unverifiable` is never stored), `smart_label_rules`, `_migrations`.
 
 ## Startup Sequence
 

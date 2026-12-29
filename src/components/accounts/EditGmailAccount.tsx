@@ -61,6 +61,7 @@ export function EditGmailAccount({
         includeInGlobal: a.include_in_global !== 0,
         sortOrder: a.sort_order ?? 0,
         label: a.label ?? null,
+        pecEnabled: a.pec_enabled === 1,
       })),
       useAccountStore.getState().activeAccountId ?? undefined,
     );
