@@ -1,5 +1,22 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Trash2, Pencil, ChevronUp, ChevronDown, Check, X, Users } from "lucide-react";
+import { Trash2, Pencil, ChevronUp, ChevronDown, Check, X, Users, GripVertical } from "lucide-react";
+import {
+  DndContext,
+  PointerSensor,
+  KeyboardSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { t } from "@/i18n";
 import { useAccountStore } from "@/stores/accountStore";
 import { useClickOutside } from "@/hooks/useClickOutside";
@@ -82,34 +99,55 @@ export function LabelEditor() {
     }
   }, [deleteLabel, editingId, resetForm, isAllAccounts, loadAllAccountLabels, loadLabels, selectedAccountId, accounts]);
 
-  const handleMoveUp = useCallback(async (label: Label, _index: number) => {
-    // Reorder only within the same account group
-    const group = visibleLabels.filter((l) => l.accountId === label.accountId);
-    const groupIndex = group.findIndex((l) => l.id === label.id);
-    if (groupIndex === 0) return;
-    const newOrder = group.map((l) => l.id);
-    [newOrder[groupIndex - 1], newOrder[groupIndex]] = [newOrder[groupIndex]!, newOrder[groupIndex - 1]!];
-    await reorderLabels(label.accountId, newOrder);
+  // Persist a new order for one account's labels. Reordering never crosses
+  // accounts: every DnD context and every arrow works inside one account group.
+  const applyOrder = useCallback(async (accountId: string, newOrder: string[]) => {
+    setError(null);
+    try {
+      await reorderLabels(accountId, newOrder);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
     if (isAllAccounts) {
       loadAllAccountLabels(accounts.map((a) => a.id));
     } else {
       loadLabels(selectedAccountId);
     }
-  }, [visibleLabels, reorderLabels, isAllAccounts, loadAllAccountLabels, loadLabels, selectedAccountId, accounts]);
+  }, [reorderLabels, isAllAccounts, loadAllAccountLabels, loadLabels, selectedAccountId, accounts]);
+
+  const groupIds = useCallback(
+    (accountId: string) => visibleLabels.filter((l) => l.accountId === accountId).map((l) => l.id),
+    [visibleLabels],
+  );
+
+  const handleMoveUp = useCallback(async (label: Label, _index: number) => {
+    const ids = groupIds(label.accountId);
+    const i = ids.indexOf(label.id);
+    if (i <= 0) return;
+    await applyOrder(label.accountId, arrayMove(ids, i, i - 1));
+  }, [groupIds, applyOrder]);
 
   const handleMoveDown = useCallback(async (label: Label, _index: number) => {
-    const group = visibleLabels.filter((l) => l.accountId === label.accountId);
-    const groupIndex = group.findIndex((l) => l.id === label.id);
-    if (groupIndex >= group.length - 1) return;
-    const newOrder = group.map((l) => l.id);
-    [newOrder[groupIndex], newOrder[groupIndex + 1]] = [newOrder[groupIndex + 1]!, newOrder[groupIndex]!];
-    await reorderLabels(label.accountId, newOrder);
-    if (isAllAccounts) {
-      loadAllAccountLabels(accounts.map((a) => a.id));
-    } else {
-      loadLabels(selectedAccountId);
-    }
-  }, [visibleLabels, reorderLabels, isAllAccounts, loadAllAccountLabels, loadLabels, selectedAccountId, accounts]);
+    const ids = groupIds(label.accountId);
+    const i = ids.indexOf(label.id);
+    if (i < 0 || i >= ids.length - 1) return;
+    await applyOrder(label.accountId, arrayMove(ids, i, i + 1));
+  }, [groupIds, applyOrder]);
+
+  const handleDragEnd = useCallback((accountId: string, event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const ids = groupIds(accountId);
+    const from = ids.indexOf(String(active.id));
+    const to = ids.indexOf(String(over.id));
+    if (from < 0 || to < 0) return;
+    void applyOrder(accountId, arrayMove(ids, from, to));
+  }, [groupIds, applyOrder]);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   const editingLabel = editingId ? visibleLabels.find((l) => l.id === editingId) ?? null : null;
 
@@ -206,6 +244,12 @@ export function LabelEditor() {
                 <p className="text-[0.7rem] font-medium text-text-tertiary uppercase tracking-wider mb-1.5 px-1">
                   {account.label ?? account.displayName ?? account.email}
                 </p>
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={(e) => handleDragEnd(account.id, e)}
+                >
+                <SortableContext items={groupLabels.map((l) => l.id)} strategy={verticalListSortingStrategy}>
                 <div className="space-y-1.5">
                   {groupLabels.map((label, index) => (
                     <LabelRow
@@ -224,6 +268,8 @@ export function LabelEditor() {
                     />
                   ))}
                 </div>
+                </SortableContext>
+                </DndContext>
               </div>
             ))}
           </div>
@@ -234,6 +280,12 @@ export function LabelEditor() {
           {visibleLabels.length === 0 && !showForm && (
             <p className="text-sm text-text-tertiary">{t("settings.labelEditor.noLabels")}</p>
           )}
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={(e) => handleDragEnd(selectedAccountId, e)}
+          >
+          <SortableContext items={visibleLabels.map((l) => l.id)} strategy={verticalListSortingStrategy}>
           <div className="space-y-1.5">
             {visibleLabels.map((label, index) => (
               <LabelRow
@@ -252,6 +304,8 @@ export function LabelEditor() {
               />
             ))}
           </div>
+          </SortableContext>
+          </DndContext>
           {showForm && !editingId && selectedAccountId && selectedAccountId !== ALL_ACCOUNTS ? (
             <LabelForm accountId={selectedAccountId} onDone={resetForm} />
           ) : !showForm && selectedAccountId !== ALL_ACCOUNTS && (
@@ -288,10 +342,31 @@ function LabelRow({
   label, index, total, isEditing, editingLabel, accountColor,
   onEdit, onDelete, onMoveUp, onMoveDown, onFormDone,
 }: LabelRowProps) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
+    useSortable({ id: label.id });
   return (
-    <div>
-      <div className="flex items-center justify-between py-2 px-3 bg-bg-secondary rounded-md">
+    <div
+      ref={setNodeRef}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        opacity: isDragging ? 0.5 : 1,
+        position: "relative",
+        zIndex: isDragging ? 10 : undefined,
+      }}
+    >
+      <div className="flex items-center justify-between py-2 pl-1 pr-3 bg-bg-secondary rounded-md">
         <div className="flex items-center gap-2 flex-1 min-w-0">
+          <button
+            ref={setActivatorNodeRef}
+            {...attributes}
+            {...listeners}
+            className="p-0.5 text-text-tertiary/40 hover:text-text-tertiary transition-colors cursor-grab active:cursor-grabbing touch-none shrink-0"
+            aria-label={t("settings.labelEditor.dragToReorder")}
+            title={t("settings.labelEditor.dragToReorder")}
+          >
+            <GripVertical size={13} />
+          </button>
           {label.colorBg ? (
             <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: label.colorBg }} />
           ) : (

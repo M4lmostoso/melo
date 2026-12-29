@@ -1157,7 +1157,8 @@
       "moveDown": "Sposta giù",
       "editLabel": "Modifica etichetta",
       "deleteLabel": "Elimina etichetta",
-      "allAccounts": "Tutti gli account"
+      "allAccounts": "Tutti gli account",
+      "dragToReorder": "Trascina per riordinare"
     },
     "signatureEditor": {
       "title": "Firme",

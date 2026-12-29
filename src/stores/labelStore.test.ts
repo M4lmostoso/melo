@@ -193,6 +193,27 @@ describe("labelStore", () => {
     expect(mockGetUserLabels).toHaveBeenCalledWith("acc1");
   });
 
+  it("shows the new order before the DB write completes", async () => {
+    const mk = (id: string, sortOrder: number) => ({
+      id, accountId: "acc1", name: id, type: "user", colorBg: null, colorFg: null, sortOrder,
+    });
+    useLabelStore.setState({
+      labels: [mk("A", 0), mk("B", 1), mk("C", 2)],
+      allAccountLabels: { acc1: [mk("A", 0), mk("B", 1), mk("C", 2)] },
+    });
+    let release!: () => void;
+    mockUpdateUserSortOrder.mockReturnValue(new Promise<void>((r) => { release = r; }));
+    mockUpdateSortOrder.mockResolvedValue(undefined);
+    mockGetUserLabels.mockResolvedValue([]);
+    mockGetLabels.mockResolvedValue([]);
+
+    const done = useLabelStore.getState().reorderLabels("acc1", ["C", "A", "B"]);
+    expect(useLabelStore.getState().labels.map((l) => l.id)).toEqual(["C", "A", "B"]);
+    expect(useLabelStore.getState().allAccountLabels.acc1!.map((l) => l.id)).toEqual(["C", "A", "B"]);
+    release();
+    await done;
+  });
+
   it("should reorder labels by updating sort order in DB", async () => {
     mockUpdateSortOrder.mockResolvedValue(undefined);
     mockUpdateUserSortOrder.mockResolvedValue(undefined);

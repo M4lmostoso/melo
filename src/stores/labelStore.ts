@@ -314,6 +314,19 @@ export const useLabelStore = create<LabelState>((set, get) => ({
 
   reorderLabels: async (accountId, labelIds) => {
     const labelOrders = labelIds.map((id, index) => ({ id, sortOrder: index }));
+    // Optimistic: show the new order at once, so a dropped row does not snap
+    // back to its old place while the write and the reload run.
+    const rank = new Map(labelIds.map((id, index) => [id, index]));
+    const reorder = (list: Label[]) =>
+      [...list]
+        .map((l) => (rank.has(l.id) ? { ...l, sortOrder: rank.get(l.id)! } : l))
+        .sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
+    set((s) => ({
+      labels: s.labels.some((l) => l.accountId === accountId) ? reorder(s.labels) : s.labels,
+      allAccountLabels: s.allAccountLabels[accountId]
+        ? { ...s.allAccountLabels, [accountId]: reorder(s.allAccountLabels[accountId]!) }
+        : s.allAccountLabels,
+    }));
     await updateUserLabelSortOrder(accountId, labelOrders);
     // Keep labels table sort_order in sync for Gmail
     if (isGmailAccount(accountId)) {

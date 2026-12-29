@@ -1157,7 +1157,8 @@
       "moveDown": "Move down",
       "editLabel": "Edit label",
       "deleteLabel": "Delete label",
-      "allAccounts": "All accounts"
+      "allAccounts": "All accounts",
+      "dragToReorder": "Drag to reorder"
     },
     "signatureEditor": {
       "title": "Signatures",
