@@ -2003,13 +2003,18 @@ async function reconcileOrphanMessages(accountId: string): Promise<void> {
  * JWZ algorithm on the complete set, and merges any groups whose messages are
  * currently spread across more than one thread_id.
  */
-async function reconcileFragmentedThreads(accountId: string): Promise<number> {
+export async function reconcileFragmentedThreads(accountId: string): Promise<number> {
   const { getDb } = await import("../db/connection");
   const db = await getDb();
   const account = await getAccount(accountId);
   if (!account) return 0;
 
-  type MsgRow = {
+  // Every column here is in idx_messages_threading, so SQLite answers from the
+  // index alone. One column more and it reads each message's row — and, for the
+  // ones stored after the bodies, the whole body: 42,500 scattered pages and
+  // 3-5 s per account, several times an hour. What only a few messages need is
+  // loaded by loadDetails below.
+  type HeaderRow = {
     id: string;
     message_id_header: string | null;
     in_reply_to_header: string | null;
@@ -2017,6 +2022,9 @@ async function reconcileFragmentedThreads(accountId: string): Promise<number> {
     subject: string | null;
     date: number;
     thread_id: string;
+  };
+  type DetailRow = {
+    id: string;
     snippet: string | null;
     is_read: number;
     is_starred: number;
@@ -2025,11 +2033,27 @@ async function reconcileFragmentedThreads(accountId: string): Promise<number> {
     to_addresses: string | null;
     raw_size: number | null;
   };
+  type MsgRow = HeaderRow & DetailRow;
 
-  const rows = await db.select<MsgRow[]>(
+  const loadDetails = async (ids: string[]): Promise<Map<string, DetailRow>> => {
+    const details = new Map<string, DetailRow>();
+    const CHUNK = 500;
+    for (let i = 0; i < ids.length; i += CHUNK) {
+      const chunk = ids.slice(i, i + CHUNK);
+      const ph = chunk.map((_, j) => `$${j + 2}`).join(",");
+      const detailRows = await db.select<DetailRow[]>(
+        `SELECT id, snippet, is_read, is_starred, is_trashed, from_address, to_addresses, raw_size
+         FROM messages WHERE account_id = $1 AND id IN (${ph})`,
+        [accountId, ...chunk],
+      );
+      for (const row of detailRows) details.set(row.id, row);
+    }
+    return details;
+  };
+
+  const rows = await db.select<HeaderRow[]>(
     `SELECT id, message_id_header, in_reply_to_header, references_header,
-            subject, date, thread_id, snippet, is_read, is_starred, is_trashed,
-            from_address, to_addresses, raw_size
+            subject, date, thread_id
      FROM messages
      WHERE account_id = $1
      ORDER BY date ASC`,
@@ -2038,19 +2062,21 @@ async function reconcileFragmentedThreads(accountId: string): Promise<number> {
 
   if (rows.length === 0) return 0;
 
+  // Legacy rows imported before the content-derived id may still have no
+  // message_id_header; derive the same stable id Rust would mint today rather
+  // than falling back to the row id (which embeds the volatile IMAP UID).
+  const legacyDetails = await loadDetails(rows.filter((r) => r.message_id_header === null).map((r) => r.id));
+
   const threadable: ThreadableMessage[] = rows.map((r) => ({
     id: r.id,
-    // Legacy rows imported before the content-derived id may still have no
-    // message_id_header; derive the same stable id Rust would mint today rather
-    // than falling back to the row id (which embeds the volatile IMAP UID).
     messageId:
       r.message_id_header ??
       syntheticMessageId({
         date: r.date,
-        fromAddress: r.from_address,
-        toAddresses: r.to_addresses,
+        fromAddress: legacyDetails.get(r.id)?.from_address ?? null,
+        toAddresses: legacyDetails.get(r.id)?.to_addresses ?? null,
         subject: r.subject,
-        rawSize: r.raw_size ?? 0,
+        rawSize: legacyDetails.get(r.id)?.raw_size ?? 0,
       }),
     inReplyTo: r.in_reply_to_header,
     references: r.references_header,
@@ -2128,7 +2154,12 @@ async function reconcileFragmentedThreads(accountId: string): Promise<number> {
     }
   }
 
-  const rowById = new Map(rows.map((r) => [r.id, r]));
+  const details = await loadDetails(changedGroups.flatMap((g) => g.messageIds));
+  const rowById = new Map<string, MsgRow>();
+  for (const row of rows) {
+    const detail = details.get(row.id);
+    if (detail) rowById.set(row.id, { ...row, ...detail });
+  }
   const updates: ImapThreadUpdate[] = [];
   const allOldThreadIds = new Set<string>();
 

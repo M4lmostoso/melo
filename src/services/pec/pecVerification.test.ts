@@ -284,8 +284,7 @@ describe("verifyPecMessage", () => {
 
 describe("migration 85", () => {
   it("creates pec_verifications and runs after every IMAP-era migration", () => {
-    const migration = MIGRATIONS_LABELS.at(-1)!;
-    expect(migration.version).toBe(85);
+    const migration = MIGRATIONS_LABELS.find((m) => m.version === 85)!;
     expect(migration.version).toBeGreaterThan(Math.max(...MIGRATIONS_IMAP.map((m) => m.version)));
     expect(migration.sql).toContain("CREATE TABLE IF NOT EXISTS pec_verifications");
   });

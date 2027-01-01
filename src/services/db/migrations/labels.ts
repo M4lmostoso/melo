@@ -258,4 +258,10 @@ export const MIGRATIONS_LABELS = [
       );
     `,
   },
+  {
+    version: 86,
+    description: "Covering index for the thread reconciliation, which runs after every sync that stores mail",
+    sql: `CREATE INDEX IF NOT EXISTS idx_messages_threading
+          ON messages(account_id, date, id, message_id_header, in_reply_to_header, references_header, subject, thread_id);`,
+  },
 ];
