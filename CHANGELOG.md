@@ -4,6 +4,18 @@
 
 ---
 
+## [0.2.4](https://github.com/M4lmostoso/melo/compare/v0.2.3...v0.2.4) (2027-01-01)
+
+
+### Features
+
+* add email sender phishing warnings, calendar conflict detection, and search improvements ([716b9cd](https://github.com/M4lmostoso/melo/commit/716b9cd50d4e3dd137c10eff4cc2dbd38aa94fa7))
+
+
+### Performance Improvements
+
+* optimize thread reconciliation by using covering index and lazy loading details ([00a3c3b](https://github.com/M4lmostoso/melo/commit/00a3c3baff5aa68e8b8eaca23dbe5d1a54cb6dc3))
+
 ## [0.2.3](https://github.com/M4lmostoso/melo/compare/v0.2.2...v0.2.3) (2026-12-29)
 
 
