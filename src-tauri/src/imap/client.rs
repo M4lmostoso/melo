@@ -8,6 +8,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
 use tokio_native_tls::TlsStream;
 
+use super::auth_results::AuthTrust;
 use super::types::*;
 
 // ---------- Timeout constants ----------
@@ -337,6 +338,7 @@ pub async fn fetch_messages(
     session: &mut ImapSession,
     folder: &str,
     uid_range: &str,
+    trust: &AuthTrust,
 ) -> Result<ImapFetchResult, String> {
     let mailbox = tokio::time::timeout(IMAP_CMD_TIMEOUT, session.select(folder))
         .await
@@ -419,7 +421,7 @@ pub async fn fetch_messages(
         // Extract INTERNALDATE as fallback for messages with unparseable Date headers
         let internal_date = fetch.internal_date().map(|dt| dt.timestamp());
 
-        match parse_message(&parser, raw, uid, folder, raw_size, is_read, is_starred, is_draft, internal_date) {
+        match parse_message(&parser, raw, uid, folder, raw_size, is_read, is_starred, is_draft, internal_date, trust) {
             Ok(msg) => messages.push(msg),
             Err(e) => {
                 log::warn!("Failed to parse message UID {uid}: {e}");
@@ -449,6 +451,7 @@ pub async fn fetch_message_body(
     session: &mut ImapSession,
     folder: &str,
     uid: u32,
+    trust: &AuthTrust,
 ) -> Result<ImapMessage, String> {
     tokio::time::timeout(IMAP_CMD_TIMEOUT, session.select(folder))
         .await
@@ -490,7 +493,7 @@ pub async fn fetch_message_body(
     let is_draft = flags.iter().any(|f| matches!(f, Flag::Draft));
 
     let parser = MessageParser::default();
-    parse_message(&parser, raw, uid, folder, raw_size, is_read, is_starred, is_draft, None)
+    parse_message(&parser, raw, uid, folder, raw_size, is_read, is_starred, is_draft, None, trust)
 }
 
 /// Get UIDs of messages newer than `last_uid`.
@@ -1200,8 +1203,7 @@ pub async fn raw_fetch_cid_attachments_batch(
     // Parse once and walk EVERY MIME part (attachments()/html_bodies() miss inline
     // parts — the same reason raw_fetch_cid_attachment iterates `parts` directly).
     let parser = MessageParser::default();
-    let message = parser
-        .parse(raw_body.as_slice())
+    let message = super::mail::parse(&parser, raw_body.as_slice())
         .ok_or_else(|| format!("mail-parser failed for UID {uid}"))?;
 
     let wanted: std::collections::HashSet<&str> = content_ids
@@ -1256,8 +1258,7 @@ pub async fn raw_fetch_message_parts(
     // same section builder as sync guarantees the part_id strings match what was
     // stored on the attachment rows.
     let parser = MessageParser::default();
-    let message = parser
-        .parse(raw_body.as_slice())
+    let message = super::mail::parse(&parser, raw_body.as_slice())
         .ok_or_else(|| format!("mail-parser failed for UID {uid}"))?;
 
     let section_map = build_imap_section_map(&message);
@@ -1380,6 +1381,7 @@ where
     // though we just used read_line on the same reader.
     let total = literal_size as u64;
     on_progress(0, total);
+    check_literal_size(literal_size)?;
     let mut buf: Vec<u8> = Vec::with_capacity(literal_size);
     let mut chunk = vec![0u8; 64 * 1024];
     let mut remaining = literal_size;
@@ -1501,6 +1503,7 @@ pub async fn raw_fetch_attachment_base64(
         }
     };
 
+    check_literal_size(literal_size)?;
     let mut buf: Vec<u8> = Vec::with_capacity(literal_size);
     let mut chunk = vec![0u8; 64 * 1024];
     let mut remaining = literal_size;
@@ -1552,6 +1555,16 @@ pub async fn raw_fetch_attachment_base64(
 /// on a misbehaving server (DavMail) a bogus value would otherwise be turned
 /// straight into a multi-gigabyte allocation.
 const MAX_RAW_MESSAGE_BYTES: usize = 256 * 1024 * 1024;
+
+fn check_literal_size(size: usize) -> Result<(), String> {
+    if size > MAX_RAW_MESSAGE_BYTES {
+        return Err(format!(
+            "server announces {size} bytes, above the {}MB limit — refusing to fetch it",
+            MAX_RAW_MESSAGE_BYTES / (1024 * 1024)
+        ));
+    }
+    Ok(())
+}
 
 /// Fetch the raw RFC822 source of a single message by UID via RAW TCP, returned
 /// base64url-encoded (no padding) — ready to hand straight back to APPEND.
@@ -1634,13 +1647,8 @@ pub async fn raw_fetch_message_base64(
         }
     };
 
-    if literal_size > MAX_RAW_MESSAGE_BYTES {
-        return Err(format!(
-            "message UID {uid} in {folder} announces {literal_size} bytes, above the {}MB limit — refusing to fetch it",
-            MAX_RAW_MESSAGE_BYTES / (1024 * 1024)
-        ));
-    }
 
+    check_literal_size(literal_size)?;
     let mut buf: Vec<u8> = Vec::with_capacity(literal_size);
     let mut chunk = vec![0u8; 64 * 1024];
     let mut remaining = literal_size;
@@ -2002,6 +2010,7 @@ pub async fn sync_folder(
     folder: &str,
     batch_size: u32,
     since_date: Option<String>,
+    trust: &AuthTrust,
 ) -> Result<ImapFolderSyncResult, String> {
     // SELECT the folder
     let mailbox = tokio::time::timeout(IMAP_CMD_TIMEOUT, session.select(folder))
@@ -2095,7 +2104,7 @@ pub async fn sync_folder(
                     let is_draft = flags.iter().any(|fl| matches!(fl, Flag::Draft));
                     let internal_date = f.internal_date().map(|dt| dt.timestamp());
 
-                    match parse_message(&parser, raw, uid, folder, raw_size, is_read, is_starred, is_draft, internal_date) {
+                    match parse_message(&parser, raw, uid, folder, raw_size, is_read, is_starred, is_draft, internal_date, trust) {
                         Ok(msg) => all_messages.push(msg),
                         Err(e) => log::warn!("sync_folder: failed to parse UID {uid}: {e}"),
                     }
@@ -2314,6 +2323,7 @@ async fn raw_fetch_messages_inner(
 
     // Parse each raw message
     let parser = MessageParser::default();
+    let trust = AuthTrust::from_config(config);
     let mut messages = Vec::new();
 
     for raw_msg in &raw_messages {
@@ -2327,6 +2337,7 @@ async fn raw_fetch_messages_inner(
             raw_msg.is_starred,
             raw_msg.is_draft,
             raw_msg.internal_date,
+            &trust,
         ) {
             Ok(msg) => messages.push(msg),
             Err(e) => log::warn!("RAW FETCH: failed to parse UID {}: {e}", raw_msg.uid),
@@ -2734,6 +2745,7 @@ async fn read_literal_with_progress(
     idle: std::time::Duration,
     on_progress: &mut Option<&mut (dyn FnMut(u64, u64) + Send)>,
 ) -> Result<Vec<u8>, String> {
+    check_literal_size(size)?;
     let mut buf = vec![0u8; size];
     let mut filled = 0;
     if let Some(cb) = on_progress.as_mut() {
@@ -2920,11 +2932,22 @@ fn parse_imap_date(s: &str) -> Option<i64> {
     let minute: i64 = time_parts[1].parse().ok()?;
     let second: i64 = time_parts[2].parse().ok()?;
 
+    // The server's word: out-of-range values would overflow below, and a huge
+    // year would be counted one by one.
+    if !(1970..=9999).contains(&year)
+        || !(1..=31).contains(&day)
+        || !(0..=23).contains(&hour)
+        || !(0..=59).contains(&minute)
+        || !(0..=60).contains(&second)
+    {
+        return None;
+    }
+
     // Timezone offset "+0000" (optional)
     let tz_offset_secs: i64 = if let Some(tz) = parts.get(2) {
         let sign = if tz.starts_with('-') { -1i64 } else { 1i64 };
         let tz_num = tz.trim_start_matches(['+', '-']);
-        if tz_num.len() == 4 {
+        if tz_num.len() == 4 && tz_num.is_ascii() {
             let tz_h: i64 = tz_num[..2].parse().unwrap_or(0);
             let tz_m: i64 = tz_num[2..].parse().unwrap_or(0);
             sign * (tz_h * 3600 + tz_m * 60)
@@ -3195,8 +3218,9 @@ fn parse_message(
     is_starred: bool,
     is_draft: bool,
     internal_date: Option<i64>,
+    trust: &AuthTrust,
 ) -> Result<ImapMessage, String> {
-    let message = parser.parse(raw).ok_or("Failed to parse MIME message")?;
+    let message = super::mail::parse(parser, raw).ok_or("Failed to parse MIME message")?;
 
     let message_id = message
         .message_id()
@@ -3268,10 +3292,8 @@ fn parse_message(
     let list_unsubscribe = extract_raw_header(raw, &message, "List-Unsubscribe");
     let list_unsubscribe_post = extract_raw_header(raw, &message, "List-Unsubscribe-Post");
 
-    // Authentication-Results header
-    let auth_results = extract_header_text(
-        message.header(mail_parser::HeaderName::Other("Authentication-Results".into())),
-    );
+    // Authentication-Results: only the line our own server wrote (see auth_results.rs).
+    let auth_results = super::auth_results::trusted_results(raw, &message, trust);
 
     // Build a map from mail-parser part index → IMAP MIME section path.
     // IMAP numbers children of multipart containers starting at 1 (e.g. "1", "2", "1.2.3").
@@ -3396,40 +3418,31 @@ fn parse_message(
 fn build_imap_section_map(message: &mail_parser::Message) -> std::collections::HashMap<usize, String> {
     use mail_parser::PartType;
 
+    /// Nesting is the sender's choice; a loop (not recursion) and a limit keep
+    /// it from overflowing the stack. Real mail stays in single digits.
+    const MAX_DEPTH: usize = 64;
+
     let mut map = std::collections::HashMap::new();
-
-    fn walk(
-        parts: &[mail_parser::MessagePart],
-        part_idx: usize,
-        prefix: &str,
-        map: &mut std::collections::HashMap<usize, String>,
-    ) {
-        if let Some(part) = parts.get(part_idx) {
-            if let PartType::Multipart(children) = &part.body {
-                for (i, &child_idx) in children.iter().enumerate() {
-                    let section = if prefix.is_empty() {
-                        format!("{}", i + 1)
-                    } else {
-                        format!("{}.{}", prefix, i + 1)
-                    };
-                    walk(parts, child_idx, &section, map);
-                }
-            } else {
-                // Leaf part — use the section path as-is
-                let section = if prefix.is_empty() {
-                    // Non-multipart message: the body is section "1"
-                    "1".to_string()
-                } else {
-                    prefix.to_string()
-                };
-                map.insert(part_idx, section);
+    // (part, its section path, depth); the root has no path of its own.
+    let mut pending = vec![(0usize, String::new(), 0usize)];
+    while let Some((part_idx, prefix, depth)) = pending.pop() {
+        let Some(part) = message.parts.get(part_idx) else { continue };
+        if let PartType::Multipart(children) = &part.body {
+            if depth == MAX_DEPTH {
+                continue;
             }
+            for (i, &child_idx) in children.iter().enumerate() {
+                let section = if prefix.is_empty() {
+                    format!("{}", i + 1)
+                } else {
+                    format!("{}.{}", prefix, i + 1)
+                };
+                pending.push((child_idx, section, depth + 1));
+            }
+        } else {
+            // Leaf part. A non-multipart message's body is section "1".
+            map.insert(part_idx, if prefix.is_empty() { "1".to_string() } else { prefix });
         }
-    }
-
-    // Start from part 0 (root) with empty prefix
-    if !message.parts.is_empty() {
-        walk(&message.parts, 0, "", &mut map);
     }
 
     map
@@ -3456,6 +3469,11 @@ fn extract_raw_header(
         .headers()
         .iter()
         .find(|h| h.name().eq_ignore_ascii_case(name))?;
+    raw_header_value(raw, header)
+}
+
+/// One header's value as sent, unfolded; None when empty.
+pub(super) fn raw_header_value(raw: &[u8], header: &mail_parser::Header) -> Option<String> {
     let bytes = raw.get(header.offset_start()..header.offset_end())?;
     // Unfold: RFC 5322 continuation lines begin with whitespace.
     let unfolded = String::from_utf8_lossy(bytes)
@@ -3472,6 +3490,7 @@ fn extract_raw_header(
     }
 }
 
+#[cfg(test)]
 fn extract_header_text(hv: Option<&mail_parser::HeaderValue>) -> Option<String> {
     match hv {
         Some(mail_parser::HeaderValue::Text(t)) => Some(t.to_string()),
@@ -3558,8 +3577,7 @@ fn fix_mojibake(s: &str) -> String {
 /// Files already on disk with the right size are kept, so re-opening the
 /// preview costs only the parse.
 pub fn parse_eml_preview(raw: &[u8], parts_dir: &std::path::Path) -> Result<EmlPreview, String> {
-    let message = MessageParser::default()
-        .parse(raw)
+    let message = super::mail::parse(&MessageParser::default(), raw)
         .ok_or("Failed to parse MIME message")?;
 
     let (from_address, from_name) = extract_first_address(message.from());
@@ -3661,6 +3679,10 @@ fn format_address_list(addr: Option<&mail_parser::Address>) -> Option<String> {
         Some(parts.join(", "))
     }
 }
+
+#[cfg(test)]
+#[path = "fuzz_tests.rs"]
+mod fuzz_tests;
 
 #[cfg(test)]
 mod tests {
@@ -3859,6 +3881,7 @@ List-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n\r\n";
             password: "pw".to_string(),
             auth_method: "password".to_string(),
             accept_invalid_certs: false,
+            account_email: None,
         }
     }
 

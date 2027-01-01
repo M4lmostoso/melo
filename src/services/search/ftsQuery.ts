@@ -22,6 +22,8 @@
  * acceptable there because that arm only feeds the hybrid retrieval ranking.
  */
 
+import { searchedText } from "./searchParser";
+
 /**
  * The trigram tokenizer indexes 3-character windows, so a term shorter than
  * this can never produce a match — including it in an AND expression silently
@@ -52,6 +54,13 @@ export interface FtsQuery {
    * fall back to a LIKE query rather than reporting "no results".
    */
   tooShort: boolean;
+  /** The short words to look for with LIKE when `tooShort`. */
+  shortText: string;
+  /**
+   * MATCH expression of the messages to leave out when there is no positive
+   * term: FTS5 has no standalone NOT, so the caller subtracts them.
+   */
+  exclude: string;
 }
 
 /**
@@ -104,10 +113,12 @@ export function buildFtsQuery(
   const terms: string[] = [];
   const negated: string[] = [];
   const droppedShortTerms: string[] = [];
+  const shortPositive: string[] = [];
 
   for (const { text, negated: isNegated } of split) {
     if (text.length < FTS_MIN_TERM_LENGTH) {
       droppedShortTerms.push(text);
+      if (!isNegated) shortPositive.push(text);
       continue;
     }
     (isNegated ? negated : terms).push(text);
@@ -120,7 +131,9 @@ export function buildFtsQuery(
       droppedShortTerms,
       // Only a "too short" situation if something was actually typed and the
       // sole reason nothing survived is term length.
-      tooShort: droppedShortTerms.length > 0 && negated.length === 0,
+      tooShort: shortPositive.length > 0,
+      shortText: shortPositive.join(" "),
+      exclude: negated.map(quote).join(" OR "),
     };
   }
 
@@ -131,7 +144,7 @@ export function buildFtsQuery(
     match = `${positive} NOT (${negated.map(quote).join(" OR ")})`;
   }
 
-  return { match, terms, droppedShortTerms, tooShort: false };
+  return { match, terms, droppedShortTerms, tooShort: false, shortText: "", exclude: "" };
 }
 
 /**
@@ -140,9 +153,5 @@ export function buildFtsQuery(
  * values don't light up the subject line.
  */
 export function highlightTermsFor(query: string): string[] {
-  const withoutOperators = query.replace(
-    /(?:^|\s)(?:from|to|subject|has|is|before|after|label|in):\s*(?:"[^"]*"|\S*)/gi,
-    " ",
-  );
-  return buildFtsQuery(withoutOperators).terms;
+  return buildFtsQuery(searchedText(query)).terms;
 }

@@ -1,4 +1,4 @@
-import type { ParsedSearchQuery } from "./searchParser";
+import type { ParsedSearchQuery, SearchFilters } from "./searchParser";
 import { buildFtsQuery, type FtsMatchMode } from "./ftsQuery";
 
 export interface BuiltQuery {
@@ -92,6 +92,114 @@ const RESULT_COLUMNS = [
   "date",
 ];
 
+/** The SQL conditions of a set of operators; `bind` registers a value and returns its placeholder. */
+function filterClauses(filters: SearchFilters, bind: (value: unknown) => string): string[] {
+  const clauses: string[] = [];
+
+  // from: operator
+  if (filters.from) {
+    const p = bind(filters.from);
+    clauses.push(`(m.from_address LIKE '%' || ${p} || '%' OR m.from_name LIKE '%' || ${p} || '%')`);
+  }
+
+  // to: operator
+  if (filters.to) {
+    const p = bind(filters.to);
+    clauses.push(`m.to_addresses LIKE '%' || ${p} || '%'`);
+  }
+
+  // cc: operator
+  if (filters.cc) {
+    const p = bind(filters.cc);
+    clauses.push(`m.cc_addresses LIKE '%' || ${p} || '%'`);
+  }
+
+  // filename: operator — inline parts included: some programs mark a real PDF inline
+  if (filters.filename) {
+    const p = bind(filters.filename);
+    clauses.push(
+      `EXISTS (SELECT 1 FROM attachments af WHERE af.account_id = m.account_id AND af.message_id = m.id AND af.filename LIKE '%' || ${p} || '%')`,
+    );
+  }
+
+  // subject: operator
+  if (filters.subject) {
+    const p = bind(filters.subject);
+    clauses.push(`m.subject LIKE '%' || ${p} || '%'`);
+  }
+
+  // has:attachment — exclude inline CID images (e.g. signature logos)
+  if (filters.hasAttachment) {
+    clauses.push(
+      `EXISTS (SELECT 1 FROM attachments a WHERE a.account_id = m.account_id AND a.message_id = m.id AND a.is_inline = 0)`,
+    );
+  }
+
+  // has:calendar — messages with .ics attachments or calendar MIME type
+  if (filters.hasCalendar) {
+    clauses.push(
+      `EXISTS (SELECT 1 FROM attachments a WHERE a.account_id = m.account_id AND a.message_id = m.id AND (a.mime_type LIKE '%calendar%' OR a.filename LIKE '%.ics'))`,
+    );
+  }
+
+  // is:unread
+  if (filters.isUnread) {
+    clauses.push(`m.is_read = 0`);
+    clauses.push(`m.is_draft = 0`);
+  }
+
+  // is:read
+  if (filters.isRead) {
+    clauses.push(`m.is_read = 1`);
+  }
+
+  // is:starred
+  if (filters.isStarred) {
+    clauses.push(`m.is_starred = 1`);
+  }
+
+  // is:ricevuta — PEC receipts
+  if (filters.isPecReceipt) {
+    clauses.push(`m.is_pec_receipt = 1`);
+  }
+
+  // before: date
+  if (filters.before !== undefined) {
+    const p = bind(filters.before);
+    clauses.push(`m.date < ${p}`);
+  }
+
+  // after: date
+  if (filters.after !== undefined) {
+    const p = bind(filters.after);
+    clauses.push(`m.date > ${p}`);
+  }
+
+  // date: operator — the whole period, first instant included
+  if (filters.dateRange) {
+    clauses.push(`(m.date >= ${bind(filters.dateRange.start)} AND m.date < ${bind(filters.dateRange.end)})`);
+  }
+
+  // label: operator
+  if (filters.label) {
+    const p = bind(filters.label);
+    clauses.push(
+      `EXISTS (SELECT 1 FROM thread_labels tl JOIN labels l ON l.account_id = tl.account_id AND l.id = tl.label_id WHERE tl.account_id = m.account_id AND tl.thread_id = m.thread_id AND LOWER(l.name) = LOWER(${p}))`,
+    );
+  }
+
+  // in: operator — pin the search to one system folder. "ANYWHERE" only lifts
+  // the default exclusion below and adds no clause of its own.
+  if (filters.in && filters.in !== "ANYWHERE") {
+    const p = bind(filters.in);
+    clauses.push(
+      `EXISTS (SELECT 1 FROM thread_labels tli WHERE tli.account_id = m.account_id AND tli.thread_id = m.thread_id AND tli.label_id = ${p})`,
+    );
+  }
+
+  return clauses;
+}
+
 /**
  * Build a parameterized SQL query from a parsed search query.
  * Returns { sql, params } for safe execution.
@@ -131,13 +239,19 @@ export function buildSearchQuery(
     // Every term was below the trigram window (e.g. "ok", "hi"). FTS5 cannot
     // match those at all, so fall back to a substring scan of the fields a
     // one- or two-letter search plausibly targets.
-    const needle = parsed.freeText.trim();
+    const needle = fts.shortText;
     whereClauses.push(
       `(m.subject LIKE '%' || $${paramIdx} || '%'
         OR m.from_name LIKE '%' || $${paramIdx} || '%'
         OR m.from_address LIKE '%' || $${paramIdx} || '%')`,
     );
     params.push(needle);
+    paramIdx++;
+  }
+
+  if (fts.exclude) {
+    whereClauses.push(`m.rowid NOT IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH $${paramIdx})`);
+    params.push(fts.exclude);
     paramIdx++;
   }
 
@@ -155,93 +269,16 @@ export function buildSearchQuery(
     paramIdx++;
   }
 
-  // from: operator
-  if (parsed.from) {
-    whereClauses.push(`(m.from_address LIKE '%' || $${paramIdx} || '%' OR m.from_name LIKE '%' || $${paramIdx} || '%')`);
-    params.push(parsed.from);
-    paramIdx++;
-  }
-
-  // to: operator
-  if (parsed.to) {
-    whereClauses.push(`m.to_addresses LIKE '%' || $${paramIdx} || '%'`);
-    params.push(parsed.to);
-    paramIdx++;
-  }
-
-  // subject: operator
-  if (parsed.subject) {
-    whereClauses.push(`m.subject LIKE '%' || $${paramIdx} || '%'`);
-    params.push(parsed.subject);
-    paramIdx++;
-  }
-
-  // has:attachment — exclude inline CID images (e.g. signature logos)
-  if (parsed.hasAttachment) {
-    whereClauses.push(
-      `EXISTS (SELECT 1 FROM attachments a WHERE a.account_id = m.account_id AND a.message_id = m.id AND a.is_inline = 0)`,
-    );
-  }
-
-  // has:calendar — messages with .ics attachments or calendar MIME type
-  if (parsed.hasCalendar) {
-    whereClauses.push(
-      `EXISTS (SELECT 1 FROM attachments a WHERE a.account_id = m.account_id AND a.message_id = m.id AND (a.mime_type LIKE '%calendar%' OR a.filename LIKE '%.ics'))`,
-    );
-  }
-
-  // is:unread
-  if (parsed.isUnread) {
-    whereClauses.push(`m.is_read = 0`);
-    whereClauses.push(`m.is_draft = 0`);
-  }
-
-  // is:read
-  if (parsed.isRead) {
-    whereClauses.push(`m.is_read = 1`);
-  }
-
-  // is:starred
-  if (parsed.isStarred) {
-    whereClauses.push(`m.is_starred = 1`);
-  }
-
-  // is:ricevuta — PEC receipts
-  if (parsed.isPecReceipt) {
-    whereClauses.push(`m.is_pec_receipt = 1`);
-  }
-
-  // before: date
-  if (parsed.before !== undefined) {
-    whereClauses.push(`m.date < $${paramIdx}`);
-    params.push(parsed.before);
-    paramIdx++;
-  }
-
-  // after: date
-  if (parsed.after !== undefined) {
-    whereClauses.push(`m.date > $${paramIdx}`);
-    params.push(parsed.after);
-    paramIdx++;
-  }
-
-  // label: operator
-  if (parsed.label) {
-    whereClauses.push(
-      `EXISTS (SELECT 1 FROM thread_labels tl JOIN labels l ON l.account_id = tl.account_id AND l.id = tl.label_id WHERE tl.account_id = m.account_id AND tl.thread_id = m.thread_id AND LOWER(l.name) = LOWER($${paramIdx}))`,
-    );
-    params.push(parsed.label);
-    paramIdx++;
-  }
-
-  // in: operator — pin the search to one system folder. "ANYWHERE" only lifts
-  // the default exclusion below and adds no clause of its own.
-  if (parsed.in && parsed.in !== "ANYWHERE") {
-    whereClauses.push(
-      `EXISTS (SELECT 1 FROM thread_labels tli WHERE tli.account_id = m.account_id AND tli.thread_id = m.thread_id AND tli.label_id = $${paramIdx})`,
-    );
-    params.push(parsed.in);
-    paramIdx++;
+  const bind = (value: unknown): string => {
+    params.push(value);
+    return `$${paramIdx++}`;
+  };
+  whereClauses.push(...filterClauses(parsed, bind));
+  for (const filters of parsed.excluded ?? []) {
+    const clauses = filterClauses(filters, bind);
+    // COALESCE: a message with no Cc or no subject gives NULL, and NOT NULL
+    // would drop it although it does not match what is excluded.
+    if (clauses.length > 0) whereClauses.push(`NOT COALESCE((${clauses.join(" AND ")}), 0)`);
   }
 
   // Exclude TRASH and SPAM unless the query explicitly targets those labels.

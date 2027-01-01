@@ -905,6 +905,13 @@
       "date": "Data:",
       "openPart": "Clicca per aprire",
       "parseFailed": "Impossibile leggere questo messaggio"
+    },
+    "senderWarning": {
+      "title": "Controlla chi ti scrive",
+      "lookalikeDomain": "Il dominio {domain} somiglia a {like}, con cui sei in contatto, ma non è lo stesso.",
+      "addressInName": "Il nome del mittente mostra {shown}, ma il messaggio arriva da {address}.",
+      "ownName": "Il mittente usa il tuo nome, ma {address} non è un tuo indirizzo.",
+      "knownName": "Di solito scrivi a {name} all'indirizzo {usual}. Questo messaggio arriva da {address}, a cui non hai mai scritto."
     }
   },
   "composer": {
@@ -2605,7 +2612,12 @@
     "replyYouTentative": "Hai risposto forse all'invito",
     "replyAccepted": "{name} ha accettato",
     "replyDeclined": "{name} ha rifiutato",
-    "replyTentative": "{name} ha risposto forse"
+    "replyTentative": "{name} ha risposto forse",
+    "conflict": "A quell'ora hai già:",
+    "conflictFirstOccurrence": "Alla prima data della serie hai già:",
+    "moreConflicts": "e altri {count}",
+    "unanswered": "senza risposta",
+    "untitledEvent": "Evento senza titolo"
   },
   "inlineReply": {
     "placeholder": "Scrivi una risposta...",

@@ -14,6 +14,8 @@ interface ModalProps {
   panelClassName?: string;
   /** Replace the default header entirely */
   renderHeader?: ReactNode;
+  /** A click on the panel closes too: for read-only content with nothing to press. */
+  closeOnPanelClick?: boolean;
 }
 
 export function Modal({
@@ -25,6 +27,7 @@ export function Modal({
   zIndex = "z-50",
   panelClassName,
   renderHeader,
+  closeOnPanelClick = false,
 }: ModalProps) {
   const nodeRef = useRef<HTMLDivElement>(null);
 
@@ -42,6 +45,7 @@ export function Modal({
       <div ref={nodeRef} className={`fixed inset-0 ${zIndex} flex items-center justify-center`} onContextMenu={(e) => e.stopPropagation()}>
         <div className="absolute inset-0 bg-black/20 glass-backdrop" onClick={onClose} />
         <div
+          onClick={closeOnPanelClick ? onClose : undefined}
           className={`relative bg-bg-primary border border-border-primary rounded-lg glass-modal ${width}${panelClassName ? ` ${panelClassName}` : ""}`}
         >
           {renderHeader !== undefined ? (

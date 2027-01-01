@@ -96,8 +96,7 @@ fn build_transport(
 /// The envelope tells the SMTP server who the mail is from and who to deliver
 /// it to, which is separate from the header fields visible to the recipient.
 fn extract_envelope(raw: &[u8]) -> Result<lettre::address::Envelope, String> {
-    let message = mail_parser::MessageParser::default()
-        .parse(raw)
+    let message = crate::imap::mail::parse(&mail_parser::MessageParser::default(), raw)
         .ok_or("Failed to parse email for envelope extraction")?;
 
     // Extract From address

@@ -132,3 +132,48 @@ describe("hasSearchOperators", () => {
     expect(hasSearchOperators("just searching")).toBe(false);
   });
 });
+
+describe("cc:, filename:, date: and negated operators", () => {
+  it("parses cc: and the attachment name aliases", () => {
+    expect(parseSearchQuery("cc:anna")).toEqual({ freeText: "", cc: "anna" });
+    expect(parseSearchQuery('filename:"offerta 2026"').filename).toBe("offerta 2026");
+    expect(parseSearchQuery("allegato:*.pdf").filename).toBe(".pdf");
+    expect(parseSearchQuery("filename:*").filename).toBeUndefined();
+  });
+
+  it("reads a period of several words without quotes and keeps the rest as text", () => {
+    const result = parseSearchQuery("fattura date:settimana scorsa enel from:x");
+    expect(result.dateRange).toBeDefined();
+    expect(result.freeText).toBe("fattura enel");
+    expect(result.from).toBe("x");
+  });
+
+  it("does not swallow a word after a complete date", () => {
+    const result = parseSearchQuery("date:today budget");
+    expect(result.freeText).toBe("budget");
+    expect(result.dateRange).toBeDefined();
+  });
+
+  it("leaves date: alone when what follows is not a date", () => {
+    expect(parseSearchQuery("data: vedi sotto")).toEqual({ freeText: "data: vedi sotto" });
+  });
+
+  it("accepts words in before: and after:", () => {
+    const yesterday = new Date();
+    yesterday.setHours(0, 0, 0, 0);
+    yesterday.setDate(yesterday.getDate() - 1);
+    expect(parseSearchQuery("after:ieri").after).toBe(yesterday.getTime());
+    expect(parseSearchQuery("before:yesterday").before).toBe(yesterday.getTime());
+  });
+
+  it("collects negated operators apart from the positive ones", () => {
+    const result = parseSearchQuery("budget from:anna -from:marco -has:attachment -draft");
+    expect(result.from).toBe("anna");
+    expect(result.excluded).toEqual([{ from: "marco" }, { hasAttachment: true }]);
+    expect(result.freeText).toBe("budget -draft");
+  });
+
+  it("ignores a negated operator whose value means nothing", () => {
+    expect(parseSearchQuery("-is:banana").excluded).toBeUndefined();
+  });
+});

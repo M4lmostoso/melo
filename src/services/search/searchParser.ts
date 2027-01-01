@@ -1,13 +1,19 @@
 /**
  * Parses search query strings with operator support.
- * Supported operators: from:, to:, subject:, has:attachment, is:unread, is:read,
- * is:starred, before:, after:, label:, in:
+ * Supported operators: from:, to:, cc:, subject:, filename: (allegato:),
+ * has:attachment, is:unread, is:read, is:starred, before:, after:,
+ * date: (data:), label:, in:. A leading "-" excludes what the operator matches.
  */
 
-export interface ParsedSearchQuery {
-  freeText: string;
+import { parseDateRange, type DateRange } from "./dateWords";
+
+/** What one or more operators ask for; every field set must hold. */
+export interface SearchFilters {
   from?: string;
   to?: string;
+  cc?: string;
+  /** Part of an attachment's name. */
+  filename?: string;
   subject?: string;
   hasAttachment?: boolean;
   hasCalendar?: boolean;
@@ -18,6 +24,8 @@ export interface ParsedSearchQuery {
   isPecReceipt?: boolean;
   before?: number; // unix timestamp (milliseconds)
   after?: number;  // unix timestamp (milliseconds)
+  /** date: operator — a whole period, "last week" or 2026-03. */
+  dateRange?: DateRange;
   label?: string;
   /**
    * in: operator — restricts to a system folder ("inbox", "sent", "trash",
@@ -27,7 +35,20 @@ export interface ParsedSearchQuery {
   in?: string;
 }
 
-const OPERATOR_REGEX = /(?:^|\s)(from|to|subject|has|is|before|after|label|in):\s*(?:"([^"]+)"|(\S+))/gi;
+export interface ParsedSearchQuery extends SearchFilters {
+  freeText: string;
+  /** One entry per negated operator (`-from:x`): a message matching any is left out. */
+  excluded?: SearchFilters[];
+}
+
+const OPERATORS = "from|to|cc|subject|filename|allegato|has|is|before|after|date|data|label|in";
+const OPERATOR_REGEX = new RegExp(`(?:^|\\s)(-?)(${OPERATORS}):\\s*(?:"([^"]+)"|(\\S+))`, "gi");
+/** An operator still waiting for its value, as while typing. */
+const DANGLING_OPERATOR_REGEX = new RegExp(`(?:^|\\s)-?(?:${OPERATORS}):(?=\\s|$)`, "gi");
+
+const DATE_OPERATORS = new Set(["before", "after", "date", "data"]);
+/** "last 7 days": the longest period written without quotes. */
+const MAX_DATE_WORDS = 3;
 
 /**
  * in: values → system label id. "anywhere" is the escape hatch that lifts the
@@ -50,105 +71,119 @@ const IN_LABELS: Record<string, string> = {
 };
 
 /**
- * Parse a date string like YYYY/MM/DD or YYYY-MM-DD into a unix timestamp (milliseconds).
- * Returns undefined if the string is not a valid date.
+ * The period after an unquoted date operator. It may span words the operator
+ * regex stops short of (`date:settimana scorsa`), so the longest reading wins;
+ * `length` is how much of `text` it takes.
  */
-function parseDateToTimestamp(dateStr: string): number | undefined {
-  const normalized = dateStr.replace(/-/g, "/");
-  const parts = normalized.split("/");
-  if (parts.length !== 3) return undefined;
-  const year = parseInt(parts[0]!, 10);
-  const month = parseInt(parts[1]!, 10);
-  const day = parseInt(parts[2]!, 10);
-  if (isNaN(year) || isNaN(month) || isNaN(day)) return undefined;
-  const date = new Date(year, month - 1, day);
-  if (isNaN(date.getTime())) return undefined;
-  return date.getTime();
+function readDateWords(text: string): { range: DateRange; length: number } | null {
+  const words = [...text.matchAll(/\S+/g)].slice(0, MAX_DATE_WORDS);
+  for (let i = words.length - 1; i >= 0; i--) {
+    const length = words[i]!.index + words[i]![0].length;
+    const range = parseDateRange(text.slice(0, length));
+    if (range) return { range, length };
+  }
+  return null;
+}
+
+/** The filters an operator stands for; empty when its value means nothing. */
+function filtersFor(operator: string, value: string): SearchFilters {
+  const lower = value.toLowerCase();
+  switch (operator) {
+    case "from":
+      return { from: value };
+    case "to":
+      return { to: value };
+    case "cc":
+      return { cc: value };
+    case "subject":
+      return { subject: value };
+    case "filename":
+    case "allegato": {
+      // Already a substring match: the stars of "*.pdf" add nothing.
+      const name = value.replace(/^\*+|\*+$/g, "");
+      return name ? { filename: name } : {};
+    }
+    case "has":
+      if (lower === "attachment") return { hasAttachment: true };
+      if (lower === "calendar") return { hasCalendar: true };
+      return {};
+    case "is":
+      switch (lower) {
+        case "unread":
+          return { isUnread: true };
+        case "read":
+          return { isRead: true };
+        case "starred":
+          return { isStarred: true };
+        case "ricevuta":
+        case "ricevute":
+          return { isPecReceipt: true };
+      }
+      return {};
+    case "label":
+      return { label: value };
+    case "in": {
+      const mapped = IN_LABELS[lower];
+      return mapped ? { in: mapped } : {};
+    }
+  }
+  return {};
+}
+
+function dateFilters(operator: string, range: DateRange): SearchFilters {
+  if (operator === "before") return { before: range.start };
+  if (operator === "after") return { after: range.start };
+  return { dateRange: range };
 }
 
 export function parseSearchQuery(input: string): ParsedSearchQuery {
   const result: ParsedSearchQuery = { freeText: "" };
-
-  // Extract operators and collect remaining free text
-  let remaining = input;
+  const excluded: SearchFilters[] = [];
+  let freeText = "";
+  let consumed = 0;
   let match: RegExpExecArray | null;
 
-  // Reset regex lastIndex
   OPERATOR_REGEX.lastIndex = 0;
-
-  const matches: { start: number; end: number }[] = [];
-
   while ((match = OPERATOR_REGEX.exec(input)) !== null) {
-    const operator = match[1]!.toLowerCase();
-    const value = match[2] ?? match[3] ?? "";
+    const operator = match[2]!.toLowerCase();
+    let end = match.index + match[0].length;
+    let filters: SearchFilters;
 
-    matches.push({ start: match.index, end: match.index + match[0].length });
-
-    switch (operator) {
-      case "from":
-        result.from = value;
-        break;
-      case "to":
-        result.to = value;
-        break;
-      case "subject":
-        result.subject = value;
-        break;
-      case "has":
-        if (value.toLowerCase() === "attachment") {
-          result.hasAttachment = true;
-        } else if (value.toLowerCase() === "calendar") {
-          result.hasCalendar = true;
-        }
-        break;
-      case "is":
-        switch (value.toLowerCase()) {
-          case "unread":
-            result.isUnread = true;
-            break;
-          case "read":
-            result.isRead = true;
-            break;
-          case "starred":
-            result.isStarred = true;
-            break;
-          case "ricevuta":
-          case "ricevute":
-            result.isPecReceipt = true;
-            break;
-        }
-        break;
-      case "before": {
-        const ts = parseDateToTimestamp(value);
-        if (ts !== undefined) result.before = ts;
-        break;
+    if (DATE_OPERATORS.has(operator)) {
+      let range: DateRange | null;
+      if (match[3] !== undefined) {
+        range = parseDateRange(match[3]);
+      } else {
+        const valueStart = end - match[4]!.length;
+        const read = readDateWords(input.slice(valueStart));
+        range = read?.range ?? null;
+        if (read) end = valueStart + read.length;
       }
-      case "after": {
-        const ts = parseDateToTimestamp(value);
-        if (ts !== undefined) result.after = ts;
-        break;
-      }
-      case "label":
-        result.label = value;
-        break;
-      case "in": {
-        const mapped = IN_LABELS[value.toLowerCase()];
-        if (mapped) result.in = mapped;
-        break;
-      }
+      // "data: vedi sotto" is ordinary text; before:/after: never are.
+      if (!range && (operator === "date" || operator === "data")) continue;
+      filters = range ? dateFilters(operator, range) : {};
+    } else {
+      filters = filtersFor(operator, match[3] ?? match[4] ?? "");
     }
+
+    if (match[1] === "-") {
+      if (Object.keys(filters).length > 0) excluded.push(filters);
+    } else {
+      Object.assign(result, filters);
+    }
+    freeText += input.slice(consumed, match.index);
+    consumed = end;
+    OPERATOR_REGEX.lastIndex = end;
   }
 
-  // Build free text by removing matched operator segments
-  // Process matches in reverse to preserve indices
-  remaining = input;
-  for (let i = matches.length - 1; i >= 0; i--) {
-    const m = matches[i]!;
-    remaining = remaining.slice(0, m.start) + remaining.slice(m.end);
-  }
-
-  result.freeText = remaining.replace(/\s+/g, " ").trim();
+  result.freeText = (freeText + input.slice(consumed)).replace(/\s+/g, " ").trim();
+  if (excluded.length > 0) result.excluded = excluded;
   return result;
+}
+
+/** The words of a query that are searched as text, for highlighting. */
+export function searchedText(query: string): string {
+  return parseSearchQuery(query).freeText.replace(DANGLING_OPERATOR_REGEX, " ");
 }
 
 /**

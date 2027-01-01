@@ -11,6 +11,8 @@ export interface ImapConfig {
   password: string; // plaintext password or OAuth2 access token
   auth_method: 'password' | 'oauth2';
   accept_invalid_certs?: boolean;
+  /** The account's own address — lets Rust tell our server's Authentication-Results from a sender's. */
+  account_email?: string;
 }
 
 export interface ImapFolder {

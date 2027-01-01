@@ -12,6 +12,10 @@ pub struct ImapConfig {
     pub auth_method: String, // "password" or "oauth2"
     #[serde(default)]
     pub accept_invalid_certs: bool,
+    /// The account's address: `username` may be a login that isn't one, and the
+    /// host may be a local bridge. Tells our server's headers from a sender's.
+    #[serde(default)]
+    pub account_email: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

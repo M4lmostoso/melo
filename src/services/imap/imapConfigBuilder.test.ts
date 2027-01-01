@@ -15,6 +15,7 @@ describe("buildImapConfig", () => {
       password: "secret123",
       auth_method: "password",
       accept_invalid_certs: false,
+      account_email: "user@example.com",
     });
   });
 

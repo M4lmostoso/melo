@@ -90,7 +90,7 @@ pub async fn imap_fetch_messages(
     }
 
     let (mut session, key) = pool.acquire(&config).await?;
-    let result = imap_client::fetch_messages(&mut session, &folder, &uid_set).await;
+    let result = imap_client::fetch_messages(&mut session, &folder, &uid_set, &crate::imap::auth_results::AuthTrust::from_config(&config)).await;
 
     match result {
         Ok(r) => {
@@ -203,7 +203,7 @@ pub async fn imap_fetch_message_body(
         .map_err(|e| format!("semaphore acquire: {e}"))?;
 
     let mut session = imap_client::connect(&config).await?;
-    let message = imap_client::fetch_message_body(&mut session, &folder, uid).await?;
+    let message = imap_client::fetch_message_body(&mut session, &folder, uid, &crate::imap::auth_results::AuthTrust::from_config(&config)).await?;
     let _ = session.logout().await;
     Ok(message)
 }
@@ -1139,7 +1139,7 @@ pub async fn imap_sync_folder(
         .map_err(|e| format!("semaphore acquire: {e}"))?;
 
     let (mut session, key) = pool.acquire(&config).await?;
-    match imap_client::sync_folder(&mut session, &folder, batch_size, since_date).await {
+    match imap_client::sync_folder(&mut session, &folder, batch_size, since_date, &crate::imap::auth_results::AuthTrust::from_config(&config)).await {
         Ok(result) => {
             pool.release(key, session).await;
             Ok(result)
@@ -1250,7 +1250,7 @@ pub async fn imap_fetch_messages_buffered(
         imap_client::raw_fetch_messages(&config, &folder, &uid_set).await?
     } else {
         let (mut session, key) = pool.acquire(&config).await?;
-        let result = imap_client::fetch_messages(&mut session, &folder, &uid_set).await;
+        let result = imap_client::fetch_messages(&mut session, &folder, &uid_set, &crate::imap::auth_results::AuthTrust::from_config(&config)).await;
 
         match result {
             Ok(r) => {
@@ -1851,7 +1851,7 @@ pub async fn imap_fetch_and_store(
         imap_client::raw_fetch_messages(&config, &folder, &uid_set).await?
     } else {
         let (mut session, key) = pool.acquire(&config).await?;
-        match imap_client::fetch_messages(&mut session, &folder, &uid_set).await {
+        match imap_client::fetch_messages(&mut session, &folder, &uid_set, &crate::imap::auth_results::AuthTrust::from_config(&config)).await {
             Ok(r) => {
                 pool.release(key, session).await;
                 r

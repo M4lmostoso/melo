@@ -21,6 +21,10 @@ vi.mock("./AuthBadge", () => ({
   AuthBadge: () => null,
 }));
 
+vi.mock("./SenderWarningBanner", () => ({
+  SenderWarningBanner: () => null,
+}));
+
 vi.mock("./AuthWarningBanner", () => ({
   AuthWarningBanner: () => null,
 }));

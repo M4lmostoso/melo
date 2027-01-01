@@ -10,6 +10,7 @@ import { MailMinus, Reply, ReplyAll, Forward, Trash2, Paperclip, ShieldAlert } f
 import { AuthBadge } from "./AuthBadge";
 import { PecSignatureBadge } from "./PecSignatureBadge";
 import { AuthWarningBanner } from "./AuthWarningBanner";
+import { SenderWarningBanner } from "./SenderWarningBanner";
 import { UnconfirmedSendBanner, UnconfirmedSendBadge } from "./UnconfirmedSendBanner";
 import { isCalendarInvite } from "@/utils/fileTypeHelpers";
 import { base64ToBytes } from "@/utils/fileUtils";
@@ -520,6 +521,12 @@ export const MessageItem = memo(forwardRef<HTMLDivElement, MessageItemProps>(fun
               onDismiss={() => setAuthBannerDismissed(true)}
             />
           )}
+
+          <SenderWarningBanner
+            accountId={accountId ?? message.account_id}
+            fromName={message.from_name}
+            fromAddress={message.from_address}
+          />
 
           <UnsubscribeLink
             message={message}

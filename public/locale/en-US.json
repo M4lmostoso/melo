@@ -905,6 +905,13 @@
       "date": "Date:",
       "openPart": "Click to open",
       "parseFailed": "Could not read this message"
+    },
+    "senderWarning": {
+      "title": "Check who is writing",
+      "lookalikeDomain": "The domain {domain} looks like {like}, which you deal with, but it is not the same.",
+      "addressInName": "The sender's name shows {shown}, but the message comes from {address}.",
+      "ownName": "The sender uses your name, but {address} is not one of your addresses.",
+      "knownName": "You usually write to {name} at {usual}. This message comes from {address}, which you have never written to."
     }
   },
   "composer": {
@@ -2605,7 +2612,12 @@
     "replyYouTentative": "You tentatively accepted this invitation",
     "replyAccepted": "{name} accepted",
     "replyDeclined": "{name} declined",
-    "replyTentative": "{name} tentatively accepted"
+    "replyTentative": "{name} tentatively accepted",
+    "conflict": "At that time you already have:",
+    "conflictFirstOccurrence": "On the first date of the series you already have:",
+    "moreConflicts": "and {count} more",
+    "unanswered": "not answered",
+    "untitledEvent": "Untitled event"
   },
   "inlineReply": {
     "placeholder": "Write a reply...",

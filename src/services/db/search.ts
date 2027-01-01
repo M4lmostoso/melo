@@ -247,6 +247,10 @@ export async function searchMessages(
     parsed.freeText.trim() !== "" ||
     parsed.from !== undefined ||
     parsed.to !== undefined ||
+    parsed.cc !== undefined ||
+    parsed.filename !== undefined ||
+    parsed.dateRange !== undefined ||
+    parsed.excluded !== undefined ||
     parsed.subject !== undefined ||
     parsed.hasAttachment ||
     parsed.hasCalendar ||

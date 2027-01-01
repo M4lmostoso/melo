@@ -10,6 +10,12 @@ vi.mock("@/services/calendar/calendarInviteService", () => ({
   respondToInvite: vi.fn(),
 }));
 
+const findInviteConflictsMock = vi.fn();
+vi.mock("@/services/calendar/inviteConflicts", async (original) => ({
+  ...(await original<typeof import("@/services/calendar/inviteConflicts")>()),
+  findInviteConflicts: (...args: unknown[]) => findInviteConflictsMock(...args),
+}));
+
 import { CalendarInviteWidget } from "./CalendarInviteWidget";
 
 function replyIcs(attendee: string, summary = "Kickoff meeting"): string {
@@ -47,7 +53,10 @@ function renderReply(ics: string) {
 }
 
 describe("CalendarInviteWidget — METHOD:REPLY", () => {
-  beforeEach(() => loadInviteMock.mockReset());
+  beforeEach(() => {
+    loadInviteMock.mockReset();
+    findInviteConflictsMock.mockReset().mockResolvedValue([]);
+  });
 
   it("shows our own acceptance instead of an empty message", async () => {
     renderReply(replyIcs("ATTENDEE;PARTSTAT=ACCEPTED;CN=Me:mailto:ME@example.com"));
@@ -69,5 +78,46 @@ describe("CalendarInviteWidget — METHOD:REPLY", () => {
   it("strips the Exchange 'Accepted:' prefix from the event title", async () => {
     renderReply(replyIcs("ATTENDEE;PARTSTAT=ACCEPTED:mailto:me@example.com", "Accepted: Réunion de démarrage"));
     expect(await screen.findByText("Réunion de démarrage")).toBeInTheDocument();
+  });
+});
+
+describe("CalendarInviteWidget — conflicts", () => {
+  const ics = replyIcs("ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.com").replace("METHOD:REPLY", "METHOD:REQUEST");
+
+  function renderRequest(rsvpStatus: string | null = null) {
+    loadInviteMock.mockResolvedValue({ event: parseVEvent(ics), method: "REQUEST", meetingUrl: null, rsvpStatus, icsText: ics });
+    render(
+      <CalendarInviteWidget
+        attachment={{ id: "att-1" } as DbAttachment}
+        messageId="msg-1"
+        threadId="thread-1"
+        account={{ id: "acc-1", email: "me@example.com" } as Account}
+      />,
+    );
+  }
+
+  const clash = (id: string) => ({
+    id, summary: id, startTime: 1793781000, endTime: 1793784600, isAllDay: false, unanswered: false,
+  });
+
+  beforeEach(() => findInviteConflictsMock.mockReset());
+
+  it("lists the first clashes and counts the others", async () => {
+    findInviteConflictsMock.mockResolvedValue(["Dentist", "Call", "Lunch", "Gym"].map(clash));
+    renderRequest();
+    const box = await screen.findByRole("status");
+    expect(box).toHaveTextContent("Dentist");
+    expect(box).not.toHaveTextContent("Gym");
+    expect(box).toHaveTextContent("and 1 more");
+  });
+
+  it("checks again when the calendars finish syncing", async () => {
+    findInviteConflictsMock.mockResolvedValueOnce([]).mockResolvedValueOnce([clash("Dentist")]);
+    renderRequest();
+    await screen.findByText("Kickoff meeting");
+    await vi.waitFor(() => expect(findInviteConflictsMock).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    window.dispatchEvent(new Event("melo-calendar-sync-done"));
+    expect(await screen.findByRole("status")).toHaveTextContent("Dentist");
   });
 });

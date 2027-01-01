@@ -1,10 +1,11 @@
 import { useEffect, useState, useCallback } from "react";
-import { Calendar, MapPin, Clock, ExternalLink, Check, X, Minus, User, AlertCircle } from "lucide-react";
+import { Calendar, CalendarClock, MapPin, Clock, ExternalLink, Check, X, Minus, User, AlertCircle } from "lucide-react";
 import { t } from "@/i18n";
 import type { DbAttachment } from "@/services/db/attachments";
 import type { Account } from "@/stores/accountStore";
 import type { CalendarEventData } from "@/services/calendar/types";
 import { loadInvite, respondToInvite, type RsvpPartstat } from "@/services/calendar/calendarInviteService";
+import { findInviteConflicts, isRecurringInvite, type InviteConflict } from "@/services/calendar/inviteConflicts";
 import { getReplyResponder, type ReplyResponder } from "@/services/calendar/icalHelper";
 
 interface CalendarInviteWidgetProps {
@@ -13,6 +14,8 @@ interface CalendarInviteWidgetProps {
   threadId: string;
   account: Account;
 }
+
+const MAX_CONFLICTS_SHOWN = 3;
 
 type LoadState = "loading" | "ready" | "cancelled" | "reply" | "error";
 
@@ -36,6 +39,19 @@ function formatDuration(startTime: number, endTime: number, isAllDay: boolean): 
   const h = Math.floor(mins / 60);
   const m = mins % 60;
   return m > 0 ? `${h}h ${m}m` : `${h}h`;
+}
+
+/** Hours alone when the clash is on the invitation's own day, the full date otherwise. */
+function formatConflictTime(c: InviteConflict, invite: CalendarEventData): string {
+  if (c.isAllDay) return t("calendarInvite.allDay");
+  const start = new Date(c.startTime * 1000);
+  const end = new Date(c.endTime * 1000);
+  const inviteDay = new Date(invite.startTime * 1000).toDateString();
+  if (start.toDateString() !== inviteDay || end.toDateString() !== inviteDay) {
+    return formatEventDate(c.startTime, c.endTime, false);
+  }
+  const opts: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
+  return `${start.toLocaleTimeString(undefined, opts)} – ${end.toLocaleTimeString(undefined, opts)}`;
 }
 
 function isStartingSoon(startTime: number): boolean {
@@ -84,6 +100,7 @@ export function CalendarInviteWidget({ attachment, messageId, threadId, account 
   const [responding, setResponding] = useState<RsvpPartstat | null>(null);
   const [rsvpError, setRsvpError] = useState<string | null>(null);
   const [icsText, setIcsText] = useState<string>("");
+  const [conflicts, setConflicts] = useState<InviteConflict[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -103,6 +120,22 @@ export function CalendarInviteWidget({ attachment, messageId, threadId, account 
       .catch(() => { if (!cancelled) setLoadState("error"); });
     return () => { cancelled = true; };
   }, [attachment, messageId]);
+
+  useEffect(() => {
+    if (loadState !== "ready" || !event) return;
+    let cancelled = false;
+    const check = () => {
+      findInviteConflicts(event, messageId)
+        .then((found) => { if (!cancelled) setConflicts(found); })
+        .catch((err) => console.error("Invite conflict check failed:", err));
+    };
+    check();
+    window.addEventListener("melo-calendar-sync-done", check);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("melo-calendar-sync-done", check);
+    };
+  }, [loadState, event, messageId]);
 
   const handleRsvp = useCallback(async (partstat: RsvpPartstat) => {
     if (!event || responding) return;
@@ -234,6 +267,29 @@ export function CalendarInviteWidget({ attachment, messageId, threadId, account 
           </div>
         )}
       </div>
+
+      {/* What the user already has at that time */}
+      {conflicts.length > 0 && normalizedStatus !== "DECLINED" && (
+        <div role="status" className="mx-4 mb-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 flex items-start gap-2 text-xs">
+          <CalendarClock size={13} className="mt-0.5 flex-shrink-0 text-warning" />
+          <div className="min-w-0 flex-1">
+            <div className="font-medium text-warning">
+              {t(isRecurringInvite(icsText) ? "calendarInvite.conflictFirstOccurrence" : "calendarInvite.conflict")}
+            </div>
+            {conflicts.slice(0, MAX_CONFLICTS_SHOWN).map((c) => (
+              <div key={c.id} className="text-text-secondary truncate">
+                {formatConflictTime(c, event)} · {c.summary || t("calendarInvite.untitledEvent")}
+                {c.unanswered && <span className="text-text-tertiary"> ({t("calendarInvite.unanswered")})</span>}
+              </div>
+            ))}
+            {conflicts.length > MAX_CONFLICTS_SHOWN && (
+              <div className="text-text-tertiary">
+                {t("calendarInvite.moreConflicts", { count: conflicts.length - MAX_CONFLICTS_SHOWN })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* RSVP section */}
       <div className="px-4 pb-3 flex flex-col gap-2">

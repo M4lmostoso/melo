@@ -51,6 +51,7 @@ export function buildImapConfig(
     password,
     auth_method: authMethod,
     accept_invalid_certs: !!account.accept_invalid_certs,
+    account_email: account.email,
   };
 }
 

@@ -62,6 +62,7 @@ beforeAll(() => {
       from_name TEXT,
       from_address TEXT,
       to_addresses TEXT,
+      cc_addresses TEXT,
       snippet TEXT,
       body_text TEXT,
       date INTEGER NOT NULL,
@@ -302,5 +303,51 @@ describeSqlite("search SQL against a real FTS5 index", () => {
   it("filters by date window", () => {
     const found = subjects("fattura in:anywhere", { excludeSystemLabels: true });
     expect(found.length).toBeGreaterThan(0);
+  });
+
+  // ── cc:, filename:, date: and negated operators ───────────────────────────
+
+  describe("with copies and attachments", () => {
+    beforeAll(() => {
+      db.exec(`
+        UPDATE messages SET cc_addresses = 'Anna <anna@x.it>' WHERE id = 'm1';
+        INSERT INTO attachments (account_id, message_id, filename, mime_type, is_inline)
+          VALUES ('acc-1', 'm4', 'Offerta_2026.PDF', 'application/pdf', 1);
+      `);
+    });
+
+    it("filters by cc:", () => {
+      expect(subjects("cc:anna")).toEqual(["Fattura Enel di marzo"]);
+    });
+
+    it("finds an attachment by part of its name, inline parts included", () => {
+      expect(subjects("filename:offerta")).toEqual(["Documenti: report.pdf allegato"]);
+      expect(subjects("allegato:*.pdf")).toEqual(["Documenti: report.pdf allegato"]);
+      expect(subjects("filename:contratto")).toEqual([]);
+    });
+
+    it("keeps messages with an empty field when excluding by that field", () => {
+      const found = subjects("fattura -cc:anna");
+      expect(found).not.toContain("Fattura Enel di marzo");
+      expect(found).toContain("Newsletter settimanale");
+    });
+
+    it("excludes by sender, attachment name and folder", () => {
+      expect(subjects("fattura -from:example.com")).not.toContain("Newsletter settimanale");
+      expect(subjects("-filename:offerta")).not.toContain("Documenti: report.pdf allegato");
+      expect(subjects("fattura -in:trash")).not.toContain("Fattura Enel cestinata");
+    });
+
+    it("applies a negated word when nothing else is searched as text", () => {
+      const all = subjects("from:example.com");
+      expect(all).toContain("Newsletter settimanale");
+      expect(subjects("from:example.com -promozioni")).not.toContain("Newsletter settimanale");
+    });
+
+    it("filters by a period", () => {
+      expect(run('date:"last 5 days"').map((r) => r.message_id)).toEqual(expect.arrayContaining(["m1", "m2", "m3"]));
+      expect(run('date:"last 5 days"').map((r) => r.message_id)).not.toContain("m4");
+      expect(run('-date:"last 5 days"').map((r) => r.message_id)).not.toContain("m1");
+    });
   });
 });
